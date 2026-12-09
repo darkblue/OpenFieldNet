@@ -1,0 +1,41 @@
+# OpenFieldNet
+
+民用机器人仿真观测平台，Apache-2.0。第一阶段在同一张离线地图上显示三架虚拟无人机、两个固定地面站及一个移动地面站。点击图标或列表可查看源身份、采集龄、链路、位置与不确定度。
+
+## 云端启动
+
+在本分支根目录使用提供的 Dev Container，或准备 Python 3.12、uv、Node 22.12+/24、GNU Make、OpenSSL 和 Docker Compose v2。构建及运行需要可用的容器存储，VFS 驱动会为每个容器复制镜像层。
+
+```sh
+make demo
+make viewer
+```
+
+在 Codespaces 或云开发环境将 **3000** 作为私有 HTTP 预览端口，打开平台提供的 HTTPS 链接，使用终端显示的令牌登录。默认绑定 127.0.0.1。需要监听所有接口的受认证云预览使用 `OFN_BIND=0.0.0.0 OFN_SECURE_COOKIE=1 make demo`。Web、API 和 WebSocket 共用入口。宿主机上没有数据库或 broker 转发端口。令牌和短期开发证书保存在忽略目录及 .env，请在终端内查看令牌。
+
+| 命令 | 用途 |
+|---|---|
+| make bootstrap | 生成本地凭据，安装锁定的开发依赖 |
+| make build | 构建前端静态资源及后端、Web OCI 镜像 |
+| make demo | 构建并等待八个 Compose 服务健康 |
+| make dev | 启动完整演示及 Vite 热更新开发服务（5173） |
+| make test / make lint | Python 单元和服务集成测试 / Ruff、mypy、TypeScript |
+| make e2e | 在运行的演示上执行 Chromium 浏览器验收 |
+| make viewer | 在本地终端查看本次演示令牌 |
+| docker compose down | 停止演示并保留卷 |
+
+浏览器测试第一次运行前在 apps/dashboard 中运行 `npx playwright install --with-deps chromium`，已有兼容浏览器时可设置 CHROMIUM_PATH。性能采样使用 `uv run --all-packages python scripts/benchmark.py`。检查服务可用 `docker compose ps` 和 `docker compose logs api`。
+
+## 目录
+
+| 路径 | 职责 |
+|---|---|
+| apps/center_api | FastAPI 认证、MQTT 消费、有界队列、事件存储、实时投影、WebSocket 和指标 |
+| apps/simulator | 三个虚拟飞行器及三个独立站点进程的轨迹、身份和本地日志 |
+| apps/dashboard | React、TypeScript、离线 MapLibre 地图和 Playwright |
+| packages/protocol、packages/transport | 以 Pydantic 定义的 v1 消息契约和 MQTT 5 TLS 适配器 |
+| configs、deployments | Mosquitto ACL、OCI 镜像、Nginx 和 Alembic 迁移 |
+| tests、scripts | 服务测试、证书初始化、授权探针和负载测量 |
+| docs、.github、.devcontainer | 架构与协议、ADR、安全边界、CI 和云端开发配置 |
+
+总体任务见 [CODEX_PROMPT.md](CODEX_PROMPT.md)，长期规范见 [AGENTS.md](AGENTS.md)。[架构](docs/architecture/overview.md) · [数据字典](docs/protocol/v1.md) · [威胁模型](docs/safety/threat-model.md) · [验证记录](docs/verification.md) · [下一阶段](docs/roadmap/next.md)。

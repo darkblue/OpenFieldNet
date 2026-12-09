@@ -1,0 +1,60 @@
+{
+  "snapshots": 12,
+  "duration_s": 11.05,
+  "ws_updates_hz": 1.0,
+  "source_hz": {
+    "sim-01": 1.09,
+    "sim-02": 1.0,
+    "sim-03": 1.0,
+    "station-fixed-01": 1.0,
+    "station-fixed-02": 1.0,
+    "station-mobile-01": 1.0
+  },
+  "capture_to_ws_client_ms_p50": 299.3,
+  "capture_to_ws_client_ms_p95": 953.3,
+  "sample_counters": [
+    "ofn_samples_total{outcome=\"committed\"} 580.0"
+  ],
+  "container_sample": [
+    {
+      "Name": "openfieldnet-api-1",
+      "CPUPerc": "9.38%",
+      "MemUsage": "2.066GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-broker-1",
+      "CPUPerc": "9.59%",
+      "MemUsage": "2.066GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-db-1",
+      "CPUPerc": "38.64%",
+      "MemUsage": "2.046GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-fixed-a-1",
+      "CPUPerc": "8.85%",
+      "MemUsage": "2.066GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-fixed-b-1",
+      "CPUPerc": "8.93%",
+      "MemUsage": "2.065GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-mobile-1",
+      "CPUPerc": "9.10%",
+      "MemUsage": "2.065GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-simulator-1",
+      "CPUPerc": "9.06%",
+      "MemUsage": "2.066GiB / 8GiB"
+    },
+    {
+      "Name": "openfieldnet-web-1",
+      "CPUPerc": "6.60%",
+      "MemUsage": "2.065GiB / 8GiB"
+    }
+  ]
+}

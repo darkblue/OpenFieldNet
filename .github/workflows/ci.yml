@@ -1,0 +1,28 @@
+name: Cloud telemetry slice
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: make bootstrap lint test demo
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/dashboard
+      - run: make e2e
+      - if: failure()
+        run: docker compose logs --tail 50
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deployments/python.Dockerfile -t ofn-runtime:arm64 .
+      - run: docker run --rm ofn-runtime:arm64 python -c 'import platform, ofn_center.api, ofn_simulator.station; assert platform.machine()=="aarch64"'

@@ -1,0 +1,114 @@
+name: openfieldnet
+x-station: &station
+  image: openfieldnet-runtime:dev
+  depends_on:
+    api: {condition: service_started}
+    broker: {condition: service_healthy}
+  command: ["python", "-m", "ofn_simulator.station"]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.path.getmtime('/state/heartbeat') < 8"]
+    interval: 5s
+    timeout: 3s
+    retries: 8
+  environment: &edge
+    OFN_CERTS: /certs
+    OFN_SIM_STATE: /state
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine@sha256:894f570c0cf0664ed5576a8fd5d5bfb8fb1b19d592885b686c3a88c8bd90c41f
+    environment:
+      POSTGRES_USER: ofn
+      POSTGRES_DB: ofn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make demo}
+      OFN_DB_PASSWORD: ${OFN_DB_PASSWORD:?run make demo}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deployments/init-db.sh:/docker-entrypoint-initdb.d/20-ofn-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ofn -d ofn"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  broker:
+    image: eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    volumes:
+      - ./configs/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./configs/mosquitto.acl:/mosquitto/config/acl:ro
+      - ./.local/certs/broker:/certs/broker:ro
+      - ./.local/certs/health:/certs/health:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+    healthcheck:
+      test: ["CMD","mosquitto_sub","-V","mqttv5","-h","broker","-p","8883","--cafile","/certs/ca.crt","--cert","/certs/health/tls.crt","--key","/certs/health/tls.key","-t","ofn/v1/health","-E"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    image: openfieldnet-runtime:dev
+    build:
+      context: .
+      dockerfile: deployments/python.Dockerfile
+    command: ["sh","-ec","alembic upgrade head && exec uvicorn ofn_center.api:app --host 0.0.0.0 --port 8100 --no-access-log"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://ofn_app:${OFN_DB_PASSWORD}@db/ofn
+      OFN_CERTS: /certs
+      OFN_VIEWER_TOKEN: ${OFN_VIEWER_TOKEN:?run make demo}
+      OFN_SECURE_COOKIE: ${OFN_SECURE_COOKIE:-0}
+    depends_on:
+      db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    volumes:
+      - ./.local/certs/center:/certs/center:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8100/healthz',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  simulator:
+    <<: *station
+    command: ["python","-m","ofn_simulator"]
+    volumes:
+      - sim-data:/state
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/certs/sim-01:/certs/sim-01:ro
+      - ./.local/certs/sim-02:/certs/sim-02:ro
+      - ./.local/certs/sim-03:/certs/sim-03:ro
+  web:
+    build:
+      context: .
+      dockerfile: deployments/web.Dockerfile
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["${OFN_BIND:-127.0.0.1}:${OFN_PORT:-3000}:3000"]
+    healthcheck:
+      test: ["CMD","wget","-Y","off","-qO","/dev/null","http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  fixed-a:
+    <<: *station
+    environment: {<<: *edge, OFN_STATION_ID: station-fixed-01}
+    volumes:
+      - fixed-a-data:/state
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/certs/station-fixed-01:/certs/station-fixed-01:ro
+  fixed-b:
+    <<: *station
+    environment: {<<: *edge, OFN_STATION_ID: station-fixed-02}
+    volumes:
+      - fixed-b-data:/state
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/certs/station-fixed-02:/certs/station-fixed-02:ro
+  mobile:
+    <<: *station
+    environment: {<<: *edge, OFN_STATION_ID: station-mobile-01}
+    volumes:
+      - mobile-data:/state
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/certs/station-mobile-01:/certs/station-mobile-01:ro
+volumes:
+  db-data:
+  sim-data:
+  fixed-a-data:
+  fixed-b-data:
+  mobile-data:

@@ -1,0 +1,216 @@
+import { FormEvent, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { FieldMap } from "./FieldMap";
+import { age, Device, names, useFeed } from "./feed";
+import "./style.css";
+
+function Access({ ready }: { ready: () => void }) {
+  const [token, setToken] = useState(""),
+    [error, setError] = useState("");
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    try {
+      const r = await fetch("/api/v1/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (r.ok) {
+        setToken("");
+        ready();
+      } else
+        setError(r.status === 401 ? "令牌无效，请重试。" : "服务暂不可用。");
+    } catch {
+      setError("无法连接中心服务。");
+    }
+  }
+  return (
+    <form className="access" onSubmit={submit}>
+      <strong>连接观测会话</strong>
+      <small>
+        在项目终端运行 <code>make viewer</code> 获取本次演示令牌。
+      </small>
+      <label>
+        只读令牌
+        <input
+          type="password"
+          value={token}
+          required
+          onChange={(e) => setToken(e.target.value)}
+          autoComplete="off"
+        />
+      </label>
+      <button>进入监测台</button>
+      {error && <small role="alert">{error}</small>}
+    </form>
+  );
+}
+function Telemetry({
+  d,
+  now,
+  limit,
+}: {
+  d: Device;
+  now: number;
+  limit: number;
+}) {
+  const a = age(d, now),
+    p = d.position;
+  const values = [
+    ["数据新鲜度", a === null ? "未知" : a > limit ? "已过期" : "新鲜"],
+    ["采集龄", a === null ? "未知" : a.toFixed(1) + " s"],
+    ["纬度", p?.latitude_deg.toFixed(5) ?? "未知"],
+    ["经度", p?.longitude_deg.toFixed(5) ?? "未知"],
+    ["位置质量", p && d.position_valid ? "± " + p.accuracy_m + " m" : "未知"],
+    ["网络路径", d.link_path],
+    ...(d.kind === "aircraft"
+      ? [
+          ["相对地高", p ? p.height_agl_m.toFixed(1) + " m" : "未知"],
+          ["电量", d.battery_pct?.toFixed(1) + " %"],
+        ]
+      : [
+          ["观测来源", "模拟站点自身"],
+          ["坐标系", "EPSG:4326"],
+        ]),
+  ];
+  return (
+    <section className="panel detail">
+      <div className="section-title">
+        <h2>{d.device_id}</h2>
+        <span>{names[d.kind]}</span>
+      </div>
+      <dl>
+        {values.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="stamp">
+        UTC {d.captured_at.replace("T", " ").slice(0, 19)} · SEQ {d.sequence}
+      </div>
+    </section>
+  );
+}
+function App() {
+  const { snapshot, state, now, reload } = useFeed(),
+    [selected, select] = useState("sim-01");
+  const devices = snapshot?.devices ?? [],
+    current = devices.find((d) => d.device_id === selected) ?? devices[0];
+  const limit = snapshot?.stale_after_s ?? 5;
+  const fresh = devices.filter((d) => {
+    const a = age(d, now);
+    return a !== null && a <= limit;
+  }).length;
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <b className="logo">∿</b>OpenFieldNet
+        </div>
+        <span className="header-tag">仿真工作区</span>
+        <span className="topstatus">
+          {state === "live"
+            ? "● 实时连接"
+            : state === "offline"
+              ? "○ 已断开"
+              : "○ 等待连接"}
+        </span>
+      </header>
+      <main>
+        <div className="page-title">
+          <div>
+            <p className="eyebrow">FIELD OPERATIONS</p>
+            <h1>巡视监测台</h1>
+          </div>
+          <div className="utc">
+            UTC <b>{new Date(now).toISOString().slice(11, 19)}</b>
+          </div>
+        </div>
+        <div className="layout">
+          <section className="panel map-panel">
+            <div className="section-title">
+              <div>
+                <p className="eyebrow">SURVEY MAP</p>
+                <h2>实时态势图</h2>
+              </div>
+              <span className="chip">合成地形底图</span>
+            </div>
+            <FieldMap
+              devices={devices}
+              selected={selected}
+              onSelect={select}
+              now={now}
+              limit={limit}
+            />
+            {state === "login" && <Access ready={reload} />}
+            <div className="mapfoot">
+              <span>WGS 84 · 虚构区域</span>
+              <span>
+                MQTT{" "}
+                {snapshot
+                  ? snapshot.broker_connected
+                    ? "已连接"
+                    : "已断开"
+                  : "待确认"}
+              </span>
+            </div>
+          </section>
+          <aside>
+            <section className="panel">
+              <div className="section-title">
+                <div>
+                  <p className="eyebrow">NETWORK</p>
+                  <h2>设备与站点</h2>
+                </div>
+                <span>
+                  {fresh} / {devices.length} 新鲜
+                </span>
+              </div>
+              {devices.length === 0 ? (
+                <p className="empty">
+                  {state === "login" ? "登录后查看设备状态" : "等待中心遥测…"}
+                </p>
+              ) : (
+                devices.map((d) => {
+                  const a = age(d, now);
+                  return (
+                    <button
+                      key={d.device_id}
+                      className={
+                        "device " +
+                        (current?.device_id === d.device_id ? "active" : "")
+                      }
+                      onClick={() => select(d.device_id)}
+                    >
+                      <i className={"glyph " + d.kind}>
+                        {d.kind === "aircraft"
+                          ? "✥"
+                          : d.kind === "fixed_station"
+                            ? "▣"
+                            : "◇"}
+                      </i>
+                      <span>
+                        <b>{d.device_id}</b>
+                        <small>{names[d.kind]}</small>
+                      </span>
+                      <em className={a !== null && a <= limit ? "fresh" : ""}>
+                        {a === null ? "未知" : a > limit ? "陈旧" : "新鲜"}
+                      </em>
+                    </button>
+                  );
+                })
+              )}
+            </section>
+            {current && <Telemetry d={current} now={now} limit={limit} />}
+          </aside>
+        </div>
+        <footer>
+          OpenFieldNet <span>只读观测 · 合成数据</span>
+        </footer>
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

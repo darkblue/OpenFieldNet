@@ -1,0 +1,85 @@
+# Dependency inventory
+
+Versions and declared licenses from Python distribution metadata and the npm lockfile. Python includes development tools. The browser table covers production dependencies. The lockfiles also record build and test inputs. Review base images and bundled native libraries before redistributing binaries.
+
+## Python
+
+|Distribution|Version|Declared license|
+|---|---|---|
+|alembic|1.20.1|MIT|
+|annotated-doc|0.0.7|MIT|
+|annotated-types|0.8.0|MIT|
+|anyio|4.16.0|MIT|
+|certifi|2026.11.20|Mozilla Public License 2.0 (MPL 2.0)|
+|click|8.5.1|BSD-3-Clause|
+|fastapi|0.166.0|MIT|
+|greenlet|3.5.6|MIT AND PSF-2.0|
+|h11|0.16.0|MIT License|
+|httpcore|1.0.9|BSD-3-Clause|
+|httptools|0.9.0|MIT|
+|httpx|0.29.0|BSD-3-Clause|
+|idna|3.21|BSD-3-Clause|
+|iniconfig|2.3.1|MIT|
+|librt|0.17.0|MIT|
+|Mako|1.4.3|MIT|
+|MarkupSafe|3.0.4|BSD-3-Clause|
+|mypy|1.20.2|MIT|
+|mypy_extensions|1.2.0|MIT|
+|opentelemetry-api|1.46.1|Apache-2.0|
+|packaging|26.4|Apache-2.0 OR BSD-2-Clause|
+|paho-mqtt|2.2.0|EPL-2.0 OR BSD-3-Clause|
+|pathspec|1.1.1|Mozilla Public License 2.0 (MPL 2.0)|
+|pluggy|1.7.0|MIT License|
+|prometheus_client|0.26.0|Apache-2.0 AND BSD-2-Clause|
+|psycopg|3.3.10|LGPL-3.0-only|
+|psycopg-binary|3.3.10|LGPL-3.0-only|
+|pydantic|2.14.4|MIT|
+|pydantic_core|2.50.5|MIT|
+|Pygments|2.21.0|BSD-2-Clause|
+|pytest|9.2.0|MIT|
+|pytest-asyncio|1.5.0|Apache-2.0|
+|python-dotenv|1.2.4|BSD-3-Clause|
+|PyYAML|6.0.4|MIT License|
+|ruff|0.17.6|MIT|
+|SQLAlchemy|2.0.59|MIT|
+|starlette|1.10.0|BSD-3-Clause|
+|typing-inspection|0.4.5|MIT|
+|typing_extensions|4.16.0|PSF-2.0|
+|uvicorn|0.56.0|BSD-3-Clause|
+|uvloop|0.24.0|Apache Software License, MIT License|
+|watchfiles|1.3.0|MIT License|
+|websockets|17.4|BSD-3-Clause|
+
+## Browser runtime
+
+|Package path|Version|Declared license|
+|---|---|---|
+|@mapbox/jsonlint-lines-primitives|2.0.3|MIT|
+|@mapbox/point-geometry|1.1.0|ISC|
+|@mapbox/tiny-sdf|2.3.0|BSD-2-Clause|
+|@mapbox/unitbezier|0.0.1|BSD-2-Clause|
+|@mapbox/vector-tile|2.0.5|BSD-3-Clause|
+|@mapbox/whoots-js|3.1.0|ISC|
+|@maplibre/geojson-vt|6.3.3|ISC|
+|@maplibre/maplibre-gl-style-spec|24.10.0|ISC|
+|@maplibre/maplibre-gl-style-spec/node_modules/@mapbox/unitbezier|1.0.0|BSD-2-Clause|
+|@maplibre/mlt|1.4.0|(MIT OR Apache-2.0)|
+|@maplibre/vt-pbf|4.3.3|MIT|
+|@maplibre/vt-pbf/node_modules/pbf|5.2.1|BSD-3-Clause|
+|@types/geojson|7946.0.16|MIT|
+|earcut|3.2.4|ISC|
+|gl-matrix|3.4.4|MIT|
+|json-stringify-pretty-compact|4.0.0|MIT|
+|kdbush|4.1.0|ISC|
+|maplibre-gl|5.24.1|BSD-3-Clause|
+|minimist|1.2.8|MIT|
+|murmurhash-js|1.0.0|MIT|
+|pbf|4.0.2|BSD-3-Clause|
+|potpack|2.1.0|ISC|
+|protocol-buffers-schema|3.6.1|MIT|
+|quickselect|3.0.0|ISC|
+|react|19.3.1|MIT|
+|react-dom|19.3.1|MIT|
+|resolve-protobuf-schema|2.1.0|MIT|
+|scheduler|0.28.0|MIT|
+|tinyqueue|3.0.0|ISC|
