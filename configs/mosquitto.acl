@@ -1,0 +1,23 @@
+user center
+topic read ofn/v1/sim/+/telemetry
+
+user health
+topic read ofn/v1/health
+
+user sim-01
+topic write ofn/v1/sim/sim-01/telemetry
+
+user sim-02
+topic write ofn/v1/sim/sim-02/telemetry
+
+user sim-03
+topic write ofn/v1/sim/sim-03/telemetry
+
+user station-fixed-01
+topic write ofn/v1/sim/station-fixed-01/telemetry
+
+user station-fixed-02
+topic write ofn/v1/sim/station-fixed-02/telemetry
+
+user station-mobile-01
+topic write ofn/v1/sim/station-mobile-01/telemetry

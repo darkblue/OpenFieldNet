@@ -1,0 +1,30 @@
+UV ?= uv
+COMPOSE ?= docker compose
+.PHONY: bootstrap dev demo test lint build viewer prepare
+prepare:
+	python3 scripts/bootstrap.py
+bootstrap: prepare
+	$(UV) sync --locked --all-packages
+	npm --prefix apps/dashboard ci
+build: prepare
+	npm --prefix apps/dashboard ci
+	npm --prefix apps/dashboard run build
+	$(COMPOSE) build api web
+demo: build
+	$(COMPOSE) up -d --no-build --wait --wait-timeout 150
+dev: demo
+	npm --prefix apps/dashboard run dev
+test:
+	$(UV) run --locked --all-packages pytest
+lint:
+	$(UV) run --locked --all-packages ruff check apps packages tests scripts deployments/migrations
+	$(UV) run --locked --all-packages ruff format --check apps packages tests scripts deployments/migrations
+	$(UV) run --locked --all-packages mypy packages/*/src apps/*/src/ofn_*
+	npm --prefix apps/dashboard run lint
+viewer:
+	@sed -n 's/^OFN_VIEWER_TOKEN=//p' .env
+
+
+.PHONY: e2e
+e2e:
+	@set -a; . ./.env; set +a; npm --prefix apps/dashboard run test:e2e

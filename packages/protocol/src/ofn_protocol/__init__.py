@@ -1,0 +1,69 @@
+from datetime import timedelta
+from typing import Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+DEVICES = ("sim-01", "sim-02", "sim-03")
+STATIONS = ("station-fixed-01", "station-fixed-02", "station-mobile-01")
+STALE_SECONDS = 5
+
+
+class Position(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    latitude_deg: float = Field(ge=-90, le=90)
+    longitude_deg: float = Field(ge=-180, le=180)
+    height_agl_m: float = Field(ge=0)
+    accuracy_m: float = Field(ge=0)
+
+
+class Envelope(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    schema_version: Literal[1]
+    source: Literal["simulator"]
+    session_id: UUID
+    generation: int = Field(ge=1, le=2**63 - 1)
+    message_id: UUID
+    sequence: int = Field(ge=0, le=2**63 - 1)
+    captured_at: AwareDatetime
+    clock_quality: Literal["simulated", "unknown"]
+    position_valid: bool
+    position: Position | None
+    link_path: Literal["sim-public", "sim-local"]
+
+    @model_validator(mode="after")
+    def check_observation(self):
+        if self.position_valid and self.position is None:
+            raise ValueError("valid position requires a measurement")
+        if self.captured_at.utcoffset() != timedelta(0):
+            raise ValueError("capture time must be UTC")
+        return self
+
+
+class Telemetry(Envelope):
+    kind: Literal["aircraft"] = "aircraft"
+    device_id: Literal["sim-01", "sim-02", "sim-03"]
+    battery_pct: float = Field(ge=0, le=100)
+    heading_deg: float = Field(ge=0, lt=360)
+    pitch_deg: float = Field(ge=-90, le=90)
+    roll_deg: float = Field(ge=-180, le=180)
+    speed_mps: float = Field(ge=0)
+    mode: Literal["survey"]
+
+
+class Station(Envelope):
+    kind: Literal["fixed_station", "mobile_station"]
+    device_id: Literal["station-fixed-01", "station-fixed-02", "station-mobile-01"]
+    observation_source: Literal["synthetic_station_self"]
+    calibration: Literal["synthetic"]
+    crs: Literal["EPSG:4326"]
+
+    @model_validator(mode="after")
+    def check_kind(self):
+        if (self.device_id == "station-mobile-01") != (self.kind == "mobile_station"):
+            raise ValueError("station identity and kind disagree")
+        return self
+
+
+Sample = Telemetry | Station
+decoder = TypeAdapter(Sample)

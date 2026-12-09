@@ -1,0 +1,13 @@
+[project]
+name = "ofn-center"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "sqlalchemy>=2.0,<2.1", "psycopg[binary]>=3.2,<4", "alembic>=1.15,<2", "prometheus-client>=0.21,<1", "ofn-protocol", "ofn-transport"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+ofn-protocol = {workspace = true}
+ofn-transport = {workspace = true}
