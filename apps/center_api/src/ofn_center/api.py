@@ -7,16 +7,21 @@ import time
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from ofn_protocol.operations import Intent
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
+from .operations import Conflict, Operations
 from .store import Store
 
+OP_COOKIE = "ofn_sim_operator"
 COOKIE = "ofn_viewer"
 
 
@@ -49,7 +54,9 @@ def create_app() -> FastAPI:
         app.state.secret = secret
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
-        ingest = Ingest(store)
+        app.state.grants = load_grants(secret)
+        app.state.operations = Operations(store.engine)
+        ingest = Ingest(store, app.state.operations)
         app.state.ingest = ingest
         task = asyncio.create_task(ingest.run())
         try:
@@ -73,9 +80,23 @@ def create_app() -> FastAPI:
         if not authorized(request.cookies.get(COOKIE), app.state.secret):
             raise HTTPException(401, "Viewer session required")
 
-    def snapshot():
+    def grant_for(cookie: str | None) -> Grant | None:
+        if not cookie:
+            return None
+        actor, _, ticket = cookie.partition(":")
+        grant = app.state.grants.get(actor)
+        if grant and authorized(ticket, grant.token.get_secret_value()):
+            return grant
+        return None
+
+    def snapshot(operator_cookie: str | None = None):
+        grant = grant_for(operator_cookie)
         return {
             "devices": app.state.store.snapshot(),
+            "simulation": app.state.operations.snapshot(),
+            "operator": None
+            if not grant
+            else {"actor": grant.actor, "devices": sorted(grant.devices)},
             "broker_connected": app.state.ingest.ready,
             "server_time": datetime.now(UTC).isoformat(),
             "stale_after_s": 5,
@@ -94,7 +115,8 @@ def create_app() -> FastAPI:
 
     @app.post("/api/v1/session")
     def login(body: Login, request: Request, response: Response):
-        if not secrets.compare_digest(body.token.encode(), app.state.secret.encode()):
+        grant = token_grant(body.token, app.state.grants)
+        if not grant and not secrets.compare_digest(body.token.encode(), app.state.secret.encode()):
             log("viewer_login", granted=False)
             raise HTTPException(401, "Invalid viewer token")
         value = f"{int(time.time()) + 3600}.{secrets.token_hex(16)}"
@@ -108,12 +130,48 @@ def create_app() -> FastAPI:
         )
         response.headers["Cache-Control"] = "no-store"
         log("viewer_login", granted=True)
-        return {"role": "viewer"}
+        if grant:
+            response.set_cookie(
+                OP_COOKIE,
+                f"{grant.actor}:{value}.{signature(value, grant.token.get_secret_value())}",
+                max_age=3600,
+                httponly=True,
+                samesite="strict",
+                secure=request.url.scheme == "https" or os.getenv("OFN_SECURE_COOKIE") == "1",
+            )
+        else:
+            response.delete_cookie(OP_COOKIE)
+        return {"role": "operator" if grant else "viewer"}
+
+    @app.post("/api/v1/simulation/requests")
+    def operation(body: Intent, request: Request):
+        require(request)
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            raise HTTPException(403, "origin_mismatch")
+        grant = grant_for(request.cookies.get(OP_COOKIE))
+        if not grant or body.device_id not in grant.devices:
+            app.state.operations.denied(grant.actor if grant else "viewer", body)
+            raise HTTPException(403, "insufficient_grant")
+        try:
+            return app.state.operations.submit(
+                grant.actor, body, app.state.ingest.dispatcher(), datetime.now(UTC)
+            )
+        except Conflict:
+            raise HTTPException(409, "request_id_conflict")
+
+    @app.get("/api/v1/simulation/requests/{request_id}")
+    def operation_result(request_id: UUID, request: Request):
+        require(request)
+        result = app.state.operations.lookup(request_id, datetime.now(UTC))
+        if result is None:
+            raise HTTPException(404, "unknown_request")
+        return result
 
     @app.get("/api/v1/state")
     def state(request: Request):
         require(request)
-        return snapshot()
+        return snapshot(request.cookies.get(OP_COOKIE))
 
     @app.get("/api/v1/events")
     def events(request: Request):
@@ -137,7 +195,7 @@ def create_app() -> FastAPI:
         await ws.accept()
         try:
             while authorized(cookie, app.state.secret):
-                data = await asyncio.to_thread(snapshot)
+                data = await asyncio.to_thread(snapshot, ws.cookies.get(OP_COOKIE))
                 await asyncio.wait_for(ws.send_json(data), timeout=3)
                 await asyncio.sleep(1)
             await ws.close(code=1008)

@@ -4,7 +4,9 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-DEVICES = ("sim-01", "sim-02", "sim-03")
+from .operations import Aircraft
+
+DEVICES: tuple[Aircraft, ...] = ("sim-01", "sim-02", "sim-03")
 STATIONS = ("station-fixed-01", "station-fixed-02", "station-mobile-01")
 STALE_SECONDS = 5
 
@@ -66,4 +68,5 @@ class Station(Envelope):
 
 
 Sample = Telemetry | Station
-decoder = TypeAdapter(Sample)
+# Pydantic accepts a PEP 604 union at runtime; its constructor stub expects a class.
+decoder: TypeAdapter[Sample] = TypeAdapter(Sample)  # type: ignore[arg-type]

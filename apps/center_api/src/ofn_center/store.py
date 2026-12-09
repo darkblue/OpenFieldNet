@@ -8,7 +8,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
-    MetaData,
     String,
     Table,
     UniqueConstraint,
@@ -18,7 +17,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-metadata = MetaData()
+from .op_tables import metadata
+
 events = Table(
     "telemetry_events",
     metadata,

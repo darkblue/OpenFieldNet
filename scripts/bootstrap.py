@@ -105,6 +105,11 @@ def main() -> None:
                 f"OFN_VIEWER_TOKEN={secrets.token_urlsafe(32)}\nPOSTGRES_PASSWORD={secrets.token_hex(24)}\nOFN_DB_PASSWORD={secrets.token_hex(24)}\n"
             )
 
+    with env.open("r+") as file:
+        contents = file.read()
+        if not any(line.startswith("OFN_OPERATOR_TOKEN=") for line in contents.splitlines()):
+            file.write("\nOFN_OPERATOR_TOKEN=" + secrets.token_urlsafe(32) + "\n")
+
 
 if __name__ == "__main__":
     main()

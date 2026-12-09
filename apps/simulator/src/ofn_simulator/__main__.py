@@ -4,11 +4,15 @@ import os
 import sqlite3
 import time
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4, uuid5
 
 from ofn_protocol import DEVICES, Telemetry
-from ofn_transport import Publisher, Transport, start, stop
+from ofn_transport import Transport, start, stop
+
+from .control import VirtualPatrol
+from .patrol import Ledger
 
 
 def next_generation(directory: Path) -> int:
@@ -23,8 +27,10 @@ def next_generation(directory: Path) -> int:
         ).fetchone()[0]
 
 
-def sample(index: int, seq: int, generation: int, session: UUID, now: datetime) -> Telemetry:
-    phase = (seq % 240) * math.tau / 240 + index * math.tau / 3
+def sample(
+    index: int, seq: int, generation: int, session: UUID, now: datetime, tick: float | None = None
+) -> Telemetry:
+    phase = ((seq if tick is None else tick) % 240) * math.tau / 240 + index * math.tau / 3
     # Fictional offshore coordinate grid. Values describe an animation.
     return Telemetry.model_validate(
         {
@@ -62,31 +68,30 @@ def transmit(publisher: Transport, event: Telemetry) -> bool:
 def main() -> None:
     directory = Path(os.environ["OFN_SIM_STATE"])
     generation = next_generation(directory)
-    publishers = [Publisher(identity) for identity in DEVICES]
+    ledger = Ledger(directory)
+    patrols = [VirtualPatrol(identity, ledger) for identity in DEVICES]
     sessions = [uuid4() for _ in DEVICES]
-    for publisher in publishers:
-        start(publisher.client)
+    for patrol in patrols:
+        start(patrol.client)
     try:
         seq = 0
         while True:
             now = datetime.now(UTC)
             sent = sum(
-                transmit(p, sample(i, seq, generation, sessions[i], now))
-                for i, p in enumerate(publishers)
+                p.step(partial(sample, i, seq, generation, sessions[i], now), now)
+                for i, p in enumerate(patrols)
             )
-            if sent == len(publishers):
+            if sent == len(patrols):
                 (directory / "heartbeat").touch()
             elif seq % 10 == 0:
                 print(
-                    json.dumps(
-                        {"event": "sim_publish_unavailable", "count": len(publishers) - sent}
-                    ),
+                    json.dumps({"event": "sim_publish_unavailable", "count": len(patrols) - sent}),
                     flush=True,
                 )
             seq += 1
             time.sleep(1)
     finally:
-        for p in publishers:
+        for p in patrols:
             stop(p.client)
 
 

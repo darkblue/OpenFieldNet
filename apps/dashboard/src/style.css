@@ -408,3 +408,75 @@ footer {
   left: 21px;
   white-space: nowrap;
 }
+.switch-role {
+  background: transparent;
+  border: 1px solid #799182;
+  border-radius: 5px;
+  color: #f4f6ec;
+  padding: 4px 10px;
+}
+.sim-body {
+  padding: 0 17px 12px;
+}
+.sim-body p {
+  margin: 0 0 10px;
+}
+.sim-controls {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  margin: 12px 0;
+}
+.sim-controls label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.sim-controls select,
+.sim-controls button {
+  padding: 7px 5px;
+  border: 1px solid #bac9b4;
+  border-radius: 5px;
+  max-width: 100%;
+}
+.sim-controls button {
+  background: #244b36;
+  color: white;
+}
+.sim-controls button:disabled {
+  opacity: 0.5;
+}
+.sim-alert {
+  border-left: 3px solid #b46b28;
+  background: #fff3df;
+  padding: 8px;
+}
+.sim-body details {
+  border-top: 1px solid #dce4d5;
+  padding-top: 8px;
+  margin-top: 12px;
+}
+.sim-body summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.sim-audit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow: auto;
+}
+.sim-audit li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e7dc;
+}
+.sim-body small {
+  display: block;
+  color: #516557;
+  font-size: 11px;
+}

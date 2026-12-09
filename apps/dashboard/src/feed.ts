@@ -19,7 +19,31 @@ export type Device = {
     accuracy_m: number;
   };
 };
-type Snapshot = {
+export type Snapshot = {
+  operator?: null | { actor: string; devices: string[] };
+  simulation?: {
+    devices: Record<
+      string,
+      {
+        phase: "paused" | "running" | "ended";
+        mode: string;
+        epoch: string;
+        fault: string | null;
+        at: string;
+      }
+    >;
+    audit: Array<{
+      id: number;
+      device_id: string;
+      request_id: string;
+      actor: string;
+      action: string;
+      reason: string;
+      at: string;
+      expires_at: string;
+      outcome: string;
+    }>;
+  };
   devices: Device[];
   broker_connected: boolean;
   server_time: string;
