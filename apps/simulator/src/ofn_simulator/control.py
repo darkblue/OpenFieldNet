@@ -1,0 +1,128 @@
+import time
+from datetime import UTC, datetime, timedelta
+from threading import RLock
+from uuid import UUID, uuid4
+
+from ofn_protocol import Telemetry
+from ofn_protocol.operations import Aircraft, Command, Status, channel
+from ofn_transport import Publisher
+
+from .patrol import Ledger
+
+
+class VirtualPatrol:
+    """The MQTT receiver can change only this process's synthetic animation."""
+
+    def __init__(self, device: Aircraft, ledger: Ledger):
+        self.device = device
+        self.ledger = ledger
+        self.publisher = Publisher(device)
+        self.lock = RLock()
+        self.epoch = uuid4()
+        self.lease_until: float | None = time.monotonic() + 6
+        self.lease_received = False
+        self.muted_until = 0.0
+        self.tick = 0.0
+        self.client = self.publisher.client
+        self.client.on_connect = self.connected
+        self.client.on_disconnect = self.disconnected
+        self.client.on_message = self.message
+
+    def connected(self, c, userdata, flags, reason, props):
+        if not reason.is_failure:
+            with self.lock:
+                self.epoch = uuid4()
+                c.subscribe([(channel(self.device, k), 0) for k in ("request", "lease", "settled")])
+
+    def expire_link(self):
+        self.epoch = uuid4()
+        self.lease_until = None
+        self.lease_received = False
+        self.ledger.hold(self.device)
+
+    def check_link(self, instant: float):
+        if self.lease_until is not None and instant >= self.lease_until:
+            self.expire_link()
+
+    def disconnected(self, *args):
+        with self.lock:
+            self.expire_link()
+
+    def message(self, c, userdata, msg):
+        if msg.retain or len(msg.payload) > 4096:
+            return
+        now = datetime.now(UTC)
+        with self.lock:
+            try:
+                if msg.topic == channel(self.device, "settled"):
+                    self.ledger.settle(self.device, UUID(msg.payload.decode("ascii")))
+                    return
+                self.check_link(time.monotonic())
+                if time.monotonic() < self.muted_until:
+                    return
+                if msg.topic == channel(self.device, "lease"):
+                    status = Status.model_validate_json(msg.payload)
+                    if (
+                        status.device_id == self.device
+                        and status.epoch == self.epoch
+                        and status.fresh(now)
+                    ):
+                        self.lease_received = True
+                        self.lease_until = time.monotonic() + 5
+                    return
+                if msg.topic != channel(self.device, "request") or msg.qos != 0:
+                    return
+                command = Command.model_validate_json(msg.payload)
+                if command.device_id != self.device or not self.lease_received:
+                    return
+                receipt = self.ledger.apply(command, self.epoch, now)
+                if (
+                    command.action == "link_outage"
+                    and receipt.outcome == "applied"
+                    and receipt.at == now
+                ):
+                    self.expire_link()
+                    self.muted_until = time.monotonic() + 8
+                c.publish(
+                    channel(self.device, "receipt"), receipt.model_dump_json(), qos=1, retain=False
+                )
+            except (ValueError, UnicodeError):
+                return
+
+    def step(self, sample_at, now: datetime) -> bool:
+        with self.lock:
+            instant = time.monotonic()
+            self.check_link(instant)
+            state = self.ledger.state(self.device)
+            if state.phase == "running":
+                self.tick += 1 if state.mode == "survey" else 0.5
+            if instant < self.muted_until:
+                return self.client.is_connected()
+            event: Telemetry = sample_at(self.tick)
+            if state.phase != "running":
+                event = event.model_copy(update={"speed_mps": 0})
+            elif state.mode == "inspection":
+                event = event.model_copy(update={"speed_mps": event.speed_mps / 2})
+            if state.fault == "missing_position":
+                event = event.model_copy(update={"position_valid": False, "position": None})
+            elif state.fault == "position_jump" and event.position:
+                jump = event.position.model_copy(
+                    update={"longitude_deg": event.position.longitude_deg + 0.02}
+                )
+                event = event.model_copy(update={"position_valid": False, "position": jump})
+            elif state.fault == "time_discontinuity":
+                event = event.model_copy(
+                    update={"clock_quality": "unknown", "captured_at": now - timedelta(seconds=90)}
+                )
+            status = Status(**state.model_dump(), device_id=self.device, epoch=self.epoch, at=now)
+            if self.client.is_connected():
+                self.client.publish(
+                    channel(self.device, "status"), status.model_dump_json(), qos=0, retain=False
+                )
+                for notice in self.ledger.pending_notices(self.device):
+                    self.client.publish(channel(self.device, "notice"), notice, qos=1, retain=False)
+                for result in self.ledger.pending(self.device):
+                    self.client.publish(
+                        channel(self.device, "receipt"), result, qos=1, retain=False
+                    )
+            return self.publisher.publish_state(self.device, event.model_dump_json().encode())

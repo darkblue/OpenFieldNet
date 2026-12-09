@@ -1,16 +1,52 @@
 user center
+topic write ofn/v1/simulation/sim-01/request
+topic write ofn/v1/simulation/sim-01/lease
+topic write ofn/v1/simulation/sim-01/settled
+topic read ofn/v1/simulation/sim-01/status
+topic read ofn/v1/simulation/sim-01/receipt
+topic read ofn/v1/simulation/sim-01/notice
+topic write ofn/v1/simulation/sim-02/request
+topic write ofn/v1/simulation/sim-02/lease
+topic write ofn/v1/simulation/sim-02/settled
+topic read ofn/v1/simulation/sim-02/status
+topic read ofn/v1/simulation/sim-02/receipt
+topic read ofn/v1/simulation/sim-02/notice
+topic write ofn/v1/simulation/sim-03/request
+topic write ofn/v1/simulation/sim-03/lease
+topic write ofn/v1/simulation/sim-03/settled
+topic read ofn/v1/simulation/sim-03/status
+topic read ofn/v1/simulation/sim-03/receipt
+topic read ofn/v1/simulation/sim-03/notice
 topic read ofn/v1/sim/+/telemetry
 
 user health
 topic read ofn/v1/health
 
 user sim-01
+topic read ofn/v1/simulation/sim-01/request
+topic read ofn/v1/simulation/sim-01/lease
+topic read ofn/v1/simulation/sim-01/settled
+topic write ofn/v1/simulation/sim-01/status
+topic write ofn/v1/simulation/sim-01/receipt
+topic write ofn/v1/simulation/sim-01/notice
 topic write ofn/v1/sim/sim-01/telemetry
 
 user sim-02
+topic read ofn/v1/simulation/sim-02/request
+topic read ofn/v1/simulation/sim-02/lease
+topic read ofn/v1/simulation/sim-02/settled
+topic write ofn/v1/simulation/sim-02/status
+topic write ofn/v1/simulation/sim-02/receipt
+topic write ofn/v1/simulation/sim-02/notice
 topic write ofn/v1/sim/sim-02/telemetry
 
 user sim-03
+topic read ofn/v1/simulation/sim-03/request
+topic read ofn/v1/simulation/sim-03/lease
+topic read ofn/v1/simulation/sim-03/settled
+topic write ofn/v1/simulation/sim-03/status
+topic write ofn/v1/simulation/sim-03/receipt
+topic write ofn/v1/simulation/sim-03/notice
 topic write ofn/v1/sim/sim-03/telemetry
 
 user station-fixed-01

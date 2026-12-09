@@ -1,0 +1,89 @@
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+
+Aircraft = Literal["sim-01", "sim-02", "sim-03"]
+Action = Literal[
+    "start",
+    "pause",
+    "end",
+    "survey",
+    "inspection",
+    "link_outage",
+    "position_jump",
+    "time_discontinuity",
+    "missing_position",
+    "clear_fault",
+]
+Fault = Literal[
+    "link_outage",
+    "position_jump",
+    "time_discontinuity",
+    "missing_position",
+    "center_lost",
+    "restarted",
+]
+TTL = timedelta(seconds=10)
+PREFIX = "ofn/v1/simulation"
+
+
+def channel(device: str, kind: str) -> str:
+    return f"{PREFIX}/{device}/{kind}"
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Intent(Contract):
+    epoch: UUID
+    request_id: UUID
+    device_id: Aircraft
+    action: Action
+    expires_at: AwareDatetime
+
+    @field_validator("expires_at")
+    @classmethod
+    def utc_deadline(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC)
+
+    def valid_at(self, now: datetime) -> bool:
+        return now < self.expires_at <= now + TTL + timedelta(seconds=2)
+
+
+class Command(Intent):
+    actor: str = Field(min_length=1, max_length=64)
+
+
+class Patrol(Contract):
+    phase: Literal["running", "paused", "ended"] = "running"
+    mode: Literal["survey", "inspection"] = "survey"
+    fault: Fault | None = None
+
+
+class Status(Patrol):
+    device_id: Aircraft
+    epoch: UUID
+    at: AwareDatetime
+
+    def fresh(self, now: datetime) -> bool:
+        return -1 <= (now - self.at).total_seconds() <= 5
+
+
+class Receipt(Contract):
+    request_id: UUID
+    device_id: Aircraft
+    epoch: UUID
+    outcome: Literal["applied", "rejected"]
+    reason: str = Field(max_length=80)
+    state: Patrol
+    at: AwareDatetime
+
+
+class SafetyNotice(Contract):
+    event_id: UUID
+    device_id: Aircraft
+    state: Patrol
+    at: AwareDatetime

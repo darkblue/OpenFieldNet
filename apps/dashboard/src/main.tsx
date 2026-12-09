@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { SimulationConsole } from "./SimulationConsole";
 import { FieldMap } from "./FieldMap";
 import { age, Device, names, useFeed } from "./feed";
 import "./style.css";
@@ -28,10 +29,11 @@ function Access({ ready }: { ready: () => void }) {
     <form className="access" onSubmit={submit}>
       <strong>连接观测会话</strong>
       <small>
-        在项目终端运行 <code>make viewer</code> 获取本次演示令牌。
+        查看地图使用 <code>make viewer</code>，执行模拟操作使用{" "}
+        <code>make operator</code> 获取令牌。
       </small>
       <label>
-        只读令牌
+        访问令牌
         <input
           type="password"
           value={token}
@@ -95,7 +97,8 @@ function Telemetry({
 }
 function App() {
   const { snapshot, state, now, reload } = useFeed(),
-    [selected, select] = useState("sim-01");
+    [selected, select] = useState("sim-01"),
+    [switching, setSwitching] = useState(false);
   const devices = snapshot?.devices ?? [],
     current = devices.find((d) => d.device_id === selected) ?? devices[0];
   const limit = snapshot?.stale_after_s ?? 5;
@@ -110,6 +113,14 @@ function App() {
           <b className="logo">∿</b>OpenFieldNet
         </div>
         <span className="header-tag">仿真工作区</span>
+        {snapshot && (
+          <button
+            className="switch-role"
+            onClick={() => setSwitching(!switching)}
+          >
+            {switching ? "取消切换" : "切换身份"}
+          </button>
+        )}
         <span className="topstatus">
           {state === "live"
             ? "● 实时连接"
@@ -142,7 +153,14 @@ function App() {
               now={now}
               limit={limit}
             />
-            {state === "login" && <Access ready={reload} />}
+            {(state === "login" || switching) && (
+              <Access
+                ready={() => {
+                  setSwitching(false);
+                  reload();
+                }}
+              />
+            )}
             <div className="mapfoot">
               <span>WGS 84 · 虚构区域</span>
               <span>
@@ -200,11 +218,20 @@ function App() {
                 })
               )}
             </section>
+            {current?.kind === "aircraft" && snapshot && (
+              <SimulationConsole
+                key={current.device_id}
+                device={current.device_id}
+                snapshot={snapshot}
+                now={now}
+                live={state === "live"}
+              />
+            )}
             {current && <Telemetry d={current} now={now} limit={limit} />}
           </aside>
         </div>
         <footer>
-          OpenFieldNet <span>只读观测 · 合成数据</span>
+          OpenFieldNet <span>虚拟巡视 · 合成数据</span>
         </footer>
       </main>
     </>

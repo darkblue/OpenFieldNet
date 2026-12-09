@@ -51,6 +51,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://ofn_app:${OFN_DB_PASSWORD}@db/ofn
       OFN_CERTS: /certs
+      OFN_OPERATOR_TOKEN: ${OFN_OPERATOR_TOKEN:-}
+      OFN_OPERATOR_GRANTS: ${OFN_OPERATOR_GRANTS:-[]}
       OFN_VIEWER_TOKEN: ${OFN_VIEWER_TOKEN:?run make demo}
       OFN_SECURE_COOKIE: ${OFN_SECURE_COOKIE:-0}
     depends_on:
