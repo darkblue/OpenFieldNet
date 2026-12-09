@@ -25,3 +25,5 @@ Docker stats 单次采样显示 API CPU 为 9.38%，内存为 2.066 GiB / 8 GiB�
 本机 Docker VFS 驱动在 8 GiB 磁盘上曾因层复制耗尽空间。云端复验将同一上游 PostGIS digest 的 amd64 文件系统合并为一个本地层，保留原数据库卷；仓库默认直接使用上游镜像。构建时通过 BuildKit secret 挂载本机 CA。代理环境的 Web 健康检查显式直连环回地址。
 
 本阶段仅有只读查看者和合成遥测，重要事件离线确认与补传、命令授权审计、完整性监测、视频同步、DEM 安全评价、中心长期归档及配额均待后续开发。Dev Container 提供了可复现配置，本机运行测试使用预装工具链。
+
+最终数据库连接复核返回用户与 schema 均为 ofn_app，is_superuser 为 off；六个源均有独立的当前状态。Cloud 环境的 BuildKit 在写入本地镜像标签后，附加描述符导出曾报告 ENOSPC。Web 镜像用经典 Docker 构建器完成构建，Python 镜像经导入模块及端到端运行验证。GitHub Actions 的首轮执行在检出 SHA-256 仓库时失败，工作流已改用支持此对象格式的 checkout 版本。

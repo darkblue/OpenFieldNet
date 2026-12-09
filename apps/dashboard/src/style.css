@@ -79,7 +79,6 @@ footer {
 .page-title {
   margin-bottom: 24px;
 }
-.eyebrow,
 .utc,
 .stamp,
 .chip,
@@ -91,13 +90,7 @@ footer {
     monospace;
   letter-spacing: 0.08em;
 }
-.eyebrow {
-  color: #577064;
-  font-weight: bold;
-  font-size: 10px;
-  letter-spacing: 0.17em;
-  margin: 0 0 7px;
-}
+
 h1,
 h2 {
   margin: 0;
@@ -400,4 +393,18 @@ footer {
   .page-title {
     margin-bottom: 14px;
   }
+}
+
+/* Keep the coordinate at the center of the symbol regardless of label length. */
+.pin {
+  width: 17px;
+  height: 17px;
+}
+.pin i {
+  flex: 0 0 17px;
+}
+.pin span {
+  position: absolute;
+  left: 21px;
+  white-space: nowrap;
 }

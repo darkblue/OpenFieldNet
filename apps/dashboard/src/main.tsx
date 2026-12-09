@@ -121,7 +121,6 @@ function App() {
       <main>
         <div className="page-title">
           <div>
-            <p className="eyebrow">FIELD OPERATIONS</p>
             <h1>巡视监测台</h1>
           </div>
           <div className="utc">
@@ -132,7 +131,6 @@ function App() {
           <section className="panel map-panel">
             <div className="section-title">
               <div>
-                <p className="eyebrow">SURVEY MAP</p>
                 <h2>实时态势图</h2>
               </div>
               <span className="chip">合成地形底图</span>
@@ -161,7 +159,6 @@ function App() {
             <section className="panel">
               <div className="section-title">
                 <div>
-                  <p className="eyebrow">NETWORK</p>
                   <h2>设备与站点</h2>
                 </div>
                 <span>
