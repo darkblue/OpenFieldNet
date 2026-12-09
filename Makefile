@@ -27,7 +27,7 @@ viewer:
 
 .PHONY: e2e
 e2e:
-	@set -a; . ./.env; set +a; npm --prefix apps/dashboard run test:e2e
+	npm --prefix apps/dashboard run test:e2e
 
 .PHONY: operator
 operator:

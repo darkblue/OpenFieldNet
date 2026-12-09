@@ -2,6 +2,7 @@
 
 import threading
 
+from ofn_protocol.operations import channel
 from ofn_transport import client, start, stop, topic
 
 
@@ -26,10 +27,16 @@ def main() -> None:
     start(probe)
     try:
         assert connected.wait(5), "MQTT TLS handshake failed"
-        probe.publish(topic("sim-02"), b"{}", qos=1, retain=False)
-        assert complete.wait(4), "No MQTT 5 PUBACK"
-        assert codes == [135], f"Unexpected PUBACK {codes}"
-        print("Cross-identity publish denied by broker (MQTT 5 reason 135)")
+        for destination in [
+            topic("sim-02"),
+            channel("sim-01", "request"),
+            channel("sim-02", "receipt"),
+        ]:
+            complete.clear()
+            probe.publish(destination, b"{}", qos=1, retain=False)
+            assert complete.wait(4), "No MQTT 5 PUBACK"
+            assert codes.pop() == 135, f"Broker failed to deny {destination}"
+            print(f"Denied {destination} (MQTT 5 reason 135)")
     finally:
         stop(probe)
 

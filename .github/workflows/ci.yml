@@ -17,6 +17,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: apps/dashboard
       - run: make e2e
+      - run: docker compose exec -T simulator python - < scripts/acl_check.py
       - if: failure() && hashFiles('.env') != ''
         run: docker compose logs --tail 50
   arm64:

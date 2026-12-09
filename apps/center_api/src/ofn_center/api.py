@@ -117,7 +117,7 @@ def create_app() -> FastAPI:
     def login(body: Login, request: Request, response: Response):
         grant = token_grant(body.token, app.state.grants)
         if not grant and not secrets.compare_digest(body.token.encode(), app.state.secret.encode()):
-            log("viewer_login", granted=False)
+            log("session_login", granted=False)
             raise HTTPException(401, "Invalid viewer token")
         value = f"{int(time.time()) + 3600}.{secrets.token_hex(16)}"
         response.set_cookie(
@@ -129,7 +129,7 @@ def create_app() -> FastAPI:
             secure=request.url.scheme == "https" or os.getenv("OFN_SECURE_COOKIE") == "1",
         )
         response.headers["Cache-Control"] = "no-store"
-        log("viewer_login", granted=True)
+        log("session_login", granted=True, actor=grant.actor if grant else "viewer")
         if grant:
             response.set_cookie(
                 OP_COOKIE,
@@ -158,6 +158,7 @@ def create_app() -> FastAPI:
                 grant.actor, body, app.state.ingest.dispatcher(), datetime.now(UTC)
             )
         except Conflict:
+            app.state.operations.denied(grant.actor, body, "request_id_conflict")
             raise HTTPException(409, "request_id_conflict")
 
     @app.get("/api/v1/simulation/requests/{request_id}")

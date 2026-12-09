@@ -60,9 +60,9 @@ class Operations:
             )
         )
 
-    def denied(self, actor: str, intent: Intent) -> None:
+    def denied(self, actor: str, intent: Intent, reason: str = "insufficient_grant") -> None:
         with self.engine.begin() as db:
-            self.record(db, actor, intent, "denied", "insufficient_grant")
+            self.record(db, actor, intent, "denied", reason)
 
     def submit(
         self, actor: str, intent: Intent, publish: Callable[[Command], bool], now: datetime
