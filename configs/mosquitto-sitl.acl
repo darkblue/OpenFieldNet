@@ -1,0 +1,13 @@
+user px4-sih
+topic write ofn/v1/mavlink/px4-sih/raw
+topic write ofn/v1/mavlink/px4-sih/ingress
+
+user mavlink-center
+topic read ofn/v1/mavlink/px4-sih/raw
+topic read ofn/v1/mavlink/px4-sih/ingress
+
+user gcs-gateway
+topic read ofn/v1/mavlink/px4-sih/raw
+
+user health
+topic read ofn/v1/health

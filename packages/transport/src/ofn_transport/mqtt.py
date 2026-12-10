@@ -10,8 +10,17 @@ from . import ConnectionListener, Frame, QoS, Receiver
 
 
 class MqttTransport:
-    def __init__(self, identity: str):
-        base = Path(os.environ["OFN_CERTS"])
+    def __init__(
+        self,
+        identity: str,
+        *,
+        host: str | None = None,
+        port: int | None = None,
+        certs: str | None = None,
+    ):
+        base = Path(certs or os.environ["OFN_CERTS"])
+        self.host = host if host is not None else os.environ.get("MQTT_HOST", "broker")
+        self.port = port if port is not None else int(os.getenv("MQTT_PORT", "8883"))
         self.identity = identity
         self.errors: Counter[str] = Counter()
         self._client = mqtt.Client(
@@ -64,8 +73,8 @@ class MqttTransport:
         self._client.on_disconnect = disconnected
         self._client.on_message = message
         self._client.connect_async(
-            os.getenv("MQTT_HOST", "broker"),
-            int(os.getenv("MQTT_PORT", "8883")),
+            self.host,
+            self.port,
             keepalive=15,
             clean_start=True,
         )

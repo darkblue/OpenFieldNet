@@ -1,5 +1,6 @@
 """Provision local development credentials on first start."""
 
+import argparse
 import os
 import secrets
 import subprocess
@@ -15,12 +16,10 @@ def ssl(*args: str) -> None:
     )
 
 
-def main() -> None:
-    state = ROOT / ".local"
-    state.mkdir(mode=0o700, exist_ok=True)
-    target = state / "certs"
+def provision(target: Path, server: str, clients: list[str]) -> None:
     if not target.exists():
-        with tempfile.TemporaryDirectory(dir=state) as temp:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as temp:
             output = Path(temp) / "certs"
             output.mkdir()
             ca = str(output / "ca.crt")
@@ -42,17 +41,7 @@ def main() -> None:
                 "-addext",
                 "basicConstraints=critical,CA:TRUE",
             )
-            for identity in [
-                "broker",
-                "health",
-                "center",
-                "sim-01",
-                "sim-02",
-                "sim-03",
-                "station-fixed-01",
-                "station-fixed-02",
-                "station-mobile-01",
-            ]:
+            for identity in [server, *clients]:
                 path = output / identity
                 path.mkdir()
                 csr = str(Path(temp) / "req")
@@ -71,8 +60,8 @@ def main() -> None:
                 )
                 ext = Path(temp) / "extensions"
                 ext.write_text(
-                    "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:broker,DNS:localhost\n"
-                    if identity == "broker"
+                    f"extendedKeyUsage=serverAuth\nsubjectAltName=DNS:{server},DNS:localhost\n"
+                    if identity == server
                     else "extendedKeyUsage=clientAuth\n"
                 )
                 ssl(
@@ -98,6 +87,34 @@ def main() -> None:
                 path.chmod(0o755)
             Path(ca).chmod(0o444)
             output.rename(target)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sitl", action="store_true")
+    args = parser.parse_args()
+    state = ROOT / ".local"
+    if args.sitl:
+        provision(
+            state / "sitl-certs",
+            "sitl-broker",
+            ["px4-sih", "mavlink-center", "gcs-gateway", "health"],
+        )
+        return
+    provision(
+        state / "certs",
+        "broker",
+        [
+            "health",
+            "center",
+            "sim-01",
+            "sim-02",
+            "sim-03",
+            "station-fixed-01",
+            "station-fixed-02",
+            "station-mobile-01",
+        ],
+    )
     env = ROOT / ".env"
     if not env.exists():
         with os.fdopen(os.open(env, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as file:

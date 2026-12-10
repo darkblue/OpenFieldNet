@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: PX4/PX4-Autopilot
+          fetch-depth: 0
           ref: 6ea3539157ca358c70a515878b77077af7d4611d
           submodules: recursive
           path: external/px4
