@@ -6,11 +6,18 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from ofn_protocol import DEVICES
-from ofn_protocol.operations import Action, Command, Fault, Patrol, Receipt, SafetyNotice
+from ofn_protocol.operations import Action, Aircraft, Command, Fault, Patrol, Receipt, SafetyNotice
 
 
 def transition(state: Patrol, action: Action) -> Patrol:
-    if action in ("link_outage", "position_jump", "time_discontinuity", "missing_position"):
+    if action in (
+        "link_outage",
+        "position_jump",
+        "time_discontinuity",
+        "missing_position",
+        "gnss_degraded",
+        "sensor_inconsistent",
+    ):
         if state.fault:
             raise ValueError("clear_existing_fault")
         return Patrol(phase="paused", mode=state.mode, fault=action)
@@ -29,7 +36,8 @@ def transition(state: Patrol, action: Action) -> Patrol:
 
 
 class Ledger:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, devices: tuple[Aircraft, ...] = DEVICES):
+        self.devices = devices
         self.path = directory / "patrols.db"
         with sqlite3.connect(self.path) as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -42,7 +50,7 @@ class Ledger:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS safety_notice(id TEXT PRIMARY KEY,device TEXT NOT NULL,result TEXT NOT NULL,settled INTEGER NOT NULL DEFAULT 0)"
             )
-            for device in DEVICES:
+            for device in self.devices:
                 cur = db.execute(
                     "INSERT OR IGNORE INTO patrol VALUES (?,?)",
                     (device, Patrol().model_dump_json()),
@@ -81,7 +89,7 @@ class Ledger:
             return self._read(db, device)
 
     def apply(self, command: Command, epoch: UUID, now: datetime) -> Receipt:
-        if command.device_id not in DEVICES:
+        if command.device_id not in self.devices:
             raise ValueError("simulation_identity_required")
         key = str(command.request_id)
         with sqlite3.connect(self.path) as db:

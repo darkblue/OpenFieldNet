@@ -1,8 +1,15 @@
 import { FormEvent, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  LabPanel,
+  NetworkPanel,
+  ReplayPanel,
+  TerrainPanel,
+  VideoPanel,
+} from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
 import { FieldMap } from "./FieldMap";
-import { age, Device, names, useFeed } from "./feed";
+import { age, Device, freshness, names, useFeed } from "./feed";
 import "./style.css";
 
 function Access({ ready }: { ready: () => void }) {
@@ -59,7 +66,7 @@ function Telemetry({
   const a = age(d, now),
     p = d.position;
   const values = [
-    ["数据新鲜度", a === null ? "未知" : a > limit ? "已过期" : "新鲜"],
+    ["数据新鲜度", freshness(d, now, limit)],
     ["采集龄", a === null ? "未知" : a.toFixed(1) + " s"],
     ["纬度", p?.latitude_deg.toFixed(5) ?? "未知"],
     ["经度", p?.longitude_deg.toFixed(5) ?? "未知"],
@@ -96,6 +103,7 @@ function Telemetry({
   );
 }
 function App() {
+  const [page, setPage] = useState("Operations");
   const { snapshot, state, now, reload } = useFeed(),
     [selected, select] = useState("sim-01"),
     [switching, setSwitching] = useState(false);
@@ -138,7 +146,37 @@ function App() {
             UTC <b>{new Date(now).toISOString().slice(11, 19)}</b>
           </div>
         </div>
-        <div className="layout">
+        {snapshot && state !== "login" && (
+          <nav className="research-tabs" aria-label="工作区页面">
+            {[
+              "Operations",
+              "Network",
+              "Simulation Lab",
+              "Terrain",
+              "Event Replay",
+            ].map((name) => (
+              <button
+                key={name}
+                aria-current={name === page ? "page" : undefined}
+                onClick={() => setPage(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        )}
+        {snapshot && page === "Network" && (
+          <NetworkPanel snapshot={snapshot} now={now} />
+        )}
+        {snapshot && page === "Simulation Lab" && (
+          <LabPanel operator={!!snapshot.operator} />
+        )}
+        {snapshot && page === "Terrain" && <TerrainPanel />}
+        {snapshot && page === "Event Replay" && <ReplayPanel />}
+        <div
+          className="layout"
+          hidden={page !== "Operations" && !!snapshot && state !== "login"}
+        >
           <section className="panel map-panel">
             <div className="section-title">
               <div>
@@ -211,7 +249,7 @@ function App() {
                         <small>{names[d.kind]}</small>
                       </span>
                       <em className={a !== null && a <= limit ? "fresh" : ""}>
-                        {a === null ? "未知" : a > limit ? "陈旧" : "新鲜"}
+                        {freshness(d, now, limit)}
                       </em>
                     </button>
                   );
@@ -228,8 +266,23 @@ function App() {
               />
             )}
             {current && <Telemetry d={current} now={now} limit={limit} />}
+            {current?.integrity && (
+              <section className="panel research" aria-label="导航完整性">
+                <h2>导航完整性 · {current.integrity.state}</h2>
+                <ul>
+                  {current.integrity.findings.map(({ category, code }) => (
+                    <li key={code}>
+                      {category} · {code}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </aside>
         </div>
+        {page === "Operations" && current?.kind === "aircraft" && (
+          <VideoPanel key={current.device_id} device={current} now={now} />
+        )}
         <footer>
           OpenFieldNet <span>虚拟巡视 · 合成数据</span>
         </footer>

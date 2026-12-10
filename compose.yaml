@@ -51,6 +51,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://ofn_app:${OFN_DB_PASSWORD}@db/ofn
       OFN_CERTS: /certs
+      OFN_LAB_URL: http://simulation-controller:8200
       OFN_OPERATOR_TOKEN: ${OFN_OPERATOR_TOKEN:-}
       OFN_OPERATOR_GRANTS: ${OFN_OPERATOR_GRANTS:-[]}
       OFN_VIEWER_TOKEN: ${OFN_VIEWER_TOKEN:?run make demo}
@@ -68,13 +69,44 @@ services:
       retries: 12
   simulator:
     <<: *station
-    command: ["python","-m","ofn_simulator"]
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
-      - sim-data:/state
+      - sim-01-data:/state
+      - ./configs/nodes/sim-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-01:/certs/sim-01:ro
+  robot-b:
+    <<: *station
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
+    volumes:
+      - sim-02-data:/state
+      - ./configs/nodes/sim-02.json:/node.json:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-02:/certs/sim-02:ro
+  robot-c:
+    <<: *station
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
+    volumes:
+      - sim-03-data:/state
+      - ./configs/nodes/sim-03.json:/node.json:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-03:/certs/sim-03:ro
+  simulation-controller:
+    image: openfieldnet-runtime:dev
+    depends_on:
+      api: {condition: service_started}
+    command: ["python", "-m", "ofn_simulator.lab"]
+    volumes:
+      - ./configs/scenarios/intermittent-link.json:/scenario.json:ro
+      - scenario-data:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/healthz',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   web:
     build:
       context: .
@@ -89,28 +121,34 @@ services:
       retries: 10
   fixed-a:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-fixed-01}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - fixed-a-data:/state
+      - ./configs/nodes/station-fixed-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-fixed-01:/certs/station-fixed-01:ro
   fixed-b:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-fixed-02}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - fixed-b-data:/state
+      - ./configs/nodes/station-fixed-02.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-fixed-02:/certs/station-fixed-02:ro
   mobile:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-mobile-01}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - mobile-data:/state
+      - ./configs/nodes/station-mobile-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-mobile-01:/certs/station-mobile-01:ro
 volumes:
+  scenario-data:
   db-data:
-  sim-data:
+  sim-01-data:
+  sim-02-data:
+  sim-03-data:
   fixed-a-data:
   fixed-b-data:
   mobile-data:

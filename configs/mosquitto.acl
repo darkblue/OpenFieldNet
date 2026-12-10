@@ -1,4 +1,5 @@
 user center
+topic read ofn/v1/observation/+
 topic write ofn/v1/simulation/sim-01/request
 topic write ofn/v1/simulation/sim-01/lease
 topic write ofn/v1/simulation/sim-01/settled
@@ -50,10 +51,16 @@ topic write ofn/v1/simulation/sim-03/notice
 topic write ofn/v1/sim/sim-03/telemetry
 
 user station-fixed-01
+topic read ofn/v1/sim/+/telemetry
+topic write ofn/v1/observation/station-fixed-01
 topic write ofn/v1/sim/station-fixed-01/telemetry
 
 user station-fixed-02
+topic read ofn/v1/sim/+/telemetry
+topic write ofn/v1/observation/station-fixed-02
 topic write ofn/v1/sim/station-fixed-02/telemetry
 
 user station-mobile-01
+topic read ofn/v1/sim/+/telemetry
+topic write ofn/v1/observation/station-mobile-01
 topic write ofn/v1/sim/station-mobile-01/telemetry

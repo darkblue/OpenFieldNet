@@ -33,6 +33,86 @@ Cloud deployment and security
 - Maintain dependency/license inventory; preserve third-party notices. Project code Apache-2.0 does not change third-party licenses.
 Commands and definition of done
 Expected entry points: make bootstrap, make dev, make demo, make test, make lint, make build. Provide health checks and documented cloud preview URL/port configuration, not a fabricated live URL. A task is complete only when its working implementation, tests, docs and limitations are present. Clearly label simulated outputs, assumptions, unsupported cases and real-world validation gaps.
+
+## Incremental Development Rules
+
+* Inspect and understand existing implementations before creating new modules.
+* Do not rewrite working components without a documented technical reason.
+* Do not create parallel implementations of existing functionality.
+* Preserve backward compatibility unless an architectural decision explicitly requires a breaking change.
+* Every development phase must leave the repository in a runnable state.
+* Maintain architecture decision records for significant technical changes.
+
+## Distributed Node Rules
+
+* Each simulated device and station must have an independent identity and lifecycle.
+* Nodes must communicate through explicit transport interfaces.
+* Do not use shared memory or direct access to another node’s database as a substitute for network communication.
+* Device state, raw telemetry events, and historical observations must remain logically separate.
+* Historical events must not overwrite newer live state.
+
+## Simulation Rules
+
+* Simulation is a first-class component of OpenFieldNet.
+* Use deterministic random seeds for reproducible experiments.
+* Distinguish simulation time from wall-clock time.
+* All fault injection must be isolated from real hardware interfaces.
+* Never present synthetic results as measured real-world performance.
+* Store experiment configurations, execution results, and environment metadata.
+
+## Navigation Integrity Rules
+
+* Treat position estimates as observations with uncertainty, provenance, and freshness.
+* Do not assume that GNSS-derived coordinates are always correct.
+* Distinguish missing data, degraded quality, inconsistent observations, and untrusted data.
+* Do not automatically classify anomalies as deliberate interference or spoofing.
+* Navigation integrity modules are monitoring and diagnostic components.
+* Simulation and diagnostic outputs must not be connected directly to real-world flight actuation.
+
+## Real-time Telemetry Rules
+
+* Keep live telemetry separate from historical data synchronization.
+* Preserve original observation timestamps.
+* Explicitly identify stale, delayed, and unavailable data.
+* Measure latency distributions rather than relying only on averages.
+* Avoid unbounded queues and uncontrolled memory growth.
+* Document all performance measurements and their limitations.
+
+## Operation Safety Rules
+
+* Operations implemented during the simulation phase must target simulated devices only.
+* Reject expired or unauthorized operation requests.
+* Record operation requests, state transitions, and results.
+* Do not replay expired operations after network recovery.
+* Maintain strict separation between simulation interfaces and real hardware control.
+
+## Terrain and Video Rules
+
+* Terrain elevation data must include source, resolution, datum, and quality metadata.
+* Missing terrain information must not be interpreted as safe terrain.
+* Digital elevation models are not complete obstacle databases.
+* Video observations and position estimates must retain independent provenance.
+* Route evaluation is simulation-only and must not automatically execute real-world movement.
+
+## Testing and Reporting Rules
+
+* Run existing tests before modifying major components.
+* Add regression tests for every corrected defect.
+* Test duplicate, delayed, reordered, missing, and stale data.
+* Test process restart and persistence behavior.
+* Benchmark actual implementations rather than estimating performance.
+* Never fabricate test results or silently ignore failed tests.
+* Clearly report unavailable test environments and unsupported features.
+
+## Cloud Development Rules
+
+* All development and simulation workflows must be cloud-compatible.
+* Prefer reproducible containerized environments.
+* Maintain AMD64 and ARM64 compatibility wherever practical.
+* Do not create paid cloud infrastructure without explicit approval.
+* Never commit credentials, private keys, or production secrets.
+* Keep local embedded hardware adapters separate from cloud simulation services.
+
 References
 - https://eclipse.dev/paho/clients/python/docs/
 - https://github.com/eclipse-zenoh/zenoh-python

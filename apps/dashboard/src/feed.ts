@@ -8,6 +8,12 @@ export type Device = {
   captured_at: string;
   received_at: string;
   clock_quality: string;
+  node_id?: string;
+  sent_at?: string;
+  integrity?: {
+    state: string;
+    findings: { category: string; code: string; state: string }[];
+  };
   position_valid: boolean;
   link_path: string;
   battery_pct?: number;
@@ -59,6 +65,19 @@ export function age(d: Device, now: number) {
   return d.clock_quality === "unknown" || seconds < -1
     ? null
     : Math.max(0, seconds);
+}
+export function freshness(device: Device, now: number, limit: number) {
+  const receiveAge = (now - Date.parse(device.received_at)) / 1000;
+  const sampleAge = age(device, now);
+  if (receiveAge > 2 * limit) return "离线 · 陈旧";
+  if (sampleAge === null) return "未知";
+  if (sampleAge > limit) return "陈旧";
+  if (
+    device.sent_at &&
+    Date.parse(device.received_at) - Date.parse(device.sent_at) > 1000
+  )
+    return "延迟";
+  return "新鲜";
 }
 export function useFeed() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);

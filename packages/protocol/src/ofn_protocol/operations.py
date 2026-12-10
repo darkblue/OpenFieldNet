@@ -1,10 +1,10 @@
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
-Aircraft = Literal["sim-01", "sim-02", "sim-03"]
+Aircraft = Annotated[str, Field(pattern=r"^sim-[0-9]{2,8}$")]
 Action = Literal[
     "start",
     "pause",
@@ -15,6 +15,8 @@ Action = Literal[
     "position_jump",
     "time_discontinuity",
     "missing_position",
+    "gnss_degraded",
+    "sensor_inconsistent",
     "clear_fault",
 ]
 Fault = Literal[
@@ -22,6 +24,8 @@ Fault = Literal[
     "position_jump",
     "time_discontinuity",
     "missing_position",
+    "gnss_degraded",
+    "sensor_inconsistent",
     "center_lost",
     "restarted",
 ]

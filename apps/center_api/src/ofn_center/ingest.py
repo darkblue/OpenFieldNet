@@ -4,10 +4,11 @@ from datetime import UTC, datetime
 from queue import Empty, Full, Queue
 from uuid import uuid4
 
-import paho.mqtt.client as mqtt
 from ofn_protocol import decoder
+from ofn_protocol.observation import StationObservation, observation_topic
 from ofn_protocol.operations import PREFIX, Command, Receipt, SafetyNotice, Status, channel
-from ofn_transport import client, start, stop, topic
+from ofn_transport import Frame, Transport, topic
+from ofn_transport.mqtt import MqttTransport
 from prometheus_client import Counter, Gauge, Histogram
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -26,45 +27,30 @@ def log(event: str, **fields: object) -> None:
 
 
 class Ingest:
-    def __init__(self, store: EventStore, operations: Operations | None = None):
+    def __init__(
+        self,
+        store: EventStore,
+        operations: Operations | None = None,
+        transport: Transport | None = None,
+    ):
         self.operations = operations
         self.connection = uuid4()
         self.store = store
         self.queue: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=128)
+        self.confirmations: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=64)
         self.ready = False
-        self.client = client("center")
-        self.client.on_connect = self.connected
-        self.client.on_disconnect = self.disconnected
-        self.client.on_subscribe = self.subscribed
-        self.client.on_message = self.message
+        self.transport = transport if transport is not None else MqttTransport("center")
 
-    def connected(self, c, userdata, flags, reason, props):
-        if not reason.is_failure:
-            self.connection = uuid4()
-            c.subscribe(
-                [
-                    (topic("+"), 0),
-                    (channel("+", "status"), 0),
-                    (channel("+", "receipt"), 1),
-                    (channel("+", "notice"), 1),
-                ]
-            )
-
-    def subscribed(self, c, userdata, mid, reasons, props):
-        self.ready = bool(reasons) and all(not reason.is_failure for reason in reasons)
-        BROKER.set(self.ready)
-        log("broker_subscription", ready=self.ready)
-
-    def disconnected(self, *args):
-        self.ready = False
+    def connection_changed(self, ready: bool) -> None:
         self.connection = uuid4()
-        if self.operations:
+        self.ready = ready
+        BROKER.set(ready)
+        if not ready and self.operations:
             self.operations.disconnect()
-        BROKER.set(0)
-        log("broker_disconnected")
+        log("broker_subscription", ready=ready)
 
-    def message(self, c: mqtt.Client, userdata, msg: mqtt.MQTTMessage) -> None:
-        if msg.retain or len(msg.payload) > 8192:
+    def message(self, msg: Frame) -> None:
+        if msg.retained or len(msg.payload) > 8192:
             SAMPLES.labels("rejected").inc()
             return
         if msg.topic.startswith(PREFIX + "/") and msg.topic.endswith("/status"):
@@ -76,33 +62,47 @@ class Ingest:
                     and status.fresh(datetime.now(UTC))
                 ):
                     self.operations.observe(status)
-                    c.publish(channel(status.device_id, "lease"), msg.payload, qos=0, retain=False)
+                    self.transport.publish(channel(status.device_id, "lease"), msg.payload, qos=0)
             except ValueError:
                 SAMPLES.labels("rejected").inc()
             return
         try:
-            self.queue.put_nowait((msg.topic, msg.payload, datetime.now(UTC)))
+            pending = self.confirmations if msg.topic.startswith(PREFIX + "/") else self.queue
+            pending.put_nowait((msg.topic, msg.payload, msg.received_at))
             DEPTH.set(self.queue.qsize())
         except Full:
-            SAMPLES.labels("queue_full").inc()
+            SAMPLES.labels(
+                "confirmation_queue_full" if pending is self.confirmations else "queue_full"
+            ).inc()
 
     def process_one(self) -> None:
         try:
-            channel, raw, received = self.queue.get(timeout=0.25)
+            channel, raw, received = self.confirmations.get_nowait()
         except Empty:
-            return
+            try:
+                channel, raw, received = self.queue.get(timeout=0.25)
+            except Empty:
+                return
         DEPTH.set(self.queue.qsize())
         try:
+            if channel.startswith(observation_topic("")):
+                observation = StationObservation.model_validate_json(raw)
+                if (
+                    observation.source != "synthetic_telemetry_reception"
+                    or observation_topic(observation.station_id) != channel
+                ):
+                    raise ValueError("observation source mismatch")
+                self.store.save_observation(observation)
+                return
             if channel.startswith(PREFIX + "/"):
                 if channel.endswith("/notice") and self.operations:
                     notice = SafetyNotice.model_validate_json(raw)
                     if channel == f"{PREFIX}/{notice.device_id}/notice":
                         self.operations.notice(notice)
-                        self.client.publish(
+                        self.transport.publish(
                             f"{PREFIX}/{notice.device_id}/settled",
-                            str(notice.event_id),
+                            str(notice.event_id).encode(),
                             qos=0,
-                            retain=False,
                         )
                     return
                 result = Receipt.model_validate_json(raw)
@@ -111,11 +111,10 @@ class Ingest:
                     and channel == f"{PREFIX}/{result.device_id}/receipt"
                     and self.operations.confirm(result)
                 ):
-                    self.client.publish(
+                    self.transport.publish(
                         f"{PREFIX}/{result.device_id}/settled",
-                        str(result.request_id),
+                        str(result.request_id).encode(),
                         qos=0,
-                        retain=False,
                     )
                 return
             event = decoder.validate_json(raw)
@@ -140,22 +139,26 @@ class Ingest:
                 or not command.valid_at(datetime.now(UTC))
             ):
                 return False
-            return (
-                self.client.publish(
-                    channel(command.device_id, "request"),
-                    command.model_dump_json(),
-                    qos=0,
-                    retain=False,
-                ).rc
-                == mqtt.MQTT_ERR_SUCCESS
+            return self.transport.publish(
+                channel(command.device_id, "request"), command.model_dump_json().encode()
             )
 
         return publish
 
     async def run(self) -> None:
-        start(self.client)
+        self.transport.start(
+            [
+                (topic("+"), 0),
+                (observation_topic("+"), 0),
+                (channel("+", "status"), 0),
+                (channel("+", "receipt"), 1),
+                (channel("+", "notice"), 1),
+            ],
+            self.message,
+            self.connection_changed,
+        )
         try:
             while True:
                 await asyncio.to_thread(self.process_one)
         finally:
-            await asyncio.to_thread(stop, self.client)
+            await asyncio.to_thread(self.transport.stop)

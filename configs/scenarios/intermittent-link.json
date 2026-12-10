@@ -1,0 +1,31 @@
+{
+  "name": "intermittent-link",
+  "duration_s": 20,
+  "nodes": [
+    {
+      "node_id": "edge-reference",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 5
+    },
+    {
+      "node_id": "edge-impaired",
+      "device_id": "sim-02",
+      "kind": "aircraft",
+      "hz": 5,
+      "network": {
+        "seed": 42,
+        "fixed_delay_ms": 120,
+        "random_delay_ms": 600,
+        "jitter_ms": 90,
+        "loss": 0.05,
+        "duplicate": 0.1,
+        "reorder": 0.1,
+        "outages": [
+          {"start_s": 4, "duration_s": 2},
+          {"start_s": 10, "duration_s": 6}
+        ]
+      }
+    }
+  ]
+}

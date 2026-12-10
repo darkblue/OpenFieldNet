@@ -1,53 +1,84 @@
-import os
-from pathlib import Path
-from typing import Protocol
-
-import paho.mqtt.client as mqtt
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Literal, Protocol
 
 PREFIX = "ofn/v1/sim"
+QoS = Literal[0, 1]
 
 
 def topic(identity: str) -> str:
     return f"{PREFIX}/{identity}/telemetry"
 
 
+@dataclass(frozen=True, slots=True)
+class Frame:
+    topic: str
+    payload: bytes
+    received_at: datetime
+    qos: int = 0
+    retained: bool = False
+
+    @property
+    def source(self) -> str:
+        return self.topic.rsplit("/", 2)[-2]
+
+
+Receiver = Callable[[Frame], None]
+ConnectionListener = Callable[[bool], None]
+
+
 class Transport(Protocol):
-    def publish_state(self, identity: str, payload: bytes) -> bool: ...
+    @property
+    def connected(self) -> bool: ...
+    def start(
+        self,
+        subscriptions: Iterable[tuple[str, QoS]],
+        receive: Receiver,
+        on_ready: ConnectionListener,
+    ) -> None: ...
+    def stop(self) -> None: ...
+    def publish(self, destination: str, payload: bytes, qos: QoS = 0) -> bool: ...
 
 
-def client(identity: str) -> mqtt.Client:
-    base = Path(os.environ["OFN_CERTS"])
-    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=identity, protocol=mqtt.MQTTv5)
-    c.tls_set(
-        str(base / "ca.crt"), str(base / identity / "tls.crt"), str(base / identity / "tls.key")
-    )
-    c.reconnect_delay_set(1, 8)
-    c.max_queued_messages_set(16)
-    return c
+class MockTransport:
+    """Deterministic transport for fixture injection and policy tests."""
+
+    def __init__(self) -> None:
+        self.connected = False
+        self.sent: list[Frame] = []
+
+    def start(self, subscriptions, receive, on_ready):
+        self.receive = receive
+        self.on_ready = on_ready
+        self.connected = True
+        on_ready(True)
+
+    def stop(self):
+        self.connected = False
+        self.on_ready(False)
+
+    def publish(self, destination, payload, qos=0):
+        if self.connected:
+            self.sent.append(Frame(destination, payload, datetime.now(UTC), qos))
+        return self.connected
+
+    def inject(self, frame: Frame) -> None:
+        if self.connected:
+            self.receive(frame)
 
 
-def start(c: mqtt.Client) -> None:
-    c.connect_async(
-        os.getenv("MQTT_HOST", "broker"),
-        int(os.getenv("MQTT_PORT", "8883")),
-        keepalive=15,
-        clean_start=True,
-    )
-    c.loop_start()
+class ReplayTransport(MockTransport):
+    """Explicitly advance archived telemetry through normal receive callbacks."""
 
-
-def stop(c: mqtt.Client) -> None:
-    c.disconnect()
-    c.loop_stop()
-
-
-class Publisher:
-    def __init__(self, identity: str):
-        self.identity = identity
-        self.client = client(identity)
-
-    def publish_state(self, identity: str, payload: bytes) -> bool:
-        if identity != self.identity or not self.client.is_connected():
-            return False
-        info = self.client.publish(topic(identity), payload, qos=0, retain=False)
-        return info.rc == mqtt.MQTT_ERR_SUCCESS
+    def replay(self, frames: Iterable[Frame]) -> int:
+        count = 0
+        for frame in frames:
+            if (
+                self.connected
+                and frame.topic.startswith(PREFIX + "/")
+                and frame.topic.endswith("/telemetry")
+            ):
+                self.inject(frame)
+                count += 1
+        return count

@@ -1,0 +1,8 @@
+{
+  "node_id": "station-fixed-01",
+  "device_id": "station-fixed-01",
+  "kind": "fixed_station",
+  "latitude_deg": 0.0026,
+  "longitude_deg": -0.0042,
+  "hz": 1
+}

@@ -148,24 +148,24 @@ def test_offline_reconnect_does_not_republish(tmp_path):
     send.assert_not_called()
 
 
-def test_receiver_requires_live_lease_and_rejects_replayed_frames(tmp_path, monkeypatch):
+def test_receiver_requires_live_lease_and_rejects_replayed_frames(tmp_path):
     import time
-    from types import SimpleNamespace
 
     from ofn_protocol.operations import channel
     from ofn_simulator import control
+    from ofn_transport import Frame, MockTransport
 
-    monkeypatch.setattr(control, "Publisher", lambda _: Mock())
-    runtime = control.VirtualPatrol("sim-01", Ledger(tmp_path))
+    runtime = control.VirtualPatrol("sim-01", Ledger(tmp_path), MockTransport())
 
     def deliver(cmd, **overrides):
         envelope = {
             "topic": channel("sim-01", "request"),
             "qos": 0,
-            "retain": False,
+            "retained": False,
+            "received_at": datetime.now(UTC),
             "payload": cmd.model_dump_json().encode(),
         }
-        runtime.message(runtime.client, None, SimpleNamespace(**(envelope | overrides)))
+        runtime.message(Frame(**(envelope | overrides)))
 
     now = datetime.now(UTC)
     first = command(epoch=runtime.epoch, expires_at=now + timedelta(seconds=9))
@@ -173,7 +173,7 @@ def test_receiver_requires_live_lease_and_rejects_replayed_frames(tmp_path, monk
     deliver(first)
     assert runtime.ledger.state("sim-01").phase == "running"
     deliver(lease, topic=channel("sim-01", "lease"))
-    for overrides in [{"retain": True}, {"qos": 1}, {"topic": channel("sim-02", "request")}]:
+    for overrides in [{"retained": True}, {"qos": 1}, {"topic": channel("sim-02", "request")}]:
         deliver(first, **overrides)
     assert runtime.ledger.state("sim-01").phase == "running"
     deliver(first)

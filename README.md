@@ -24,3 +24,15 @@ The protocol, transport, simulator and center are independent Python workspace m
 The project follows [AGENTS.md](AGENTS.md) and the [research brief](CODEX_PROMPT.md). Project code is available under [Apache-2.0](LICENSE). Dependency licenses and deployment limits are recorded in [the compatibility ADR](docs/adr/0002-compatibility.md).
 
 [Simulation API and safety semantics](docs/protocol/simulation.md) · [Operations ADR](docs/adr/0003-simulation-operations.md)
+
+## Configure synthetic nodes
+
+The default Compose stack starts one robot agent per aircraft and one process per station. Edit the matching JSON file in `configs/nodes/` to set the fixture location, telemetry rate or synthetic network profile. Clone the service definition with an independently provisioned certificate, ACL, config file and persistent volume when adding another identity. Resolve any pending legacy operations before upgrading an existing deployment. The old shared patrol volume stays available for reference, while the replacements use independent stores and a higher generation floor.
+
+[Distributed runtime ADR](docs/adr/0004-distributed-simulation.md) · [Baseline audit](docs/reviews/phase-01-review.md)
+
+## Research workspace
+
+The Dashboard includes Network, Simulation Lab, Terrain and Event Replay. The lab advances a deterministic experiment separately from live telemetry. Run an offline experiment with `uv run --locked --all-packages python -m ofn_simulator.scenario configs/scenarios/intermittent-link.json --output /tmp/openfieldnet-scenario.json`.
+
+[Phase 2 delivery and measured limits](docs/reviews/phase-02-progress.md)

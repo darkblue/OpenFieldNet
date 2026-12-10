@@ -22,8 +22,7 @@ def test_scoped_grants_viewer_downgrade_origin_and_expiry(tmp_path, monkeypatch)
         "OFN_OPERATOR_GRANTS",
         json.dumps([{"actor": "alice", "token": alice, "devices": ["sim-01"]}]),
     )
-    monkeypatch.setattr(ingest, "client", lambda _: Mock())
-    monkeypatch.setattr(ingest, "start", lambda _: None)
+    monkeypatch.setattr(ingest, "MqttTransport", lambda _: Mock())
     app = create_app()
     now = datetime.now(UTC)
     epoch = uuid4()

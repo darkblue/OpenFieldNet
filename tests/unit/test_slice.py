@@ -7,7 +7,7 @@ from ofn_center.store import Store, metadata
 from ofn_protocol import STATIONS, decoder
 from ofn_simulator.__main__ import next_generation, sample
 from ofn_simulator.station import observation, record
-from ofn_transport import Publisher
+from ofn_transport import Frame, ReplayTransport
 from pydantic import ValidationError
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -76,7 +76,11 @@ def test_station_self_observation(tmp_path):
         assert decoder.validate_json(db.execute("SELECT payload FROM readings").fetchone()[0]) == a
 
 
-def test_no_hardware_publisher():
-    pub = Publisher.__new__(Publisher)
-    pub.identity = "sim-01"
-    assert not pub.publish_state("hardware-01", b"{}")
+def test_replay_only_delivers_telemetry():
+    replay = ReplayTransport()
+    received = []
+    replay.start([], received.append, lambda _: None)
+    observation = Frame("ofn/v1/sim/sim-01/telemetry", b"{}", NOW)
+    command = Frame("ofn/v1/simulation/sim-01/request", b"{}", NOW)
+    assert replay.replay([observation, command]) == 1
+    assert received == [observation]

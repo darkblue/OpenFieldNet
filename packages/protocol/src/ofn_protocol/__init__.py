@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -28,6 +28,9 @@ class Envelope(BaseModel):
     message_id: UUID
     sequence: int = Field(ge=0, le=2**63 - 1)
     captured_at: AwareDatetime
+    sent_at: AwareDatetime | None = None
+    node_id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,47}$")] | None = None
+    simulation_time_s: float | None = Field(default=None, ge=0)
     clock_quality: Literal["simulated", "unknown"]
     position_valid: bool
     position: Position | None
@@ -42,27 +45,35 @@ class Envelope(BaseModel):
         return self
 
 
+class ReceiverQuality(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fix: Literal["3d", "2d", "none", "unknown"]
+    receiver_health: Literal["normal", "degraded", "unknown"]
+    sensor_health: Literal["normal", "inconsistent", "unknown"]
+
+
 class Telemetry(Envelope):
     kind: Literal["aircraft"] = "aircraft"
-    device_id: Literal["sim-01", "sim-02", "sim-03"]
+    device_id: Aircraft
     battery_pct: float = Field(ge=0, le=100)
     heading_deg: float = Field(ge=0, lt=360)
     pitch_deg: float = Field(ge=-90, le=90)
     roll_deg: float = Field(ge=-180, le=180)
     speed_mps: float = Field(ge=0)
     mode: Literal["survey"]
+    navigation: ReceiverQuality | None = None
 
 
 class Station(Envelope):
     kind: Literal["fixed_station", "mobile_station"]
-    device_id: Literal["station-fixed-01", "station-fixed-02", "station-mobile-01"]
+    device_id: Annotated[str, Field(pattern=r"^station-(fixed|mobile)-[0-9]{2,8}$")]
     observation_source: Literal["synthetic_station_self"]
     calibration: Literal["synthetic"]
     crs: Literal["EPSG:4326"]
 
     @model_validator(mode="after")
     def check_kind(self):
-        if (self.device_id == "station-mobile-01") != (self.kind == "mobile_station"):
+        if self.device_id.startswith("station-mobile-") != (self.kind == "mobile_station"):
             raise ValueError("station identity and kind disagree")
         return self
 

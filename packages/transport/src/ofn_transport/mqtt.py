@@ -1,0 +1,111 @@
+import os
+from collections import Counter
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from pathlib import Path
+
+import paho.mqtt.client as mqtt
+
+from . import ConnectionListener, Frame, QoS, Receiver
+
+
+class MqttTransport:
+    def __init__(self, identity: str):
+        base = Path(os.environ["OFN_CERTS"])
+        self.identity = identity
+        self.errors: Counter[str] = Counter()
+        self._client = mqtt.Client(
+            mqtt.CallbackAPIVersion.VERSION2, client_id=identity, protocol=mqtt.MQTTv5
+        )
+        self._client.tls_set(
+            str(base / "ca.crt"), str(base / identity / "tls.crt"), str(base / identity / "tls.key")
+        )
+        self._client.reconnect_delay_set(1, 8)
+        self._client.max_queued_messages_set(16)
+
+    @property
+    def connected(self) -> bool:
+        return self._client.is_connected()
+
+    def start(
+        self,
+        subscriptions: Iterable[tuple[str, QoS]],
+        receive: Receiver,
+        on_ready: ConnectionListener,
+    ) -> None:
+        topics = list(subscriptions)
+
+        def connected(c, userdata, flags, reason, props):
+            if reason.is_failure:
+                self.errors["connection_rejected"] += 1
+                return
+            if topics:
+                c.subscribe(topics)
+            else:
+                on_ready(True)
+
+        def subscribed(c, userdata, mid, reasons, props):
+            ready = bool(reasons) and all(not reason.is_failure for reason in reasons)
+            if not ready:
+                self.errors["subscription_rejected"] += 1
+            on_ready(ready)
+
+        def disconnected(c, userdata, flags, reason, props):
+            if reason.is_failure:
+                self.errors["disconnect"] += 1
+            on_ready(False)
+
+        def message(c, userdata, msg):
+            receive(Frame(msg.topic, msg.payload, datetime.now(UTC), msg.qos, msg.retain))
+
+        self._client.on_connect = connected
+        self._client.on_connect_fail = lambda *_: self.errors.update(["connection_failed"])
+        self._client.on_subscribe = subscribed
+        self._client.on_disconnect = disconnected
+        self._client.on_message = message
+        self._client.connect_async(
+            os.getenv("MQTT_HOST", "broker"),
+            int(os.getenv("MQTT_PORT", "8883")),
+            keepalive=15,
+            clean_start=True,
+        )
+        self._client.loop_start()
+
+    def stop(self) -> None:
+        self._client.disconnect()
+        self._client.loop_stop()
+
+    def publish(self, destination: str, payload: bytes, qos: QoS = 0) -> bool:
+        if (
+            self.connected
+            and self._client.publish(destination, payload, qos=qos, retain=False).rc
+            == mqtt.MQTT_ERR_SUCCESS
+        ):
+            return True
+        self.errors["publish_unavailable"] += 1
+        return False
+
+    def probe_denial(self, destinations: Iterable[str]) -> list[int]:
+        """Inspect actual MQTT acknowledgements for the deployment ACL test."""
+        from threading import Event
+
+        ready = Event()
+        response = Event()
+        codes: list[int] = []
+
+        def acknowledged(c, userdata, mid, reason, props):
+            codes.append(reason.value)
+            response.set()
+
+        self._client.on_publish = acknowledged
+        self.start([], lambda _: None, lambda active: ready.set() if active else ready.clear())
+        try:
+            if not ready.wait(5):
+                raise TimeoutError("MQTT TLS handshake")
+            for destination in destinations:
+                response.clear()
+                if not self.publish(destination, b"{}", 1) or not response.wait(4):
+                    raise TimeoutError("MQTT PUBACK")
+        finally:
+            self.stop()
+        return codes

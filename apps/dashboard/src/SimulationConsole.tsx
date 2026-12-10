@@ -11,6 +11,8 @@ const actions = {
   position_jump: "位置跳变",
   time_discontinuity: "时钟突变",
   missing_position: "位置缺测",
+  gnss_degraded: "GNSS 质量下降",
+  sensor_inconsistent: "传感器观测矛盾",
   clear_fault: "解除告警并保持暂停",
 } as const;
 const reasonLabels: Record<string, string> = {
@@ -29,6 +31,8 @@ const reasonLabels: Record<string, string> = {
   position_jump: "合成位置跳变，位置不可信",
   time_discontinuity: "时钟不连续，采集龄未知",
   missing_position: "缺少位置观测，位置质量未知",
+  gnss_degraded: "合成 GNSS 质量下降",
+  sensor_inconsistent: "合成传感器观测矛盾",
   confirmed: "模拟器已确认",
   dispatch_reserved: "已登记发送",
 };
