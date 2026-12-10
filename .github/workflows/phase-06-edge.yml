@@ -1,6 +1,11 @@
 name: Standalone Linux edge runtime
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Stage a candidate for this existing wheel version (optional)'
+        required: false
+        type: string
   push:
     paths:
       - '.github/workflows/phase-06-edge.yml'
@@ -23,6 +28,7 @@ jobs:
           - { runner: ubuntu-24.04-arm, cpu: aarch64, platform: arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 18
+    defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v5
@@ -35,10 +41,16 @@ jobs:
           uv sync --locked --all-packages
           uv run --locked --all-packages pytest -q
       - name: Install, run offline, reject a damaged upgrade and uninstall
+        env:
+          OFN_RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
           uv build --package ofn-edge --wheel --out-dir "$dest/wheels"
           wheel=$(find "$dest/wheels" -name 'ofn_edge-*.whl' -type f -print -quit)
+          if [[ -n "$OFN_RELEASE_VERSION" ]]; then
+            version=$(basename "$wheel" | cut -d- -f2)
+            test "$version" = "$OFN_RELEASE_VERSION"
+          fi
           digest=$(sha256sum "$wheel" | cut -d' ' -f1)
           cp configs/edge/robot.toml "$dest/edge.toml"
           python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$wheel" --sha256 "$digest"

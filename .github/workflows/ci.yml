@@ -53,17 +53,21 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: {version: '0.13.9'}
       - name: Measure and verify the isolated durable archive
+        shell: bash
         env:
           DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab
         run: |
           uv sync --locked --all-packages
           uv run --no-sync python scripts/check_postgres_batches.py
           OFN_POSTGRES_TRIAL=load uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/postgres-load.json"
-          docker restart "${{ job.services.postgres.id }}"
+          service="${{ job.services.postgres.id }}"
+          docker restart "$service"
           for attempt in $(seq 1 30); do
-            if docker exec "${{ job.services.postgres.id }}" pg_isready -U lab -d lab; then break; fi
+            if docker exec "$service" pg_isready -h 127.0.0.1 -U lab -d lab; then break; fi
             sleep 1
           done
+          port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$service")
+          export DATABASE_URL="postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:$port/lab"
           OFN_POSTGRES_TRIAL=reopen uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/postgres-reopen.json"
       - uses: actions/upload-artifact@v4
         with:

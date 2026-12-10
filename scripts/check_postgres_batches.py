@@ -87,7 +87,15 @@ def archive_trial() -> None:
     stage = os.environ.get("OFN_POSTGRES_TRIAL", "load")
     node = "phase07-postgres-lab"
     if stage == "reopen":
-        data = snapshot_archive(engine, node)
+        limit = perf_counter() + 15
+        while True:
+            try:
+                data = snapshot_archive(engine, node)
+                break
+            except DBAPIError:
+                if perf_counter() >= limit:
+                    raise
+                sleep(0.25)
         assert data["records"] == 1025
         print(json.dumps({"stage": stage, "post_restart": data}))
         return
