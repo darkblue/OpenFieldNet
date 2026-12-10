@@ -31,12 +31,30 @@ type GcsEvidence = {
   ci_run: number;
 };
 
+type SitlConnection = { enabled: boolean; online: boolean; broker_connected: boolean };
+
+function connectionLabel(state?: SitlConnection) {
+  if (!state) return "未知";
+  if (!state.enabled) return "未启用";
+  if (!state.broker_connected) return "已断开";
+  return state.online ? "实时" : "遥测陈旧";
+}
+
 export function GcsCompatibility() {
-  const { data } = useArchive<{ evidence: GcsEvidence[] }>(API + "/gcs");
+  const { data, error } = useArchive<{ evidence: GcsEvidence[] }>(API + "/gcs");
+  const px4 = useArchive<SitlConnection>("/api/v1/mavlink/live?source=px4-sih");
+  const arducopter = useArchive<SitlConnection>("/api/v1/mavlink/live?source=arducopter");
   return (
     <section className="panel research">
       <h2>GCS Compatibility</h2>
+      <p>SITL · 中心接收状态</p>
+      <ul>
+        <li>PX4 SIH · {connectionLabel(px4.error ? undefined : px4.data)}</li>
+        <li>ArduCopter · {connectionLabel(arducopter.error ? undefined : arducopter.data)}</li>
+      </ul>
+      <button onClick={() => { px4.reload(); arducopter.reload(); }}>刷新接收状态</button>
       <p>REPLAY · 已归档的 SITL 验收</p>
+      {error && <p role="alert">无法读取地面站验收记录。</p>}
       <div className="mavlink-scroll">
         <table>
           <thead><tr><th>飞控</th><th>地面站</th><th>已验证</th><th>中心观测</th></tr></thead>
@@ -52,7 +70,7 @@ export function GcsCompatibility() {
           </tbody>
         </table>
       </div>
-      <p>单向遥测。需要双向交互的参数、任务、控制与地面站日志回放另行验证。</p>
+      <p>单向网关无法获知第三方客户端的当前连接。参数、任务、控制与地面站日志回放另行验证。</p>
     </section>
   );
 }
