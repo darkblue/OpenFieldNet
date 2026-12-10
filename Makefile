@@ -44,3 +44,8 @@ sitl: build
 media: build
 	python3 scripts/bootstrap_media.py
 	$(COMPOSE) -f compose.yaml -f compose.media.yaml --profile media up -d --no-build --wait --wait-timeout 150
+
+.PHONY: media-srt
+media-srt: build
+	python3 scripts/bootstrap_media.py
+	$(COMPOSE) -f compose.yaml -f compose.media.yaml -f compose.media-srt.yaml --profile media up -d --no-build --wait --wait-timeout 150

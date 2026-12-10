@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/phase-05-media.yml'
       - 'compose.media.yaml'
+      - 'compose.media-srt.yaml'
       - 'apps/center_api/src/ofn_center/media.py'
       - 'apps/dashboard/src/LiveVideo.tsx'
       - 'apps/dashboard/tests/media.live.ts'
@@ -14,11 +15,15 @@ jobs:
   media:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [media, media-srt]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: make media
+      - run: make ${{ matrix.target }}
       - name: Verify internal H.264 RTSP and streaming permissions
         run: python3 scripts/check_media_rtsp.py
       - name: Verify actual browser playback and independent telemetry
@@ -30,7 +35,7 @@ jobs:
         run: docker stats --no-stream openfieldnet-media-source-1 openfieldnet-media-server-1 openfieldnet-api-1
       - uses: actions/upload-artifact@v4
         with:
-          name: phase-05-media-competition
+          name: phase-05-media-competition-${{ matrix.target }}
           path: apps/dashboard/test-results/**/media-competition.json
       - if: failure() && hashFiles('.env') != ''
         run: docker compose -f compose.yaml -f compose.media.yaml --profile media logs --tail 30 media-server api

@@ -1,6 +1,7 @@
 """Create local credentials for the media profile without rotating an existing set."""
 
 import json
+import os
 import secrets
 import tempfile
 from pathlib import Path
@@ -8,11 +9,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def provision_srt(target: Path) -> None:
+    override = target / "server-srt.yml"
+    if override.exists():
+        return
+    config = json.loads((target / "server.yml").read_text())
+    publisher = next(
+        user for user in config["authInternalUsers"] if user["user"] == "simulation-camera"
+    )
+    config["srt"] = True
+    config["paths"]["synthetic"]["srtPublishPassphrase"] = publisher["pass"]
+    with open(override, "x", opener=lambda path, flags: os.open(path, flags, 0o400)) as out:
+        out.write(json.dumps(config, indent=2) + "\n")
+
+
 def main() -> None:
     target = ROOT / ".local" / "media"
     if target.exists():
         if not all((target / file).is_file() for file in ("server.yml", "publish.env", "reader")):
             raise RuntimeError("Media development credentials are incomplete")
+        provision_srt(target)
         return
     target.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
@@ -50,6 +66,7 @@ def main() -> None:
         (bundle / "publish.env").write_text("OFN_MEDIA_PUBLISH_PASSWORD=" + publisher + "\n")
         for file in bundle.iterdir():
             file.chmod(0o444 if file.name == "reader" else 0o400)
+        provision_srt(bundle)
         bundle.rename(target)
 
 
