@@ -9,6 +9,7 @@ on:
       - "configs/transport/**"
       - "compose.zenoh.yaml"
       - "scripts/*zenoh*.py"
+      - "scripts/check_router_recovery.py"
       - "scripts/benchmark_mavlink.py"
       - "scripts/benchmark_formats.py"
       - "packages/protocol/pyproject.toml"
@@ -33,6 +34,8 @@ jobs:
           docker compose -f compose.zenoh.yaml --profile zenoh up -d zenoh-router
           docker compose -f compose.zenoh.yaml --profile zenoh run --rm --build zenoh-probe > /tmp/ofn-zenoh-proof.json
           cat /tmp/ofn-zenoh-proof.json
+      - name: Verify router stop and restoration
+        run: .venv/bin/python scripts/check_router_recovery.py > /tmp/ofn-router-recovery.json
       - name: Reuse the actual Phase 04 MAVProxy capture
         uses: actions/download-artifact@v4
         with:
@@ -64,6 +67,7 @@ jobs:
           name: phase-05-transports
           path: |
             /tmp/ofn-zenoh-proof.json
+            /tmp/ofn-router-recovery.json
             /tmp/ofn-historical-transports.json
             /tmp/ofn-mqtt-qos-*.json
             /tmp/ofn-impairment-matrix.json

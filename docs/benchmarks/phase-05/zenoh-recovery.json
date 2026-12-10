@@ -1,0 +1,1 @@
+{"transport": "Zenoh 1.10.2 / local mTLS", "received_after_router_restart_s": 1.3085, "outage_publish_rejected": true, "only_fresh_sample_received": true}
