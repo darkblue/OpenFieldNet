@@ -363,3 +363,17 @@ test("telemetry and a simulated operation survive concurrent HTTP video reads", 
     }),
   );
 });
+
+test("MAVLink Inspector separates the inactive capture and archive views", async ({
+  page,
+}) => {
+  const viewer = process.env.OFN_VIEWER_TOKEN;
+  if (!viewer) throw new Error("Missing viewer token");
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(viewer);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await page.getByRole("button", { name: "MAVLink Inspector" }).click();
+  await expect(page.getByText(/SITL 未启用/)).toBeVisible();
+  await page.getByRole("button", { name: "历史回放" }).click();
+  await expect(page.getByText("暂无已记录的 MAVLink 报文。")).toBeVisible();
+});

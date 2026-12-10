@@ -33,3 +33,9 @@ e2e:
 .PHONY: operator
 operator:
 	@sed -n 's/^OFN_OPERATOR_TOKEN=//p' .env
+
+.PHONY: sitl
+sitl: build
+	python3 scripts/bootstrap.py --sitl
+	$(COMPOSE) -f compose.yaml -f compose.sitl.yaml --profile sitl build sitl-ingress
+	$(COMPOSE) -f compose.yaml -f compose.sitl.yaml --profile sitl up -d --no-build --wait --wait-timeout 150

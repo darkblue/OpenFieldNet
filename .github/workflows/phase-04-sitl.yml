@@ -1,0 +1,127 @@
+name: PX4 SIH integration
+on:
+  push:
+    paths:
+      - .github/workflows/phase-04-sitl.yml
+      - 'apps/sitl/**'
+      - 'packages/mavlink/**'
+      - 'scripts/*sitl*'
+      - 'scripts/benchmark_mavlink.py'
+      - 'compose.sitl.yaml'
+      - 'Makefile'
+      - 'configs/mosquitto-sitl.*'
+      - 'deployments/sitl.Dockerfile'
+      - 'apps/center_api/src/ofn_center/mavlink.py'
+      - 'apps/dashboard/src/MavlinkInspector.tsx'
+      - 'apps/dashboard/tests/sitl.live.ts'
+      - 'apps/dashboard/playwright.sitl.config.ts'
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  px4-sih:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: PX4/PX4-Autopilot
+          fetch-depth: 0
+          ref: 6ea3539157ca358c70a515878b77077af7d4611d
+          submodules: recursive
+          path: external/px4
+          persist-credentials: false
+      - name: Build the CPU-only SIH backend
+        id: px4-build
+        working-directory: external/px4
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxml2-utils ninja-build
+          python -m pip install -r Tools/setup/requirements.txt
+          make -j4 px4_sitl_default
+          test -x build/px4_sitl_default/bin/px4
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - name: Install independent read-only GCS client and broker
+        run: |
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv sync --locked --all-packages
+          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+      - name: Verify concurrent receipt in an isolated network namespace
+        run: |
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
+              --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-sitlr --restart
+          ' isolated "$USER" "$PWD"
+      - name: Verify QGroundControl discovery from the send-only gateway
+        id: qgc
+        if: always() && steps.px4-build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libpulse0 libxcb-cursor0
+          curl --retry 2 --fail --silent --show-error --location \
+            https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage \
+            --output /tmp/ofn-qgc.AppImage
+          printf '%s\n' '9a47e4cf269d9e4f897f582f6b19aa7ebf1e9e67c9d68a532a45b541354bc344  /tmp/ofn-qgc.AppImage' | sha256sum --check
+          chmod +x /tmp/ofn-qgc.AppImage
+          (cd /tmp && ./ofn-qgc.AppImage --appimage-extract >/dev/null)
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
+              --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-qgcr \
+              --qgc-app /tmp/squashfs-root/AppRun
+          ' isolated "$USER" "$PWD"
+      - name: Report run resources
+        if: always()
+        run: |
+          df -h .
+          du -sh external/px4/build/px4_sitl_default external/px4/build/px4_sitl_default/rootfs /tmp/ofn-sitl* /tmp/ofn-qgc* || true
+          find external/px4/build/px4_sitl_default/rootfs/log -type f -name '*.ulg' -printf '%s %f\n' || true
+      - name: Print diagnostics on failure
+        if: failure() || steps.qgc.outcome == 'failure'
+        run: |
+          for file in /tmp/ofn-sitlr/*.log /tmp/ofn-qgcr/*.log; do
+            if test -f "$file"; then tail -80 "$file"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: px4-sih-evidence
+          path: |
+            /tmp/ofn-sitlr/*.log
+            /tmp/ofn-sitlr/result.json
+            /tmp/ofn-sitlr/mavproxy.tlog.raw
+            /tmp/ofn-qgcr/*.log
+            /tmp/ofn-qgcr/result.json
+          if-no-files-found: ignore
+  sitl-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Build and start the optional profile
+        run: make sitl
+      - name: Check browser API entry point and SIM network isolation
+        run: |
+          python3 scripts/check_sitl_compose.py
+          for service in sitl-broker sitl-ingress gcs-gateway; do
+            id=$(docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl ps -q "$service")
+            test -n "$id"
+            test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" -eq 0
+          done
+      - name: Verify received telemetry in Chromium
+        working-directory: apps/dashboard
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.sitl.config.ts
+      - name: Report image sizes
+        if: always()
+        run: sh scripts/sitl-resources.sh
+      - name: Read logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl logs --tail 80

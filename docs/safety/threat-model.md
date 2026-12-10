@@ -11,3 +11,9 @@
 | 本地存储耗尽 | 站点本地保留最近 3600 条可替代自身位置样本 | 重要未确认事件配额、持久化确认和恢复同步留待后续 |
 
 合成底图描述虚构场景。任何坐标与地物标记仅用于演示。所有真实设备接口均未接入。
+
+## Optional SITL telemetry
+
+The SIM network hosts a separate mTLS broker with distinct capture, center and gateway identities. Raw MQTT packets and capture status use exact ACL topics. The GCS process can subscribe to raw telemetry only. PX4 UDP and the GCS destination stay inside the simulation namespace. System/component identifiers and a valid CRC describe packet provenance and integrity; neither authenticates an actual flight controller. MAVLink signing bytes remain intact and explicitly unverified.
+
+The gateway rechecks each frame against the telemetry allowlist. It sends on loopback and consumes no UDP replies. The authenticated history API is read-only and has no path into the broker or a live device projection. Archive depth, message sizes, and working queues are bounded.
