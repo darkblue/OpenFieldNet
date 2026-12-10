@@ -129,9 +129,14 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.sitl.config.ts
+      - name: Verify both SITL sources in the same center
+        run: |
+          make ardupilot
+          docker compose -f compose.yaml -f compose.sitl.yaml -f compose.ardupilot.yaml --profile sitl --profile ardupilot up -d --no-build --wait --wait-timeout 150
+          python3 scripts/check_sitl_compose.py --source both
       - name: Report image sizes
         if: always()
         run: sh scripts/sitl-resources.sh
       - name: Read logs on failure
         if: failure()
-        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl logs --tail 80
+        run: docker compose -f compose.yaml -f compose.sitl.yaml -f compose.ardupilot.yaml --profile sitl --profile ardupilot logs --tail 80
