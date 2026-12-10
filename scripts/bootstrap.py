@@ -92,9 +92,26 @@ def provision(target: Path, server: str, clients: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sitl", action="store_true")
+    parser.add_argument("--ardupilot", action="store_true")
     parser.add_argument("--zenoh", action="store_true")
     args = parser.parse_args()
     state = ROOT / ".local"
+    if args.ardupilot:
+        provision(
+            state / "ardu-certs",
+            "ardu-broker",
+            [
+                "arducopter",
+                "mavlink-center",
+                "gcs-gateway",
+                "health",
+                "station-center",
+                "station-fixed-a",
+                "station-fixed-b",
+                "station-mobile-c",
+            ],
+        )
+        return
     if args.zenoh:
         provision(
             state / "zenoh-certs",

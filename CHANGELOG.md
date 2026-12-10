@@ -27,3 +27,7 @@ Added an opt-in CPU-only PX4 SIH deployment, MQTT 5 binary telemetry, authentica
 ## 0.1 development · heterogeneous transport and independent video
 
 Added Zenoh mTLS lab transport, UDP/TCP loopback references, marked replay frames and recorded transport comparisons. Added a separate MediaMTX profile with authenticated browser WHEP and internal RTSP.
+
+## 0.1 development · multi-GCS integration and offline flight review
+
+Added an independent passive ArduCopter SITL profile alongside PX4, a backend selector, and two fixed plus one mobile station with local receipt journals. Migrations 0007 and 0008 separate source archives and preserve station receipt provenance. Added optional ULog, DataFlash and TLog analysis, explicit clock anchors, synthetic coordinate registration, browser replay and an evidence-based GCS compatibility matrix.

@@ -83,3 +83,9 @@ make sitl
 [媒体部署](docs/architecture/media.md) · [通信架构与 Zenoh 实验](docs/architecture/transport.md) · [实测](docs/benchmarks/phase-05/README.md)
 
 可用 `make media-srt` 启用独立的加密 SRT 输入。浏览器仍使用 WebRTC 播放。
+
+### 5.1 阶段 · 多地面站与离线审阅
+
+在 AMD64 Linux 使用 `make ardupilot` 启动 ArduCopter SITL 和三站接收账本，使用 `make sitl` 启动已有 PX4 SIH。在 MAVLink Inspector 选择后端，在 Station Observation 检查各站原始接收来源。使用 `make review` 启用离线日志导入、CSV、时间锚点及合成场景配准。视频继续通过独立的媒体服务运行。
+
+[架构与启动说明](docs/architecture/multi-sitl.md) · [兼容矩阵](docs/deployment/mission-planner-acceptance.md) · [集成验收](docs/reviews/phase-51-review.md)

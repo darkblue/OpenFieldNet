@@ -10,6 +10,7 @@ import {
 import { SimulationConsole } from "./SimulationConsole";
 import { LiveVideo } from "./LiveVideo";
 import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
+import { GcsCompatibility, LogReview, SceneRegistration, StationObservations } from "./OfflineReview";
 import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
 import { age, Device, freshness, names, useFeed } from "./feed";
@@ -160,6 +161,10 @@ function App() {
               "Event Replay",
               "MAVLink Inspector",
               "Live Video",
+              "GCS Compatibility",
+              "Station Observation",
+              "Log Review",
+              "Scene Registration",
             ].map((name) => (
               <button
                 key={name}
@@ -189,6 +194,10 @@ function App() {
             telemetry={devices.find((device) => device.device_id === "sim-01")}
           />
         )}
+        {snapshot && page === "GCS Compatibility" && <GcsCompatibility />}
+        {snapshot && page === "Station Observation" && <StationObservations />}
+        {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
+        {snapshot && page === "Scene Registration" && <SceneRegistration />}
         <div
           className="layout"
           hidden={page !== "Operations" && !!snapshot && state !== "login"}

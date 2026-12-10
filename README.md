@@ -58,3 +58,9 @@ Open the private 3000 preview and log in as a viewer. The default Python demo re
 Run `make media` for the optional MediaMTX/FFmpeg profile. Sign in as a viewer and open **Live Video** in a browser with access to the configured ICE candidate. **Protocol Lab** displays archived real transport measurements. Default telemetry remains MQTT. Zenoh, native reference transports and measured software impairments run in the separate lab.
 
 [Media deployment](docs/architecture/media.md) · [Transport and Zenoh lab](docs/architecture/transport.md) · [Measured results](docs/benchmarks/phase-05/README.md)
+
+### Phase 5.1 · Multi-GCS and offline review
+
+Run `make ardupilot` on AMD64 Linux to start the pinned ArduCopter simulator with three independent MQTT reception stations. The PX4 SIH profile remains available through `make sitl`. Choose the source in **MAVLink Inspector** and open **Station Observation** to inspect archived receptions. Use `make review` to enable flight-log import, bounded CSV and replay queries, explicit time alignment and the synthetic scene registry. Start MediaMTX separately through the existing media profile.
+
+[Architecture and Compose instructions](docs/architecture/multi-sitl.md) · [Compatibility matrix](docs/deployment/mission-planner-acceptance.md) · [Integration evidence](docs/reviews/phase-51-review.md)

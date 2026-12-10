@@ -12,3 +12,6 @@ build-backend = "uv_build"
 ofn-protocol = {workspace = true}
 ofn-transport = {workspace = true}
 ofn-mavlink = {workspace = true}
+
+[project.optional-dependencies]
+review = ["pyulog==1.4.0", "pyproj==3.8.0"]

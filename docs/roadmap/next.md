@@ -13,3 +13,5 @@
 第四阶段的独立 PX4 SIH 遥测链路包含 GCS 只读网关、协议 Inspector 和实际软件网络对比。后续扩展多 SITL 实例身份、独立站点观测、ULog 解析、统一仿真生命周期和本地时间/空间配准，先验证每项的数据边界，再接可选 Gazebo、3D 与虚拟摄像头。[架构](../architecture/sitl.md) · [第三阶段代码审计](../reviews/phase-03-audit.md)
 
 第五阶段保持 MQTT 默认并交付隔离 Zenoh、协议评估和独立视频。第六阶段优先验证真实 ARM Linux 部署的 mTLS、断电与离线恢复、只读硬件输入，补充 ARM 媒体性能、SRT/HLS、QGroundControl RTSP 与持久化证据，再评估多设备合成容量。[ARM64 就绪度](../deployment/arm64-readiness.md)
+
+5.1 阶段将 ArduCopter 与 PX4 接入独立只读链路，并以三个 ArduCopter 站点验证收件持久化。下一步先验收 Mission Planner Windows 图形客户端并检查双后端长时间并行运行；随后以实际同步事件扩展视频、飞控与站点统一回放，验证 Gazebo 地形、模型和垂直基准，最后评估 ArduRover 及 ARM Linux 上的官方二进制与端侧文件留存。[集成报告](../reviews/phase-51-review.md)

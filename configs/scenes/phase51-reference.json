@@ -1,0 +1,14 @@
+{
+  "scene_id": "synthetic-registration-51",
+  "version": 1,
+  "longitude_deg": 0,
+  "latitude_deg": 0,
+  "elevation_m": 25,
+  "vertical_datum": "WGS84_ELLIPSOID",
+  "horizontal_crs": "EPSG:4326",
+  "linear_unit": "m",
+  "gazebo_aligned_to_enu": false,
+  "model_forward": "+X",
+  "model_axes": "FLU",
+  "source": "synthetic registration benchmark, no operational site"
+}

@@ -7,6 +7,7 @@ on:
       - 'packages/mavlink/**'
       - 'scripts/*sitl*'
       - 'scripts/benchmark_mavlink.py'
+      - 'scripts/check_flight_logs.py'
       - 'compose.sitl.yaml'
       - 'Makefile'
       - 'configs/mosquitto-sitl.*'
@@ -47,8 +48,8 @@ jobs:
       - name: Install independent read-only GCS client and broker
         run: |
           sudo apt-get install -y --no-install-recommends mosquitto
-          uv sync --locked --all-packages
-          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+          uv sync --locked --all-packages --extra review
+          uv pip install --no-deps MAVProxy==1.8.75 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
       - name: Verify concurrent receipt in an isolated network namespace
         run: |
           sudo unshare --net -- bash -ec '
@@ -74,6 +75,13 @@ jobs:
               --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-qgcr \
               --qgc-app /tmp/squashfs-root/AppRun
           ' isolated "$USER" "$PWD"
+      - name: Parse the original PX4 ULog and MAVProxy TLog
+        shell: bash
+        run: |
+          flightlog=$(find external/px4/build/px4_sitl_default/rootfs/log -iname '*.ulg' -size +1k -print -quit)
+          test -s "$flightlog"
+          cp "$flightlog" /tmp/ofn-sitlr/flight.ulg
+          .venv/bin/python scripts/check_flight_logs.py --ulog /tmp/ofn-sitlr/flight.ulg --tlog /tmp/ofn-sitlr/mavproxy.tlog | tee /tmp/ofn-sitlr/log-review.json
       - name: Report run resources
         if: always()
         run: |
@@ -93,6 +101,8 @@ jobs:
           path: |
             /tmp/ofn-sitlr/*.log
             /tmp/ofn-sitlr/result.json
+            /tmp/ofn-sitlr/log-review.json
+            /tmp/ofn-sitlr/flight.ulg
             /tmp/ofn-sitlr/mavproxy.tlog.raw
             /tmp/ofn-qgcr/*.log
             /tmp/ofn-qgcr/result.json
@@ -119,9 +129,14 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.sitl.config.ts
+      - name: Verify both SITL sources in the same center
+        run: |
+          make ardupilot
+          docker compose -f compose.yaml -f compose.sitl.yaml -f compose.ardupilot.yaml --profile sitl --profile ardupilot up -d --no-build --wait --wait-timeout 150
+          python3 scripts/check_sitl_compose.py --source both
       - name: Report image sizes
         if: always()
         run: sh scripts/sitl-resources.sh
       - name: Read logs on failure
         if: failure()
-        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl logs --tail 80
+        run: docker compose -f compose.yaml -f compose.sitl.yaml -f compose.ardupilot.yaml --profile sitl --profile ardupilot logs --tail 80

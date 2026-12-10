@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 
 from anyio import CapacityLimiter
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from ofn_mavlink.backends import ARDU, PX4, SITLSource
 from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
 from ofn_transport.mqtt import MqttTransport
@@ -34,7 +35,9 @@ from .media import configured_source
 from .media import routes as media_routes
 from .observations import history as observation_history
 from .operations import Conflict, Operations
+from .review import routes as review_routes
 from .risk_events import history as risk_history
+from .sitl_stations import StationArchive
 from .store import Store
 from .terrain import DEMO_ROUTES, SyntheticTerrain
 from .terrain_constraints import DEMO_AREAS, Candidate, Candidates, compare
@@ -82,25 +85,49 @@ def create_app() -> FastAPI:
         app.state.secret = secret
         app.state.media = configured_source()
         app.state.media_threads = CapacityLimiter(4)
+        app.state.review_threads = CapacityLimiter(1)
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
         app.state.grants = load_grants(secret)
         app.state.operations = Operations(store.engine)
         ingest = Ingest(store, app.state.operations)
         app.state.ingest = ingest
-        capture = Capture(
+
+        def capture_for(source: SITLSource, env: str) -> Capture:
+            host = os.getenv(f"OFN_{env}_BROKER")
+            transport = (
+                MqttTransport(
+                    "mavlink-center",
+                    host=host,
+                    port=int(os.getenv(f"OFN_{env}_MQTT_PORT", "8883")),
+                    certs=os.environ[f"OFN_{env}_CERTS"],
+                )
+                if host
+                else None
+            )
+            return Capture(store.engine, transport, source)
+
+        captures = {
+            PX4.identity: capture_for(PX4, "SITL"),
+            ARDU.identity: capture_for(ARDU, "ARDU"),
+        }
+        app.state.captures = captures
+        for capture in captures.values():
+            capture.start()
+        station_host = os.getenv("OFN_ARDU_BROKER")
+        archive = StationArchive(
             store.engine,
             MqttTransport(
-                "mavlink-center",
-                host=host,
-                port=int(os.getenv("OFN_SITL_MQTT_PORT", "8883")),
-                certs=os.environ["OFN_SITL_CERTS"],
+                "station-center",
+                host=station_host,
+                port=int(os.getenv("OFN_ARDU_MQTT_PORT", "8883")),
+                certs=os.environ["OFN_ARDU_CERTS"],
             )
-            if (host := os.getenv("OFN_SITL_BROKER"))
+            if station_host and os.getenv("OFN_SITL_STATIONS") == "1"
             else None,
         )
-        app.state.mavlink = capture
-        capture.start()
+        app.state.station_archive = archive
+        archive.start()
         task = asyncio.create_task(ingest.run())
         try:
             yield
@@ -108,7 +135,9 @@ def create_app() -> FastAPI:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-            await asyncio.to_thread(capture.stop)
+            for capture in captures.values():
+                await asyncio.to_thread(capture.stop)
+            await asyncio.to_thread(archive.stop)
             store.engine.dispose()
 
     app = FastAPI(
@@ -134,6 +163,15 @@ def create_app() -> FastAPI:
         if grant and authorized(ticket, grant.token.get_secret_value()):
             return grant
         return None
+
+    def review_operator(request: Request) -> None:
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            raise HTTPException(403, "origin_mismatch")
+        if grant_for(request.cookies.get(OP_COOKIE)) is None:
+            raise HTTPException(403, "operator_session_required")
+
+    app.include_router(review_routes(require, review_operator))
 
     def snapshot(operator_cookie: str | None = None):
         grant = grant_for(operator_cookie)
@@ -231,23 +269,29 @@ def create_app() -> FastAPI:
         return snapshot(request.cookies.get(OP_COOKIE))
 
     @app.get("/api/v1/mavlink/live")
-    def mavlink_live(request: Request):
+    def mavlink_live(request: Request, source: Literal["px4-sih", "arducopter"] = "px4-sih"):
         require(request)
-        return app.state.mavlink.summary()
+        return app.state.captures[source].summary()
 
     @app.get("/api/v1/mavlink/history")
     def mavlink_history(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         before: Annotated[int | None, Query(ge=1)] = None,
+        source: Literal["px4-sih", "arducopter"] = "px4-sih",
     ):
         require(request)
-        rows = app.state.mavlink.history(limit, before)
+        rows = app.state.captures[source].history(limit, before)
         return {
             "mode": "REPLAY",
             "frames": rows,
             "next_before": rows[-1]["id"] if len(rows) == limit else None,
         }
+
+    @app.get("/api/v1/sitl-stations")
+    def station_receptions(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40):
+        require(request)
+        return app.state.station_archive.summary(limit)
 
     @app.get("/api/v1/protocol-lab/reports")
     def protocol_reports(request: Request):
