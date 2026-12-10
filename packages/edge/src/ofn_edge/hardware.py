@@ -91,25 +91,42 @@ class SerialInput:
 
     def read(self) -> dict[str, Any]:
         try:
-            # Reopen when enumeration moves or the USB serial cable is disconnected.
-            if self.fd is not None and os.fstat(self.fd).st_ino != self.path.stat().st_ino:
-                self.close()
+            path_device = self.path.lstat()
+            identity = (path_device.st_dev, path_device.st_ino, path_device.st_rdev)
+            if self.fd is not None:
+                active = os.fstat(self.fd)
+                if identity != (active.st_dev, active.st_ino, active.st_rdev):
+                    self.close()
+            if not stat.S_ISCHR(path_device.st_mode):
+                return {"state": "NOT_AVAILABLE", "reason": "not_character_device"}
             if self.fd is None:
                 self.fd = os.open(
                     self.path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_NOFOLLOW
                 )
-                if not stat.S_ISCHR(os.fstat(self.fd).st_mode):
-                    raise ValueError("Serial source must be a character device")
-            chunk = os.read(self.fd, 4096)
-        except BlockingIOError:
-            return {"state": "AVAILABLE", "bytes": 0}
-        except (OSError, ValueError):
+                active = os.fstat(self.fd)
+                if identity != (active.st_dev, active.st_ino, active.st_rdev):
+                    self.close()
+                    return {"state": "NOT_AVAILABLE", "reason": "device_changed"}
+            device = {"receiver": self.path.name, "device_instance": "-".join(map(str, identity))}
+            try:
+                chunk = os.read(self.fd, 4096)
+            except BlockingIOError:
+                return {"state": "AVAILABLE", "reason": "no_data", "bytes": 0, **device}
+            if chunk:
+                return {
+                    "state": "AVAILABLE",
+                    "bytes": len(chunk),
+                    "data_hex": chunk.hex(),
+                    **device,
+                }
+        except PermissionError:
             self.close()
-            return {"state": "NOT_AVAILABLE"}
-        if not chunk:
+            return {"state": "NOT_AVAILABLE", "reason": "permission_denied"}
+        except OSError:
             self.close()
-            return {"state": "NOT_AVAILABLE"}
-        return {"state": "AVAILABLE", "bytes": len(chunk), "data_hex": chunk.hex()}
+            return {"state": "NOT_AVAILABLE", "reason": "device_missing_or_io_error"}
+        self.close()
+        return {"state": "NOT_AVAILABLE", "reason": "end_of_input"}
 
     def close(self) -> None:
         if self.fd is not None:
@@ -166,6 +183,10 @@ class LinuxProvider:
     def __init__(self, serial: Path | None, *, protocol: str = "raw", sysfs: Path = Path("/sys")):
         self.serial = SerialInput(serial) if serial else None
         self.sysfs = sysfs
+        from .gnss import NmeaInput
+
+        self.nmea = NmeaInput() if serial and protocol == "nmea" else None
+        self.serial_instance: str | None = None
         self.telemetry = None
         if serial and protocol == "mavlink":
             try:
@@ -182,11 +203,26 @@ class LinuxProvider:
     def sample(self) -> dict[str, Any]:
         root = self.sysfs
         data: dict[str, Any] = self.serial.read() if self.serial else {"state": "DISABLED"}
+        instance = data.get("device_instance")
         if self.telemetry:
+            if instance != self.serial_instance:
+                self.telemetry.reset()
             if data["state"] != "AVAILABLE":
                 self.telemetry.reset()
             elif data.get("data_hex"):
                 data["mavlink"] = self.telemetry.read(bytes.fromhex(data["data_hex"]))
+        if self.nmea:
+            if instance != self.serial_instance:
+                self.nmea.reset()
+            if data.get("data_hex"):
+                data["gnss"] = self.nmea.read(bytes.fromhex(data["data_hex"]), data["receiver"])
+            else:
+                data["gnss"] = {
+                    "source": "LINUX_SERIAL_NMEA",
+                    "quality": "UNKNOWN",
+                    "reason": data.get("reason", "not_available"),
+                }
+        self.serial_instance = instance
         return {
             "serial": status(
                 sorted(

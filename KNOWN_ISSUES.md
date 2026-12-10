@@ -26,3 +26,7 @@
 - Phase 06 evidence covers native cloud Linux runners, mock devices and a pseudo-terminal. Physical board behavior, drivers, power draw, hardware codecs and RF behavior remain unverified.
 - MQTT history requires a certificate and the optional archive profile. Zenoh remains available to the transport lab. Mission Planner Windows remains on the manual acceptance path.
 - Recorded/RTSP probes require optional external media tools. Cross-source capture clocks and camera workload tests remain open. Signed release distribution and fleet rollout are follow-up items.
+
+- Phase 7.2 验收保留真实 Raspberry Pi 的安装、systemd／Docker、USB 与 UVC 驱动、功耗、SSD、实际媒体性能与 24／72 小时运行。原生云 runner 仅提供软件构建和离线安装证据。
+- 当磁盘或 SQLite 停止接受写入，拒绝计数暂存内存并在恢复后持久化。若进程在恢复前终止，该段拒绝计数无法恢复。WAL 长读事务可能推迟检查点。
+- ARM64 wheelhouse 使用 SHA-256 和 Git 提交清单，状态为 UNSIGNED；待建立 OIDC 签名和独立验证流程。Mission Planner Windows 标记 MANUAL_TEST_REQUIRED。NMEA 当前仅覆盖 GGA。

@@ -39,3 +39,7 @@ Added certificate-scoped enrollment, separate observation and backhaul sessions,
 ## 0.1 development · standalone Linux edge
 
 Added an independent edge wheel, robot and station images, a shared WAL for local observations and station receipts, authenticated diagnostics, read-only Linux discovery, mocked inputs and an optional MQTT history archive. A user installer validates wheel digests and configuration before activation.
+
+## 0.1 development · hardware readiness and runtime reliability
+
+Added isolated edge diagnostics, reasoned SQLite loss and retention counters, readonly GGA and V4L2 observations, and versioned offline bundle verification. Existing station identity and historical acknowledgments are preserved. Added staged Pi preflight and bench reports, plus an isolated PostgreSQL durability trial.

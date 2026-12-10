@@ -41,6 +41,8 @@ class Config:
     mqtt_host: str | None
     mqtt_port: int
     mqtt_certs: Path | None
+    min_retention_seconds: int = 0
+    camera: Path | None = None
 
 
 def choice(table: dict[str, Any], key: str, values: set[str], default: str) -> str:
@@ -71,8 +73,8 @@ def load(path: Path) -> Config:
         raw = tomllib.load(stream)
     schema = {
         "node": {"id", "profile"},
-        "storage": {"directory", "max_records", "min_free_bytes"},
-        "hardware": {"provider", "scenario", "serial", "serial_protocol", "gnss_replay"},
+        "storage": {"directory", "max_records", "min_free_bytes", "min_retention_seconds"},
+        "hardware": {"provider", "scenario", "serial", "serial_protocol", "gnss_replay", "camera"},
         "runtime": {"sample_interval", "log_bytes"},
         "diagnostics": {"listen", "port", "token_file"},
         "communication": {"center_https", "mqtt_host", "mqtt_port", "mqtt_certs"},
@@ -112,9 +114,16 @@ def load(path: Path) -> Config:
         or re.fullmatch(r"tty(?:USB|ACM|AMA|S|THS)[0-9]{1,4}", serial.name) is None
     ):
         raise ConfigurationError("serial: select an explicit Linux tty under /dev")
-    serial_protocol = choice(hw, "serial_protocol", {"raw", "mavlink"}, "raw")
-    if serial_protocol == "mavlink" and not serial:
-        raise ConfigurationError("MAVLink requires an explicit Linux serial source")
+    serial_protocol = choice(hw, "serial_protocol", {"raw", "mavlink", "nmea"}, "raw")
+    if serial_protocol != "raw" and not serial:
+        raise ConfigurationError("This protocol requires an explicit Linux serial source")
+    camera = location(hw, "camera")
+    if camera and (
+        provider != "linux"
+        or camera.parent != Path("/dev")
+        or not re.fullmatch(r"video[0-9]{1,4}", camera.name)
+    ):
+        raise ConfigurationError("camera: select an explicit Linux /dev/videoN device")
     period = runtime.get("sample_interval", 1)
     if type(period) not in (int, float) or not math.isfinite(period) or not 0.1 <= period <= 300:
         raise ConfigurationError("sample_interval: expected 0.1..300 seconds")
@@ -131,6 +140,7 @@ def load(path: Path) -> Config:
         if (
             url.scheme != "https"
             or not url.hostname
+            or url.port == 0
             or url.username
             or url.password
             or url.query
@@ -185,4 +195,6 @@ def load(path: Path) -> Config:
         mqtt_host,
         integer(link, "mqtt_port", 1, 65535, 8883),
         mqtt_certs,
+        integer(disk, "min_retention_seconds", 0, 31_536_000, 0),
+        camera,
     )

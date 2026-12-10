@@ -16,3 +16,14 @@
 QGroundControl 发现由该客户端的运行日志确认。姿态和位置的 MQTT 接收由中心记录。完整图形页目视检查、Windows Mission Planner、参数、任务和图形客户端播放功能另行验收。
 
 [PX4 实验](https://github.com/darkblue/OpenFieldNet/actions/runs/48519459698) · [ArduCopter 实验](https://github.com/darkblue/OpenFieldNet/actions/runs/48519459824)
+
+## Windows 记录模板
+
+执行前将状态设为 `MANUAL_TEST_REQUIRED`。同一次验收分别记录 Windows 版本、Mission Planner 安装版本、SITL 后端和版本、网关传输方式、试验编号、开始与结束 UTC、TLog 摘要和脱敏后的证据位置。
+
+| 客户端 | 后端 | 设备发现 | 状态、姿态与位置 | TLog 记录／回放 | 版本及限制 |
+| --- | --- | --- | --- | --- | --- |
+| Mission Planner GUI | PX4 SIH | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | 填写实际版本与证据 |
+| Mission Planner GUI | ArduCopter | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | 填写实际版本与证据 |
+| MAVProxy 命令行 | 各自记录 | 独立参考 | 独立参考 | 同次捕获 | 保留命令与工具版本 |
+| QGroundControl | 各自记录 | 独立参考 | 逐项看实际证据 | 单列 | 保留日志与工具版本 |

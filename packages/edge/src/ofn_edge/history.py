@@ -1,5 +1,6 @@
 """The standalone history topic is independent of state and operation topics."""
 
+import sqlite3
 import time
 from queue import Empty, Full, Queue
 from typing import TYPE_CHECKING
@@ -52,7 +53,15 @@ class HistorySync:
                 key = self.acks.get_nowait()
             except Empty:
                 break
-            self.journal.confirm(key)
+            try:
+                self.journal.confirm(key)
+            except sqlite3.Error:
+                # If arrivals refill the queue, the record remains pending and is resent.
+                try:
+                    self.acks.put_nowait(key)
+                except Full:
+                    pass
+                raise
             self.sent.pop(key, None)
         if not self.ready:
             return

@@ -13,3 +13,9 @@
 Robot 最小模式保留本地档案。启用 MQTT 后，符合线协议大小限制的记录由 SQLite 回传，并保留待中心数据库确认。较大记录仍在本地，诊断提供 local_only_oversize 计数。Stage 5.2 Station 保留原有 MQTT 主题与数据库格式。两类运行时均没有从历史记录执行设备操作的路径。
 
 [Provider](hardware-abstraction.md) · [Linux 部署](../deployment/edge-linux.md) · [站点](../deployment/station-profiles.md) · [ADR](../adr/0013-independent-edge-runtime.md)
+
+Phase 7.1 为 HTTPS、硬件、媒体、相机、SQLite 完整性与 MQTT 历史交换使用独立、有界的单任务探测。诊断提供当前观测和最后有效时间；慢服务的状态按期限降级。SQLite 写入、磁盘保留水位和受保护配额各有状态。诊断保存积压、保留、已确认、实际 DB/WAL 容量及按原因区分的拒绝计数。配置仍为 v1，可通过 `storage.min_retention_seconds` 为已经确认的记录指定 FIFO 淘汰前的最短保留窗口。
+
+归档外层标记 MOCK 或 LINUX，嵌套资料明确区分 REPLAY 和 LINUX_SERIAL_NMEA。中心 `/api/v1/edge-history` 返回回放视图。实时 Dashboard 的设备状态仍取实时投影接口。
+
+[故障及保留策略 ADR](../adr/0014-edge-diagnostic-failure-boundaries.md)

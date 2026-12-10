@@ -1,4 +1,4 @@
-name: Phase 06 standalone Linux edge runtime
+name: Standalone Linux edge runtime
 on:
   workflow_dispatch:
   push:
@@ -82,17 +82,31 @@ jobs:
           done
           python3 scripts/edge_pi_bench.py --reference 3B --pid shell=$$ \
             --storage "$dest" --output "$dest/sampler-smoke.jsonl" --interval 0.25 --smoke-seconds 1
-          tail -1 "$dest/sampler-smoke.jsonl" | jq -e '.reference_test_complete == false'
+          tail -1 "$dest/sampler-smoke.jsonl" | jq -e '.reference_test_complete == false and .status == "NOT_RUN"'
+          test -s "$dest/sampler-smoke.md"
+          python3 scripts/edge_pi_bench.py --reference 3B --level 0 --storage "$dest" \
+            --output "$dest/preflight.jsonl" --config "$dest/pi-lite-fixed-station.toml" \
+            --program "$(uv run --no-sync which ofn-edge)"
+          jq -e '.checks.configuration.status == "PASS" and .status == "NOT_RUN"' "$dest/preflight.jsonl"
       - name: Package and install the offline ARM64 wheelhouse
         if: matrix.platform == 'arm64'
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
           sh scripts/edge_bundle.sh "$dest/pi-arm64"
           (cd "$dest/pi-arm64" && sha256sum -c SHA256SUMS)
-          python3 -m venv "$dest/offline"
-          "$dest/offline/bin/pip" install --no-index --find-links "$dest/pi-arm64" "ofn-edge[network,integrity]" ofn-mavlink "ofn-transport[zenoh]"
-          "$dest/offline/bin/python" -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
-          "$dest/offline/bin/ofn-edge" --version
+          python3 scripts/edge_install.py verify --bundle "$dest/pi-arm64" | jq -e --arg sha "$GITHUB_SHA" '.git_commit == $sha and .signature == "UNSIGNED"'
+          python3 scripts/edge_install.py --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/pi-arm64" --features zenoh
+          "$dest/offline/current/bin/python" -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
+          "$dest/offline/current/bin/ofn-edge" --version
+          mkdir -p "$dest/pi-arm64/deployments" "$dest/pi-arm64/docs"
+          cp LICENSE NOTICE "$dest/pi-arm64/"
+          cp -r scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py "$dest/pi-arm64/"
+          # Match the existing config generator's layout.
+          mkdir -p "$dest/pi-arm64/scripts" "$dest/pi-arm64/configs/edge"
+          mv "$dest/pi-arm64"/edge_*.py "$dest/pi-arm64/scripts/"
+          cp -r configs/edge/raspberry-pi "$dest/pi-arm64/configs/edge/"
+          cp -r deployments/systemd "$dest/pi-arm64/deployments/"
+          cp docs/deployment/raspberry-pi.md docs/deployment/phase-07-hardware-bench.md "$dest/pi-arm64/docs/"
       - name: Build and run both thin deployment images
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
@@ -113,4 +127,6 @@ jobs:
             ${{ runner.temp }}/ofn-edge/robot.json
             ${{ runner.temp }}/ofn-edge/*-resources.json
             ${{ runner.temp }}/ofn-edge/sampler-smoke.jsonl
+            ${{ runner.temp }}/ofn-edge/sampler-smoke.md
+            ${{ runner.temp }}/ofn-edge/preflight.jsonl
             ${{ runner.temp }}/ofn-edge/pi-arm64/
