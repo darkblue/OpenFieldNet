@@ -45,6 +45,7 @@ jobs:
               --output /tmp/ofn-ardu-observed --restart
           ' isolated "$USER" "$PWD"
       - name: Parse the original DataFlash and MAVProxy logs
+        shell: bash
         run: |
           flightlog=$(find /tmp/ofn-ardu-mavproxy/logs -iname '*.bin' -print -quit)
           test -s "$flightlog"
@@ -83,7 +84,8 @@ jobs:
         with: {node-version: '22'}
       - run: make ardupilot
       - run: python3 scripts/check_sitl_compose.py --source arducopter
-      - run: python3 scripts/check_sitl_stations.py | tee /tmp/phase-51-stations.txt
+      - shell: bash
+        run: python3 scripts/check_sitl_stations.py | tee /tmp/phase-51-stations.txt
       - name: Collect one steady-state resource sample
         run: |
           {

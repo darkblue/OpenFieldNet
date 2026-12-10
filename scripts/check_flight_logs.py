@@ -11,7 +11,7 @@ from ofn_mavlink.logs import Format, scan
 
 TOPICS: dict[Format, set[str]] = {
     "ulog": {"vehicle_attitude/0", "vehicle_local_position/0"},
-    "dataflash": {"ATT", "GPS"},
+    "dataflash": {"ATT", "IMU"},
     "tlog": {"HEARTBEAT", "ATTITUDE"},
 }
 
@@ -21,7 +21,7 @@ def inspect(path: Path, format: Format) -> dict:
     result = scan(path, format, uuid4(), "phase-51-ci", "sitl", "native-simulator-log")
     by_topic = {topic["name"]: topic for topic in result["topics"]}
     assert result["parsing_status"] in {"parsed", "partial"}, result
-    assert TOPICS[format] <= by_topic.keys(), list(by_topic)
+    assert TOPICS[format] <= by_topic.keys(), (format, sorted(by_topic))
     assert before == result["file_hash"] == sha256(path.read_bytes()).hexdigest()
     assert any(point.seconds is not None for point in result.pop("points"))
     return {

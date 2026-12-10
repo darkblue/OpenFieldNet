@@ -7,6 +7,7 @@ on:
       - 'packages/mavlink/**'
       - 'scripts/*sitl*'
       - 'scripts/benchmark_mavlink.py'
+      - 'scripts/check_flight_logs.py'
       - 'compose.sitl.yaml'
       - 'Makefile'
       - 'configs/mosquitto-sitl.*'
@@ -75,6 +76,7 @@ jobs:
               --qgc-app /tmp/squashfs-root/AppRun
           ' isolated "$USER" "$PWD"
       - name: Parse the original PX4 ULog and MAVProxy TLog
+        shell: bash
         run: |
           flightlog=$(find external/px4/build/px4_sitl_default/rootfs/log -iname '*.ulg' -size +1k -print -quit)
           test -s "$flightlog"
