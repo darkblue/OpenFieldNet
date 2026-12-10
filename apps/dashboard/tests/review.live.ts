@@ -45,6 +45,8 @@ test("replay actual SITL membership changes and label last known positions", asy
   await expect(page.getByRole("row").filter({ hasText: "进程健康" })).toContainText("UNKNOWN");
   await page.getByRole("button", { name: "leave", exact: true }).last().click();
   await expect(page.getByLabel("历史事件详情")).toContainText('"event": "leave"');
+  await expect(page.getByText(/REPLAY · 合成拓扑/)).toBeVisible();
+  await page.getByRole("button", { name: "返回实时拓扑" }).click();
   await page.getByLabel("站点", { exact: true }).selectOption("station-lab-vehicle");
   await expect(page.getByRole("row").filter({ hasText: "成员身份" })).toContainText("REVOKED");
 });

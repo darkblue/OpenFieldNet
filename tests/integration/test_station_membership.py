@@ -75,6 +75,17 @@ def test_restart_revocation_and_old_will(tmp_path):
         "restarted",
     }
 
+    last_will = next(event["id"] for event in older["events"] if event["event"] == "will")
+    replay = reopened.replay(last_will)
+    assert replay["mode"] == "REPLAY"
+    assert replay["nodes"][0]["dimensions"]["membership"]["state"] == "INACTIVE"
+    assert replay["nodes"][0]["position_status"] == "LAST_KNOWN"
+    assert (
+        reopened.replay(page["events"][0]["id"])["nodes"][0]["dimensions"]["membership"]["state"]
+        == "REVOKED"
+    )
+    assert reopened.replay(99999) is None
+
 
 def test_station_incarnation_persists(tmp_path):
     path = tmp_path / "station.db"

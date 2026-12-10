@@ -307,6 +307,14 @@ def create_app() -> FastAPI:
             connected=archive.ready.is_set(), now=datetime.now(UTC), limit=limit, before=before
         )
 
+    @app.get("/api/v1/sitl-topology/history/{event_id}")
+    def station_topology_replay(request: Request, event_id: int):
+        require(request)
+        view = app.state.station_archive.membership.replay(event_id)
+        if view is None:
+            raise HTTPException(404, "topology_event_not_found")
+        return view
+
     @app.put("/api/v1/sitl-topology/access/{station_id}", status_code=204)
     def station_access(request: Request, station_id: StationId, allowed: bool):
         token_file = os.getenv("OFN_STATION_ADMIN_FILE")

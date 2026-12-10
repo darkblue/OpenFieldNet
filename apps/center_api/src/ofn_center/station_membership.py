@@ -5,7 +5,7 @@ from threading import Lock
 
 from ofn_mavlink.evidence import STATIONS
 from ofn_mavlink.membership import PRESENCE_LEASE_S, Presence, StationNotice
-from sqlalchemy import JSON, Boolean, Column, Integer, String, Table, insert, select, update
+from sqlalchemy import JSON, Boolean, Column, Integer, String, Table, func, insert, select, update
 from sqlalchemy.engine import Connection, Engine
 
 from .op_tables import metadata
@@ -61,11 +61,10 @@ class MembershipManager:
             current = self.read(db, identity)
             if current is not None and current["allowed"] == allowed:
                 return
+            state: dict = {"access_at": now.isoformat()}
             if current is None:
                 db.execute(
-                    insert(members).values(
-                        station_id=identity, allowed=allowed, state={"access_at": now.isoformat()}
-                    )
+                    insert(members).values(station_id=identity, allowed=allowed, state=state)
                 )
             else:
                 state = current["state"] | {
@@ -79,7 +78,11 @@ class MembershipManager:
                     .values(allowed=allowed, state=state)
                 )
             self.change(
-                db, identity, now, "registered" if allowed else "revoked", {"allowed": allowed}
+                db,
+                identity,
+                now,
+                "registered" if allowed else "revoked",
+                state | {"allowed": allowed},
             )
 
     def apply(self, msg: Presence, now: datetime) -> None:
@@ -187,12 +190,50 @@ class MembershipManager:
             "next_before": events[-1]["id"] if len(events) == limit else None,
         }
 
+    def replay(self, event_id: int) -> dict | None:
+        with self.engine.connect() as db:
+            target = (
+                db.execute(select(topology).where(topology.c.id == event_id)).mappings().first()
+            )
+            if target is None:
+                return None
+            latest = (
+                select(func.max(topology.c.id))
+                .where(topology.c.id <= event_id)
+                .group_by(topology.c.station_id)
+            )
+            states = db.execute(
+                select(topology).where(topology.c.id.in_(latest)).order_by(topology.c.station_id)
+            ).mappings()
+            at = datetime.fromisoformat(target["at"])
+            return {
+                "mode": "REPLAY",
+                "at": target["at"],
+                "at_event": event_id,
+                "nodes": [
+                    node(
+                        {
+                            "station_id": row["station_id"],
+                            "allowed": row["payload"].get("allowed", True),
+                            "state": row["payload"],
+                        },
+                        True,
+                        at,
+                        replay=True,
+                    )
+                    for row in states
+                ],
+            }
 
-def node(row, connected: bool, now: datetime) -> dict:
+
+def node(row, connected: bool, now: datetime, *, replay: bool = False) -> dict:
     saved = row["state"]
     report = saved.get("report") or {}
     seen = saved.get("received_at")
-    usable = bool(seen and datetime.fromisoformat(seen) > now - timedelta(seconds=PRESENCE_LEASE_S))
+    usable = bool(
+        seen
+        and (replay or datetime.fromisoformat(seen) > now - timedelta(seconds=PRESENCE_LEASE_S))
+    )
     current = connected and usable and bool(saved.get("online")) and row["allowed"]
     station = report.get("station")
 

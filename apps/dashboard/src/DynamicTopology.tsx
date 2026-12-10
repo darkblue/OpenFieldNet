@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Status = { state: string; source: string; observed_at: string | null; valid: boolean };
 type Station = {
@@ -13,6 +13,7 @@ type Station = {
   edges: { target: string; kind: string; evidence: string }[];
 };
 type TopologyEvent = { id: number; at: string; station_id: string; event: string; payload: { report?: { session_id: string } } };
+type Snapshot = { mode: "REPLAY"; at: string; at_event: number; nodes: Station[] };
 type Topology = { nodes: Station[]; events: TopologyEvent[]; next_before: number | null };
 
 const dimensions: Record<string, string> = {
@@ -24,8 +25,10 @@ export default function DynamicTopology() {
   const [current, setCurrent] = useState<Topology>();
   const [error, setError] = useState(false);
   const [archive, setArchive] = useState<Topology>();
+  const [replay, setReplay] = useState<Snapshot>();
   const [selectedEvent, setSelectedEvent] = useState<number>();
   const [selectedStation, setSelectedStation] = useState("");
+  const replayRequest = useRef(0);
   useEffect(() => {
     const cancellation = new AbortController();
     async function refresh() {
@@ -52,7 +55,18 @@ export default function DynamicTopology() {
     if (reply.ok) setArchive(await reply.json());
   }
 
-  const nodes = current?.nodes ?? [];
+  async function viewEvent(event: TopologyEvent) {
+    const version = ++replayRequest.current;
+    const reply = await fetch("/api/v1/sitl-topology/history/" + event.id).catch(() => null);
+    if (!reply?.ok) return;
+    const snapshot = await reply.json();
+    if (version !== replayRequest.current) return;
+    setSelectedEvent(event.id);
+    setSelectedStation(event.station_id);
+    setReplay(snapshot);
+  }
+
+  const nodes = replay?.nodes ?? current?.nodes ?? [];
   const selected = nodes.find((node) => node.station_id === selectedStation) ?? nodes[0];
   const positions = nodes.filter((node) => node.station !== null);
   const events = (archive ?? current)?.events ?? [];
@@ -61,7 +75,8 @@ export default function DynamicTopology() {
   return (
     <section className="panel research">
       <h2>Dynamic Topology Lab</h2>
-      <p>SITL · ArduCopter 被动观测</p>
+      <p>{replay ? "REPLAY · 合成拓扑 · " + replay.at : "SITL · ArduCopter 被动观测"}</p>
+      {replay && <button onClick={() => { ++replayRequest.current; setReplay(undefined); setSelectedEvent(undefined); }}>返回实时拓扑</button>}
       {error && <p role="alert">无法取得当前拓扑。显示最近成功取得的记录。</p>}
       {!!positions.length && <div style={{ position: "relative", minHeight: 210, border: "1px solid #617779", marginBottom: 16 }} aria-label="合成 ENU 站点示意">
         {positions.map((node) => {
@@ -96,7 +111,7 @@ export default function DynamicTopology() {
       <div className="mavlink-scroll"><table>
         <thead><tr><th>时间</th><th>站点</th><th>事件</th></tr></thead>
         <tbody>{events.map((event) => <tr key={event.id}>
-          <td>{event.at}</td><td>{event.station_id}</td><td><button onClick={() => setSelectedEvent(event.id)}>{event.event}</button></td>
+          <td>{event.at}</td><td>{event.station_id}</td><td><button onClick={() => { void viewEvent(event); }}>{event.event}</button></td>
         </tr>)}</tbody>
       </table></div>
       {(archive ?? current)?.next_before && <button onClick={() => { void older(); }}>更早的事件</button>}
