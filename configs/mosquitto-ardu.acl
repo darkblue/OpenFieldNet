@@ -1,6 +1,7 @@
 user arducopter
 topic write ofn/v1/mavlink/arducopter/raw
 topic write ofn/v1/mavlink/arducopter/ingress
+topic write ofn/v1/mavlink/arducopter/evidence
 
 user mavlink-center
 topic read ofn/v1/mavlink/arducopter/raw
@@ -11,3 +12,22 @@ topic read ofn/v1/mavlink/arducopter/raw
 
 user health
 topic read ofn/v1/health
+
+user station-center
+topic read ofn/v1/sitl-station/+/receive
+topic write ofn/v1/sitl-station/+/ack
+
+user station-fixed-a
+topic read ofn/v1/mavlink/arducopter/evidence
+topic write ofn/v1/sitl-station/station-fixed-a/receive
+topic read ofn/v1/sitl-station/station-fixed-a/ack
+
+user station-fixed-b
+topic read ofn/v1/mavlink/arducopter/evidence
+topic write ofn/v1/sitl-station/station-fixed-b/receive
+topic read ofn/v1/sitl-station/station-fixed-b/ack
+
+user station-mobile-c
+topic read ofn/v1/mavlink/arducopter/evidence
+topic write ofn/v1/sitl-station/station-mobile-c/receive
+topic read ofn/v1/sitl-station/station-mobile-c/ack

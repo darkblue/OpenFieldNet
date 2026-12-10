@@ -5,9 +5,11 @@ services:
     environment:
       OFN_ARDU_BROKER: ardu-broker
       OFN_ARDU_CERTS: /ardu-certs
+      OFN_SITL_STATIONS: "1"
     volumes:
       - ./.local/ardu-certs/ca.crt:/ardu-certs/ca.crt:ro
       - ./.local/ardu-certs/mavlink-center:/ardu-certs/mavlink-center:ro
+      - ./.local/ardu-certs/station-center:/ardu-certs/station-center:ro
   ardu-broker:
     profiles: [ardupilot]
     image: eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
@@ -59,8 +61,62 @@ services:
     volumes:
       - ./.local/ardu-certs/gcs-gateway:/certs/gcs-gateway:ro
       - ./.local/ardu-certs/ca.crt:/certs/ca.crt:ro
+  station-fixed-a:
+    profiles: [ardupilot]
+    image: openfieldnet-runtime:dev
+    command: ["python", "-m", "ofn_mavlink.station"]
+    networks: [ardupilot]
+    depends_on:
+      ardu-broker: {condition: service_healthy}
+    environment:
+      MQTT_HOST: ardu-broker
+      OFN_CERTS: /certs
+      OFN_STATION_CONFIG: /station.json
+      OFN_STATION_STATE: /state
+    volumes:
+      - ./.local/ardu-certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/ardu-certs/station-fixed-a:/certs/station-fixed-a:ro
+      - ./configs/sitl-stations/fixed-a.json:/station.json:ro
+      - station-fixed-a-data:/state
+  station-fixed-b:
+    profiles: [ardupilot]
+    image: openfieldnet-runtime:dev
+    command: ["python", "-m", "ofn_mavlink.station"]
+    networks: [ardupilot]
+    depends_on:
+      ardu-broker: {condition: service_healthy}
+    environment:
+      MQTT_HOST: ardu-broker
+      OFN_CERTS: /certs
+      OFN_STATION_CONFIG: /station.json
+      OFN_STATION_STATE: /state
+    volumes:
+      - ./.local/ardu-certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/ardu-certs/station-fixed-b:/certs/station-fixed-b:ro
+      - ./configs/sitl-stations/fixed-b.json:/station.json:ro
+      - station-fixed-b-data:/state
+  station-mobile-c:
+    profiles: [ardupilot]
+    image: openfieldnet-runtime:dev
+    command: ["python", "-m", "ofn_mavlink.station"]
+    networks: [ardupilot]
+    depends_on:
+      ardu-broker: {condition: service_healthy}
+    environment:
+      MQTT_HOST: ardu-broker
+      OFN_CERTS: /certs
+      OFN_STATION_CONFIG: /station.json
+      OFN_STATION_STATE: /state
+    volumes:
+      - ./.local/ardu-certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/ardu-certs/station-mobile-c:/certs/station-mobile-c:ro
+      - ./configs/sitl-stations/mobile-c.json:/station.json:ro
+      - station-mobile-c-data:/state
 networks:
   ardupilot:
     internal: true
 volumes:
   arducopter-flight-logs:
+  station-fixed-a-data:
+  station-fixed-b-data:
+  station-mobile-c-data:

@@ -8,7 +8,8 @@ import signal
 import socket
 import threading
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from ofn_transport import Frame, Transport
 from ofn_transport.mqtt import MqttTransport
 
 from .backends import ARDU, LOOPBACK, PX4, SOURCES, SimulationProcess, SITLSource
+from .evidence import TelemetryEvent
 from .frames import decode_datagram, decode_frame
 
 LOG = logging.getLogger(__name__)
@@ -45,7 +47,10 @@ def broker_status(
 def run_ingress(
     transport: Transport, installation: Path, stop: threading.Event, source: SITLSource = PX4
 ) -> None:
-    session = str(uuid4())
+    identifier = uuid4()
+    session = str(identifier)
+    observed: OrderedDict[bytes, tuple[float, TelemetryEvent]] = OrderedDict()
+    ordinal = 0
     counts: Counter[str] = Counter()
     last_status = last_heartbeat = float("-inf")
     announced = False
@@ -107,6 +112,23 @@ def run_ingress(
                             last_heartbeat = time.monotonic()
                         if announced and transport.publish(source.raw_topic, frame.raw):
                             counts["published"] += 1
+                            if source == ARDU:
+                                previous = observed.get(frame.raw)
+                                if previous and now - previous[0] <= 0.5:
+                                    event = previous[1]
+                                else:
+                                    event = TelemetryEvent.create(
+                                        identifier, ordinal, frame, datetime.now(UTC)
+                                    )
+                                    ordinal += 1
+                                    observed[frame.raw] = (now, event)
+                                    observed.move_to_end(frame.raw)
+                                    if len(observed) > 1024:
+                                        observed.popitem(last=False)
+                                if not transport.publish(
+                                    source.evidence_topic, event.model_dump_json().encode()
+                                ):
+                                    counts["evidence_unavailable"] += 1
                         else:
                             counts["mqtt_unavailable"] += 1
                 broker_status(transport, session, "STOPPING", counts, source)

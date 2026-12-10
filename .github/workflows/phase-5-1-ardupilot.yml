@@ -71,5 +71,6 @@ jobs:
         with: {node-version: '22'}
       - run: make ardupilot
       - run: python3 scripts/check_sitl_compose.py --source arducopter
+      - run: python3 scripts/check_sitl_stations.py
       - if: failure()
         run: docker compose -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot logs --tail 30 api arducopter

@@ -36,6 +36,7 @@ from .media import routes as media_routes
 from .observations import history as observation_history
 from .operations import Conflict, Operations
 from .risk_events import history as risk_history
+from .sitl_stations import StationArchive
 from .store import Store
 from .terrain import DEMO_ROUTES, SyntheticTerrain
 from .terrain_constraints import DEMO_AREAS, Candidate, Candidates, compare
@@ -111,6 +112,20 @@ def create_app() -> FastAPI:
         app.state.captures = captures
         for capture in captures.values():
             capture.start()
+        station_host = os.getenv("OFN_ARDU_BROKER")
+        archive = StationArchive(
+            store.engine,
+            MqttTransport(
+                "station-center",
+                host=station_host,
+                port=int(os.getenv("OFN_ARDU_MQTT_PORT", "8883")),
+                certs=os.environ["OFN_ARDU_CERTS"],
+            )
+            if station_host and os.getenv("OFN_SITL_STATIONS") == "1"
+            else None,
+        )
+        app.state.station_archive = archive
+        archive.start()
         task = asyncio.create_task(ingest.run())
         try:
             yield
@@ -120,6 +135,7 @@ def create_app() -> FastAPI:
                 await task
             for capture in captures.values():
                 await asyncio.to_thread(capture.stop)
+            await asyncio.to_thread(archive.stop)
             store.engine.dispose()
 
     app = FastAPI(
@@ -260,6 +276,11 @@ def create_app() -> FastAPI:
             "frames": rows,
             "next_before": rows[-1]["id"] if len(rows) == limit else None,
         }
+
+    @app.get("/api/v1/sitl-stations")
+    def station_receptions(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40):
+        require(request)
+        return app.state.station_archive.summary(limit)
 
     @app.get("/api/v1/protocol-lab/reports")
     def protocol_reports(request: Request):

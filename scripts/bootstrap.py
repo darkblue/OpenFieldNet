@@ -105,6 +105,7 @@ def main() -> None:
                 "mavlink-center",
                 "gcs-gateway",
                 "health",
+                "station-center",
                 "station-fixed-a",
                 "station-fixed-b",
                 "station-mobile-c",
