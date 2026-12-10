@@ -548,3 +548,15 @@ footer {
 .research li {
   overflow-wrap: anywhere;
 }
+
+.mavlink-scroll {
+  overflow-x: auto;
+}
+.research button[aria-pressed="true"] {
+  background: #244b36;
+  color: #fff;
+}
+.mavlink-bytes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
