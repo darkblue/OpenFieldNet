@@ -66,7 +66,11 @@ class StationArchive:
 
     def persist(self, record: ReceptionRecord) -> None:
         event_key = str(record.event.event_id)
-        event = record.event.model_dump(mode="json")
+        # Preserve the stored event shape when repairing older journals that omit wire identifiers.
+        unset_wire_ids = {
+            key for key in ("system_id", "component_id") if getattr(record.event, key) is None
+        }
+        event = record.event.model_dump(mode="json", exclude=unset_wire_ids)
         receipt = record.model_dump(mode="json", exclude={"event"})
         with self.engine.begin() as db:
             db.execute(

@@ -30,6 +30,8 @@ class TelemetryEvent(BaseModel):
     session_id: UUID
     source_sequence: int = Field(ge=0)
     message_type: str = Field(max_length=32)
+    system_id: int | None = Field(default=None, ge=0, le=255)
+    component_id: int | None = Field(default=None, ge=0, le=255)
     wire_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     ingress_at: AwareDatetime
     boot_ms: int | None = None
@@ -48,6 +50,8 @@ class TelemetryEvent(BaseModel):
             session_id=session,
             source_sequence=sequence,
             message_type=frame.name,
+            system_id=frame.system_id,
+            component_id=frame.component_id,
             wire_sha256=sha256(frame.raw).hexdigest(),
             ingress_at=seen,
             boot_ms=getattr(frame.message, "time_boot_ms", None),

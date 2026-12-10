@@ -8,6 +8,8 @@ PX4 与 ArduCopter 的会话、模式和厂商字段分别保留。沿用现有 
 
 飞控原始日志、派生离线报告、Ground Truth 与实时投影使用各自的数据路径。日志解析工具按可选依赖安装，配准采用 pyproj。时间映射采用有证据和不确定度的局部锚点，几何变换使用带基准的场景清单。解析或变换证据不足时保留未知状态。
 
+现有 `SimulationBackend` 用于确定性实验，需要调用方可步进虚拟时间并读取评估侧 Ground Truth。PX4 和 ArduCopter 通过共用的进程适配器及 `VehicleCapabilities` 宣告被动遥测、启动和原生日志能力。预留多旋翼、固定翼、地面车辆和水面艇类型。
+
 仿真进程与 GCS 共用本机私有观察边界，UDP 网关只发出遥测。默认保留既有 Web 和媒体栈。真实 ARM 硬件、Windows GCS 兼容和 Gazebo 世界证据另做集成验收。
 
 [架构及部署](../architecture/multi-sitl.md)

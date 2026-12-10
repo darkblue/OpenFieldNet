@@ -18,6 +18,7 @@ def test_distinct_receptions_and_durable_retries(tmp_path):
     raw = sender.heartbeat_encode(2, 3, 0, 0, 3).pack(sender)
     observed = datetime.now(UTC)
     event = TelemetryEvent.create(uuid4(), 0, decode_frame(raw), observed)
+    assert (event.system_id, event.component_id) == (1, 1)
     metadata_a = StationMetadata(
         station_id="station-fixed-a", kind="fixed", position_enu_m=(0, 0, 0)
     )

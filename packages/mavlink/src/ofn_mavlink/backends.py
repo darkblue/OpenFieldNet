@@ -6,8 +6,22 @@ import subprocess
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, TypedDict
 
 LOOPBACK = "127.0.0.1"
+VehicleKind = Literal["multirotor", "fixed-wing", "ground-rover", "surface-vehicle"]
+
+
+class VehicleCapabilities(TypedDict):
+    backend: Literal["SITL"]
+    firmware: str
+    vehicle_type: VehicleKind
+    telemetry: bool
+    ground_truth: bool
+    start_stop: bool
+    pause_resume: bool
+    simulation_clock: bool
+    flight_log_export: bool
 
 
 @dataclass(frozen=True)
@@ -17,6 +31,7 @@ class SITLSource:
     version: str
     udp_port: int
     gcs_port: int
+    vehicle_kind: VehicleKind = "multirotor"
 
     @property
     def raw_topic(self) -> str:
@@ -31,11 +46,11 @@ class SITLSource:
         return f"ofn/v1/mavlink/{self.identity}/evidence"
 
     @property
-    def capabilities(self) -> dict[str, str | bool]:
+    def capabilities(self) -> VehicleCapabilities:
         return {
             "backend": "SITL",
             "firmware": self.firmware,
-            "vehicle_type": "multirotor",
+            "vehicle_type": self.vehicle_kind,
             "telemetry": True,
             "ground_truth": False,
             "start_stop": True,
