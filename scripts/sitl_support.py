@@ -1,5 +1,6 @@
 """Loopback-only broker and process helpers for the SITL lab's test scripts."""
 
+import os
 import shutil
 import socket
 import subprocess
@@ -14,10 +15,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def running(command: list[str], log: Path, cwd: Path | None = None) -> Iterator[subprocess.Popen]:
+def running(
+    command: list[str],
+    log: Path,
+    cwd: Path | None = None,
+    overrides: dict[str, str] | None = None,
+) -> Iterator[subprocess.Popen]:
     with log.open("wb") as out:
         task = subprocess.Popen(
-            command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT
+            command,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            env=os.environ | overrides if overrides else None,
         )
         try:
             yield task

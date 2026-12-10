@@ -32,6 +32,7 @@ CAPABILITIES = {
     "start_stop": True,
     "pause_resume": False,
     "simulation_clock": False,
+    "flight_log_export": True,
 }
 
 
@@ -89,6 +90,9 @@ def run_ingress(transport: Transport, px4_root: Path, stop: threading.Event) -> 
     last_status = last_heartbeat = float("-inf")
     announced = False
     ready = threading.Event()
+    health = Path(value) if (value := os.getenv("OFN_SITL_READY_FILE")) else None
+    if health:
+        health.unlink(missing_ok=True)
 
     def connected(active: bool) -> None:
         if active:
@@ -122,6 +126,8 @@ def run_ingress(transport: Transport, px4_root: Path, stop: threading.Event) -> 
                     if ready.is_set() and (not announced or now - last_status >= 1):
                         announced = broker_status(transport, session, state, counts)
                         last_status = now
+                        if health and announced and state == "RUNNING":
+                            health.touch()
                     try:
                         data, peer = receiver.recvfrom(MAX_DATAGRAM + 1)
                     except TimeoutError:
@@ -144,6 +150,8 @@ def run_ingress(transport: Transport, px4_root: Path, stop: threading.Event) -> 
                 broker_status(transport, session, "STOPPING", counts)
             broker_status(transport, session, "STOPPED", counts)
         finally:
+            if health:
+                health.unlink(missing_ok=True)
             transport.stop()
             LOG.info("Closed simulation ingress session=%s outcomes=%s", session, dict(counts))
 

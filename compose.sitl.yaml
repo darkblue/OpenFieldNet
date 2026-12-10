@@ -34,6 +34,12 @@ services:
     environment:
       MQTT_HOST: sitl-broker
       OFN_CERTS: /certs
+      OFN_SITL_READY_FILE: /tmp/ofn-sitl-ready
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.path.getmtime('/tmp/ofn-sitl-ready') < 5"]
+      interval: 4s
+      timeout: 2s
+      retries: 10
     volumes:
       - ./.local/sitl-certs/px4-sih:/certs/px4-sih:ro
       - ./.local/sitl-certs/ca.crt:/certs/ca.crt:ro

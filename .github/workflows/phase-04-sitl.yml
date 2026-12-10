@@ -10,7 +10,7 @@ on:
       - 'compose.sitl.yaml'
       - 'configs/mosquitto-sitl.*'
       - 'deployments/sitl.Dockerfile'
-      - 'apps/center_api/src/ofn_center/mavlink.py' 
+      - 'apps/center_api/src/ofn_center/mavlink.py'
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -30,6 +30,7 @@ jobs:
           path: external/px4
           persist-credentials: false
       - name: Build the CPU-only SIH backend
+        id: px4-build
         working-directory: external/px4
         run: |
           sudo apt-get update -qq
@@ -51,10 +52,34 @@ jobs:
             exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
               --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-sitlr --restart
           ' isolated "$USER" "$PWD"
-      - name: Print diagnostics on failure
-        if: failure()
+      - name: Verify QGroundControl discovery from the send-only gateway
+        id: qgc
+        if: always() && steps.px4-build.outcome == 'success'
+        continue-on-error: true
         run: |
-          for file in /tmp/ofn-sitlr/*.log; do
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libpulse0 libxcb-cursor0
+          curl --retry 2 --fail --silent --show-error --location \
+            https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage \
+            --output /tmp/ofn-qgc.AppImage
+          printf '%s\n' '9a47e4cf269d9e4f897f582f6b19aa7ebf1e9e67c9d68a532a45b541354bc344  /tmp/ofn-qgc.AppImage' | sha256sum --check
+          chmod +x /tmp/ofn-qgc.AppImage
+          (cd /tmp && ./ofn-qgc.AppImage --appimage-extract)
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
+              --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-qgcr \
+              --qgc-app /tmp/squashfs-root/AppRun
+          ' isolated "$USER" "$PWD"
+      - name: Report run resources
+        if: always()
+        run: |
+          df -h .
+          du -sh external/px4/build/px4_sitl_default external/px4/build/px4_sitl_default/rootfs /tmp/ofn-sitl* /tmp/ofn-qgc* || true
+          find external/px4/build/px4_sitl_default/rootfs/log -type f -name '*.ulg' -printf '%s %f\n' || true
+      - name: Print diagnostics on failure
+        if: failure() || steps.qgc.outcome == 'failure'
+        run: |
+          for file in /tmp/ofn-sitlr/*.log /tmp/ofn-qgcr/*.log; do
             if test -f "$file"; then tail -80 "$file"; fi
           done
       - uses: actions/upload-artifact@v4
@@ -65,4 +90,31 @@ jobs:
             /tmp/ofn-sitlr/*.log
             /tmp/ofn-sitlr/result.json
             /tmp/ofn-sitlr/mavproxy.tlog.raw
+            /tmp/ofn-qgcr/*.log
+            /tmp/ofn-qgcr/result.json
           if-no-files-found: ignore
+  sitl-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Provision simulation-only credentials
+        run: |
+          make prepare
+          python3 scripts/bootstrap.py --sitl
+      - name: Build and start the optional profile
+        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl up --build -d --wait --wait-timeout 150
+      - name: Check browser API entry point and SIM network isolation
+        run: |
+          python3 scripts/check_sitl_compose.py
+          for service in sitl-broker sitl-ingress gcs-gateway; do
+            id=$(docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl ps -q "$service")
+            test -n "$id"
+            test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" -eq 0
+          done
+      - name: Report image sizes
+        if: always()
+        run: sh scripts/sitl-resources.sh
+      - name: Read logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl logs --tail 80
