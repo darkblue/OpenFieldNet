@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 
 RELEASE = re.compile(r"ofn_edge-[0-9A-Za-z_.]+-[0-9a-f]{16}")
 MARKER = ".openfieldnet-edge-release"
+GIT_OBJECT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
 def digest_file(path: Path) -> str:
@@ -26,7 +27,7 @@ def digest_file(path: Path) -> str:
 
 
 def manifest(bundle: Path, commit: str) -> dict:
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+    if not GIT_OBJECT_ID.fullmatch(commit):
         raise ValueError("Bundle manifest requires a full Git commit SHA")
     wheels = sorted(bundle.glob("*.whl"))
     edge = [path for path in wheels if path.name.startswith("ofn_edge-")]
@@ -51,7 +52,7 @@ def verify(bundle: Path) -> dict:
     if (
         not isinstance(document, dict)
         or document.get("schema") != 1
-        or not re.fullmatch(r"[0-9a-f]{40}", document.get("git_commit", ""))
+        or not GIT_OBJECT_ID.fullmatch(document.get("git_commit", ""))
         or document.get("signature") != "UNSIGNED"
         or not isinstance(document.get("files"), dict)
         or not isinstance(document.get("core_wheel"), str)
