@@ -50,7 +50,8 @@ class DiagnosticProbe:
                         started = True
                     result = self.sample()
                 except Exception as exc:  # noqa: BLE001 (provider boundary)
-                    self.log.warning("%s_probe_failed %s", self.name, type(exc).__name__)
+                    if not self.stop.is_set():
+                        self.log.warning("%s_probe_failed %s", self.name, type(exc).__name__)
                     result = {"state": "DEGRADED", "reason": type(exc).__name__}
                 now = time.monotonic()
                 if now - begin > self.deadline:

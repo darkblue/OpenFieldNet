@@ -222,7 +222,7 @@ def test_slow_media_hardware_and_center_keep_recording(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "center_health", lambda address: block("center"))
     monkeypatch.setattr(MockProvider, "sample", lambda self: block("hardware"))
     conf = load(config(tmp_path, '[communication]\ncenter_https="https://127.0.0.1/health"\n'))
-    conf.state.mkdir()
+    conf.state.mkdir(mode=0o700)
     edge = runtime.Runtime(conf, Event())
     started = time.monotonic()
     timer = Timer(1.3, blocked.set)
@@ -249,7 +249,7 @@ def test_sqlite_write_failure_survives_disk_recheck_and_recovers(tmp_path):
     from ofn_edge.runtime import Runtime
 
     conf = load(config(tmp_path))
-    conf.state.mkdir()
+    conf.state.mkdir(mode=0o700)
     edge = Runtime(conf, Event())
     try:
         edge.tick()
@@ -267,7 +267,9 @@ def test_sqlite_write_failure_survives_disk_recheck_and_recovers(tmp_path):
         assert edge.view["storage"] == "AVAILABLE"
     finally:
         edge.run(0)
-    report = json.loads(run(config(tmp_path), "run", "--samples", "1").stdout)
+    restarted = run(config(tmp_path), "run", "--samples", "1")
+    assert restarted.returncode == 0, restarted.stderr
+    report = json.loads(restarted.stdout)
     assert report["storage_details"]["counters"]["dropped_sqlite"] == 2
 
 

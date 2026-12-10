@@ -59,6 +59,7 @@ class Runtime:
         self.recent: list[dict[str, Any]] = []
         self.written = 0
         self.storage_error: str | None = None
+        self.last_successful_write: str | None = None
         self.quota_blocked = False
         self.disk: dict[str, Any] = {}
         self.archive: dict[str, Any] = {}
@@ -236,6 +237,7 @@ class Runtime:
             self.unflushed["local_only_oversize"] += 1
         self.quota_blocked = False
         self.storage_error = None
+        self.last_successful_write = record["at"]
         self.written += 1
         self.recent = (self.recent + [record])[-8:]
 
@@ -265,7 +267,7 @@ class Runtime:
             self.archive = {"observed_at": utc_now(), "reason": type(exc).__name__}
             self.storage_error = type(exc).__name__
 
-    def tick(self) -> None:
+    def tick(self, *, force_stats: bool = False) -> None:
         old = self.storage_state
         self.read_disk()
         center = self.center_probe.view()
@@ -293,7 +295,7 @@ class Runtime:
                 "media": media_status,
             },
         )
-        self.refresh_archive()
+        self.refresh_archive(force=force_stats)
         if old != self.storage_state:
             self.log.warning("storage_transition %s", self.storage_state)
         self.publish_view(center, hardware, observed, navigation, media_status)
@@ -320,9 +322,15 @@ class Runtime:
                 "unpersisted_counters": dict(self.unflushed),
                 "disk_state": self.disk_state,
                 "disk_free_bytes": self.disk.get("disk_free_bytes"),
+                "last_persisted_at": self.last_successful_write
+                or self.archive.get("last_persisted_at"),
                 "sqlite_state": "DEGRADED"
                 if self.storage_error
-                else ("AVAILABLE" if self.archive.get("last_persisted_at") else "UNKNOWN"),
+                else (
+                    "AVAILABLE"
+                    if self.last_successful_write or self.archive.get("last_persisted_at")
+                    else "UNKNOWN"
+                ),
                 "write_error": self.storage_error,
                 "quota_blocked": self.quota_blocked,
                 "integrity": self.integrity_probe.view(),
@@ -384,7 +392,7 @@ class Runtime:
             self.event("session_started", {"profile": self.config.profile})
             tick = 0
             while not self.stop.is_set() and (samples is None or tick < samples):
-                self.tick()
+                self.tick(force_stats=samples is not None and tick + 1 == samples)
                 tick += 1
                 if samples is None or tick < samples:
                     self.stop.wait(self.config.seconds)
