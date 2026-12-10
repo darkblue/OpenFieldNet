@@ -1,0 +1,60 @@
+services:
+  api:
+    environment:
+      OFN_SITL_BROKER: sitl-broker
+      OFN_SITL_CERTS: /sitl-certs
+    networks: [default, sitl]
+    volumes:
+      - ./.local/sitl-certs/ca.crt:/sitl-certs/ca.crt:ro
+      - ./.local/sitl-certs/mavlink-center:/sitl-certs/mavlink-center:ro
+  sitl-broker:
+    profiles: [sitl]
+    image: eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+    networks: [sitl]
+    volumes:
+      - ./configs/mosquitto-sitl.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./configs/mosquitto-sitl.acl:/mosquitto/config/acl:ro
+      - ./.local/sitl-certs/sitl-broker:/certs/sitl-broker:ro
+      - ./.local/sitl-certs/health:/certs/health:ro
+      - ./.local/sitl-certs/ca.crt:/certs/ca.crt:ro
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-V", "mqttv5", "-h", "sitl-broker", "-p", "8883", "--cafile", "/certs/ca.crt", "--cert", "/certs/health/tls.crt", "--key", "/certs/health/tls.key", "-t", "ofn/v1/health", "-E"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  sitl-ingress:
+    profiles: [sitl]
+    build:
+      context: .
+      dockerfile: deployments/sitl.Dockerfile
+    init: true
+    networks: [sitl]
+    depends_on:
+      sitl-broker: {condition: service_healthy}
+    environment:
+      MQTT_HOST: sitl-broker
+      OFN_CERTS: /certs
+    volumes:
+      - ./.local/sitl-certs/px4-sih:/certs/px4-sih:ro
+      - ./.local/sitl-certs/ca.crt:/certs/ca.crt:ro
+      - sitl-flight-logs:/state
+    logging:
+      options: {max-size: 5m, max-file: "2"}
+  gcs-gateway:
+    profiles: [sitl]
+    image: openfieldnet-runtime:dev
+    command: ["python", "-m", "ofn_mavlink.link", "gateway"]
+    network_mode: "service:sitl-ingress"
+    depends_on:
+      sitl-ingress: {condition: service_started}
+    environment:
+      MQTT_HOST: sitl-broker
+      OFN_CERTS: /certs
+    volumes:
+      - ./.local/sitl-certs/gcs-gateway:/certs/gcs-gateway:ro
+      - ./.local/sitl-certs/ca.crt:/certs/ca.crt:ro
+networks:
+  sitl:
+    internal: true
+volumes:
+  sitl-flight-logs:

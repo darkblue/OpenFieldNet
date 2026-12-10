@@ -8,6 +8,7 @@ import {
   VideoPanel,
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
+import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
 import { age, Device, freshness, names, useFeed } from "./feed";
 import "./style.css";
@@ -154,6 +155,7 @@ function App() {
               "Simulation Lab",
               "Terrain",
               "Event Replay",
+              "MAVLink Inspector",
             ].map((name) => (
               <button
                 key={name}
@@ -173,6 +175,7 @@ function App() {
         )}
         {snapshot && page === "Terrain" && <TerrainPanel />}
         {snapshot && page === "Event Replay" && <ReplayPanel />}
+        {snapshot && page === "MAVLink Inspector" && <MavlinkInspector />}
         <div
           className="layout"
           hidden={page !== "Operations" && !!snapshot && state !== "login"}

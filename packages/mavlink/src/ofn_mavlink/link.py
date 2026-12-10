@@ -41,14 +41,17 @@ class Px4Process:
     def __init__(self, build_dir: Path):
         build_dir = build_dir.resolve()
         self.rootfs = build_dir / "rootfs"
+        self.airframes = build_dir / "etc"
         self.binary = build_dir / "bin" / "px4"
         self.process: subprocess.Popen | None = None
-        if not os.access(self.binary, os.X_OK) or not self.rootfs.is_dir():
-            raise FileNotFoundError("Expected a built px4_sitl_default bin/px4 and rootfs")
+        if not os.access(self.binary, os.X_OK) or not (
+            self.rootfs.is_dir() and self.airframes.is_dir()
+        ):
+            raise FileNotFoundError("Expected a built px4_sitl_default bin/px4, etc and rootfs")
 
     def __enter__(self):
         self.process = subprocess.Popen(
-            [str(self.binary), "-d"],
+            [str(self.binary), "-d", "-w", str(self.rootfs), str(self.airframes)],
             cwd=self.rootfs,
             env=os.environ | {"PX4_SIM_MODEL": "sihsim_quadx", "PX4_SIMULATOR": "sihsim"},
             stdin=subprocess.DEVNULL,

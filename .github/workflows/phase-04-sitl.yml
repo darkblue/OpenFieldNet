@@ -32,17 +32,26 @@ jobs:
           python -m pip install -r Tools/setup/requirements.txt
           make -j4 px4_sitl_default
           test -x build/px4_sitl_default/bin/px4
-      - name: Start PX4 SIH
-        working-directory: external/px4/build/px4_sitl_default/rootfs
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - name: Install independent read-only GCS client and broker
         run: |
-          result=0
-          PX4_SIMULATOR=sihsim PX4_SIM_MODEL=sihsim_quadx timeout 12s ../bin/px4 -d > /tmp/px4-sih.log 2>&1 || result=$?
-          cat /tmp/px4-sih.log
-          test "$result" -eq 124
-          grep -Ei 'simulator_sih|SIH.*simulator|simulator.*SIH' /tmp/px4-sih.log
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv sync --locked --all-packages
+          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+      - name: Verify concurrent receipt in an isolated network namespace
+        run: |
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
+              --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-sitlr --restart
+          ' isolated "$USER" "$PWD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: px4-sih-log
-          path: /tmp/px4-sih.log
+          name: px4-sih-evidence
+          path: |
+            /tmp/ofn-sitlr/*.log
+            /tmp/ofn-sitlr/result.json
+            /tmp/ofn-sitlr/mavproxy.tlog.raw
           if-no-files-found: ignore
