@@ -103,6 +103,7 @@ services:
     command: ["python", "-m", "ofn_simulator.lab"]
     volumes:
       - ./configs/scenarios/intermittent-link.json:/scenario.json:ro
+      - ./configs/scenarios/phase-03:/fixtures:ro
       - scenario-data:/state
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/healthz',timeout=2)"]

@@ -311,6 +311,7 @@ def main():
                     "platform": platform.platform(),
                     "logical_cpus": os.cpu_count(),
                     "python": platform.python_version(),
+                    "git_commit": os.getenv("OFN_GIT_COMMIT", "unknown"),
                     "software": {
                         "paho-mqtt": version("paho-mqtt"),
                         "sqlalchemy": version("sqlalchemy"),

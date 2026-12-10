@@ -22,6 +22,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .communications import network_view
 from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
 from .integrity import assess
@@ -29,8 +30,12 @@ from .observations import history as observation_history
 from .operations import Conflict, Operations
 from .risk_events import history as risk_history
 from .store import Store
-from .terrain import DEMO_ROUTES, SyntheticTerrain, evaluate
+from .terrain import DEMO_ROUTES, SyntheticTerrain
+from .terrain_constraints import DEMO_AREAS, Candidate, Candidates, compare
 from .video import correlate
+from .video_records import VIDEO_SOURCE, VideoMark
+from .video_records import add as add_video_mark
+from .video_records import history as video_mark_history
 
 OP_COOKIE = "ofn_sim_operator"
 COOKIE = "ofn_viewer"
@@ -238,6 +243,11 @@ def create_app() -> FastAPI:
             raise HTTPException(403, "insufficient_grant")
         return lab_call(action, body)
 
+    @app.get("/api/v1/lab/fixtures")
+    def lab_fixtures(request: Request):
+        require(request)
+        return lab_call("fixtures")
+
     @app.get("/api/v1/lab/experiments")
     def experiment_list(request: Request):
         require(request)
@@ -258,12 +268,52 @@ def create_app() -> FastAPI:
             headers={"Content-Disposition": f'attachment; filename="{identifier}.csv"'},
         )
 
+    @app.post("/api/v1/terrain/compare")
+    def terrain_compare(body: Candidates, request: Request):
+        require(request)
+        terrain = SyntheticTerrain()
+        return {
+            "candidates": [compare(terrain, x, DEMO_AREAS) for x in body.candidates],
+            "scope": "SIMULATION",
+        }
+
+    @app.get("/api/v1/video/sources")
+    def video_sources(request: Request):
+        require(request)
+        return {"sources": [VIDEO_SOURCE]}
+
+    @app.get("/api/v1/video/landmarks")
+    def video_marks(request: Request, device_id: str | None = None):
+        require(request)
+        return video_mark_history(app.state.store, device_id)
+
+    @app.post("/api/v1/video/landmarks")
+    def video_mark(mark: VideoMark, request: Request):
+        require(request)
+        origin = request.headers.get("origin")
+        grant = grant_for(request.cookies.get(OP_COOKIE))
+        if (
+            not grant
+            or mark.device_id not in grant.devices
+            or (origin and urlsplit(origin).netloc != request.headers.get("host"))
+        ):
+            raise HTTPException(403, "insufficient_grant")
+        return add_video_mark(app.state.store, mark, grant.actor)
+
     @app.get("/api/v1/terrain/{route}")
     def terrain(route: str, request: Request):
         require(request)
         if route not in DEMO_ROUTES:
             raise HTTPException(404, "unknown_synthetic_route")
-        return evaluate(SyntheticTerrain(), DEMO_ROUTES[route])
+        provider = SyntheticTerrain()
+        candidate = Candidate(
+            name=route,
+            horizontal_crs=provider.metadata.horizontal_crs,
+            vertical_datum=provider.metadata.vertical_datum,
+            position_quality="known_simulated",
+            route=DEMO_ROUTES[route],
+        )
+        return compare(provider, candidate, DEMO_AREAS)
 
     @app.get("/api/v1/video/alignment")
     def alignment(request: Request, frame_at: AwareDatetime, telemetry_at: AwareDatetime):
@@ -320,6 +370,11 @@ def create_app() -> FastAPI:
     def navigation_events(request: Request, device_id: str | None = None):
         require(request)
         return risk_history(app.state.store, device_id)
+
+    @app.get("/api/v1/network/{device_id}")
+    def node_network(request: Request, device_id: str):
+        require(request)
+        return network_view(app.state.store, device_id, datetime.now(UTC))
 
     @app.get("/api/v1/events")
     def events(request: Request, device_id: str | None = None):

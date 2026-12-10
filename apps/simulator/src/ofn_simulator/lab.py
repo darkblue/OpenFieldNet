@@ -25,9 +25,14 @@ def restore(report: dict) -> SimulationController:
 
 class Lab(HTTPServer):
     def __init__(self):
-        super().__init__(("0.0.0.0", 8200), Handler)
-        self.template = Scenario.model_validate_json(Path("/scenario.json").read_text())
+        super().__init__(
+            (os.getenv("OFN_LAB_BIND", "0.0.0.0"), int(os.getenv("OFN_LAB_PORT", "8200"))), Handler
+        )
+        self.template = Scenario.model_validate_json(
+            Path(os.getenv("OFN_LAB_SCENARIO", "/scenario.json")).read_text()
+        )
         directory = Path(os.getenv("OFN_SIM_STATE", "/state"))
+        self.fixtures = Path(os.getenv("OFN_LAB_FIXTURES", "/fixtures"))
         self.archive = ExperimentArchive(directory / "experiments.db")
         saved = self.archive.active()
         checkpoint = directory / "scenario-checkpoint.json"
@@ -48,6 +53,7 @@ class Lab(HTTPServer):
                 "navigation",
                 "communication",
                 "reported_positions",
+                "reported_at_s",
             }
         }
 
@@ -105,6 +111,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"status": "ok"})
         elif self.path == "/state":
             self.reply(200, self.server.report())
+        elif self.path == "/fixtures":
+            fixtures = [
+                Scenario.model_validate_json(path.read_text()).model_dump(mode="json")
+                for path in sorted(self.server.fixtures.glob("S*.json"))
+            ]
+            self.reply(200, {"fixtures": fixtures})
         elif self.path == "/experiments":
             self.reply(200, {"experiments": self.server.archive.list()})
         elif self.path.startswith("/experiments/"):

@@ -69,6 +69,7 @@ type Detail = {
     }
   >;
   reported_positions?: Record<string, Position | null>;
+  reported_at_s?: Record<string, number | null>;
 };
 
 export function ExperimentArchive({
@@ -251,7 +252,14 @@ export function ExperimentArchive({
                   <tr key={row.node_id}>
                     <td>{row.device_id}</td>
                     <td>{coordinates(row.pose)}</td>
-                    <td>{reported ? coordinates(reported) : "未知"}</td>
+                    <td>
+                      {reported
+                        ? coordinates(reported) +
+                          " @ " +
+                          (detail.reported_at_s?.[row.node_id] ?? "—") +
+                          " s"
+                        : "未知"}
+                    </td>
                     <td>{n ? [n.tp, n.fp, n.tn, n.fn].join(" / ") : "—"}</td>
                   </tr>
                 );

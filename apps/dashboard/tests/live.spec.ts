@@ -229,3 +229,137 @@ test("research interfaces preserve evidence and run a synthetic experiment", asy
   });
   expect((await video.json()).state).toBe("MISALIGNED");
 });
+
+test("experiment archive exports evidence without exposing truth in Operations", async ({
+  request,
+}) => {
+  const signed = await request.post("/api/v1/session", {
+    data: { token: process.env.OFN_OPERATOR_TOKEN },
+  });
+  expect(signed.ok()).toBeTruthy();
+  const load = await request.get("/api/v1/lab/fixtures");
+  const fixtures = (await load.json()).fixtures;
+  expect(fixtures).toHaveLength(12);
+  const selected = fixtures.find(
+    (x: { scenario_id: string }) => x.scenario_id === "S08",
+  );
+  const created = await request.post("/api/v1/lab/load", { data: selected });
+  expect(created.ok()).toBeTruthy();
+  const { experiment_id: id } = await created.json();
+  expect(
+    (await request.post("/api/v1/lab/start", { data: {} })).ok(),
+  ).toBeTruthy();
+  expect(
+    (
+      await request.post("/api/v1/lab/advance", { data: { target_s: 12 } })
+    ).ok(),
+  ).toBeTruthy();
+  const report = await (
+    await request.get("/api/v1/lab/experiments/" + id)
+  ).json();
+  expect(report.world.ground_truth).toHaveLength(3);
+  expect(report.navigation["aircraft-one"].tp).toBeGreaterThan(0);
+  const csv = await request.get("/api/v1/lab/experiments/" + id + "/csv");
+  expect(await csv.text()).toContain("delay_p95_ms");
+  expect(
+    JSON.stringify(await (await request.get("/api/v1/state")).json()),
+  ).not.toContain("ground_truth");
+  const cloned = await request.post("/api/v1/lab/duplicate", {
+    data: { experiment_id: id },
+  });
+  const copy = await cloned.json();
+  expect(copy.experiment_id).not.toBe(id);
+  expect(copy.simulation_time_s).toBe(0);
+  const sources = await (await request.get("/api/v1/video/sources")).json();
+  const mark = await request.post("/api/v1/video/landmarks", {
+    data: {
+      source_id: sources.sources[0].source_id,
+      device_id: "sim-01",
+      frame_at: new Date().toISOString(),
+      seconds_in_clip: 2,
+      note: "synthetic sample mark",
+    },
+  });
+  expect((await mark.json()).provenance).toBe("manual_video_observation");
+  const profile = await request.post("/api/v1/terrain/compare", {
+    data: {
+      candidates: [
+        {
+          name: "synthetic candidate",
+          horizontal_crs: "synthetic-local-xy",
+          vertical_datum: "unknown-datum",
+          position_quality: "known_simulated",
+          route: [
+            { x_m: 100, y_m: 200, altitude_m: 120 },
+            { x_m: 400, y_m: 500, altitude_m: 120 },
+          ],
+        },
+      ],
+    },
+  });
+  const evaluated = await profile.json();
+  expect(evaluated.candidates[0].reasons).toContain("vertical_datum_mismatch");
+});
+
+test("telemetry and a simulated operation survive concurrent HTTP video reads", async ({
+  request,
+}) => {
+  expect(
+    (
+      await request.post("/api/v1/session", {
+        data: { token: process.env.OFN_OPERATOR_TOKEN },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const initial = await (await request.get("/api/v1/state")).json();
+  const node = "sim-03",
+    sequence = initial.devices.find(
+      (d: { device_id: string }) => d.device_id === node,
+    ).sequence;
+  const epoch = initial.simulation.devices[node].epoch;
+  const command = {
+    action: "inspection",
+    device_id: node,
+    epoch,
+    request_id: crypto.randomUUID(),
+    expires_at: new Date(Date.parse(initial.server_time) + 9000).toISOString(),
+  };
+  const start = performance.now();
+  const streams = Promise.all(
+    Array.from({ length: 12 }, () =>
+      request.get("/fixtures/synthetic-video.webm", {
+        headers: { Range: "bytes=0-16383" },
+      }),
+    ),
+  );
+  const submitted = await request.post("/api/v1/simulation/requests", {
+    data: command,
+  });
+  expect((await submitted.json()).outcome).toBe("pending");
+  await expect
+    .poll(async () => {
+      const r = await request.get(
+        "/api/v1/simulation/requests/" + command.request_id,
+      );
+      return (await r.json()).outcome;
+    })
+    .toBe("applied");
+  const responseMs = performance.now() - start;
+  const media = await streams;
+  expect(media.every((r) => r.status() === 206)).toBeTruthy();
+  await expect
+    .poll(async () => {
+      const current = await (await request.get("/api/v1/state")).json();
+      return current.devices.find(
+        (d: { device_id: string }) => d.device_id === node,
+      ).sequence;
+    })
+    .toBeGreaterThan(sequence);
+  console.log(
+    JSON.stringify({
+      workload: "12 concurrent WebM range reads",
+      operation_response_ms: Math.round(responseMs),
+      video_requests: media.length,
+    }),
+  );
+});

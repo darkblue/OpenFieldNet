@@ -132,6 +132,10 @@ class SimulationController:
                 identity: nav.sample.get("position") if nav.sample else None
                 for identity, nav in self.navigation.items()
             },
+            "reported_at_s": {
+                identity: nav.sample.get("simulation_time_s") if nav.sample else None
+                for identity, nav in self.navigation.items()
+            },
             "communication": {
                 node.node_id: self.quality[node.node_id].report(
                     self.ticks[node.node_id],
