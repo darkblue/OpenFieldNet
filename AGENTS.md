@@ -118,3 +118,49 @@ References
 - https://github.com/eclipse-zenoh/zenoh-python
 - https://docs.px4.io/main/en/config/safety
 - https://docs.px4.io/main/en/flying/geofence
+
+## Transport Architecture Rules
+
+- Keep all business logic independent of concrete transport implementations.
+- MQTT remains the default transport until an evidence-based architectural decision changes it.
+- Support alternative transport adapters without rewriting existing application modules.
+- Preserve original MAVLink frame bytes when raw frame fidelity is required.
+- Do not assume that different protocols provide identical delivery semantics.
+- Explicitly document transport capabilities and limitations.
+
+## Network Evaluation Rules
+
+- Compare protocols using equivalent telemetry input and documented experimental conditions.
+- Distinguish simulated inputs, measured results, derived metrics, and unavailable metrics.
+- Never fabricate benchmark results.
+- Report latency distributions, sample sizes, resource usage, and data freshness.
+- Do not report accurate one-way latency without valid clock synchronization.
+- Keep network experiments isolated from real-world device actuation.
+- Do not interpret software network impairment tests as RF interference resistance.
+
+## Data Consistency Rules
+
+- Preserve original observation timestamps and data provenance.
+- Distinguish original telemetry events from independent station observations.
+- Deduplicate business records without deleting legitimate observation evidence.
+- Historical telemetry must never overwrite newer live state.
+- Keep live telemetry, historical replay, and persistent records separate.
+- Never replay expired operations after connectivity recovery.
+
+## Transport Security Rules
+
+- Default to read-only telemetry interfaces.
+- Authenticate devices, stations, and services.
+- Apply least-privilege access policies.
+- Do not expose unauthenticated MAVLink endpoints to the public Internet.
+- Do not commit credentials or production secrets.
+- Keep simulation networks isolated from real hardware interfaces.
+
+## Resource Management Rules
+
+- Keep heavyweight simulation components optional.
+- Monitor container images, build caches, logs, and persistent storage.
+- Preserve cloud development compatibility.
+- Evaluate ARM64 compatibility before introducing new mandatory dependencies.
+- Never claim hardware validation based solely on cross-compilation or emulation.
+- Do not delete persistent data or experiment results during automated cleanup.

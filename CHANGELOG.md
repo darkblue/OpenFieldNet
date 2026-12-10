@@ -19,3 +19,11 @@ Added a seedable Python simulation world, label-blind navigation scoring, packet
 ## 0.1 development · batched telemetry ingestion
 
 Batch center telemetry and station evidence writes, preserve receipt priority, and record burst tests and receive-to-commit latency for 100 simulated MQTT publishers.
+
+## 0.1 development · PX4 SIH and MAVLink
+
+Added an opt-in CPU-only PX4 SIH deployment, MQTT 5 binary telemetry, authenticated sampling and archive playback, and a send-only GCS gateway. Migration 0006 creates a dedicated frame archive. Added loopback transport experiments for UDP, TCP and two MQTT payload formats.
+
+## 0.1 development · heterogeneous transport and independent video
+
+Added Zenoh mTLS lab transport, UDP/TCP loopback references, marked replay frames and recorded transport comparisons. Added a separate MediaMTX profile with authenticated browser WHEP and internal RTSP.

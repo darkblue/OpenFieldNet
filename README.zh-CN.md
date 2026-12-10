@@ -65,3 +65,21 @@ uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output
 ```
 
 [实施报告和云端启动](docs/reviews/phase-03-implementation.md) · [已知问题](KNOWN_ISSUES.md) · [S01–S12 场景](configs/scenarios/phase-03/README.md)
+
+## 第四阶段 · PX4 SIH 与 MAVLink
+
+可选 SITL 模式向中心和独立地面站网关传送原始 MAVLink，由 **MAVLink Inspector** 展示实际接收的遥测和历史回放。默认 `make demo` 仍运行轻量 Python 仿真。
+
+```sh
+make sitl
+```
+
+通过私有 3000 HTTP 预览访问，使用 `make viewer` 生成的查看令牌。SITL 的 UDP 入口及地面站监听端口仅用于隔离网络中的进程。[架构与日志导出](docs/architecture/sitl.md) · [协议性能实测](docs/reviews/phase-04-protocol-performance.md)
+
+## 第五阶段 · 异构通信与独立视频
+
+运行 `make media` 启用 MediaMTX / FFmpeg，登录后进 **Live Video** 查看实际 WebRTC 合成画面。浏览器需能到达配置的 ICE 地址。**Protocol Lab** 展示已执行的协议结果。遥测默认仍用 MQTT，Zenoh 和 UDP/TCP 参考实验独立运行。
+
+[媒体部署](docs/architecture/media.md) · [通信架构与 Zenoh 实验](docs/architecture/transport.md) · [实测](docs/benchmarks/phase-05/README.md)
+
+可用 `make media-srt` 启用独立的加密 SRT 输入。浏览器仍使用 WebRTC 播放。

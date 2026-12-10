@@ -8,6 +8,9 @@ import {
   VideoPanel,
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
+import { LiveVideo } from "./LiveVideo";
+import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
+import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
 import { age, Device, freshness, names, useFeed } from "./feed";
 import "./style.css";
@@ -151,9 +154,12 @@ function App() {
             {[
               "Operations",
               "Network",
+              "Protocol Lab",
               "Simulation Lab",
               "Terrain",
               "Event Replay",
+              "MAVLink Inspector",
+              "Live Video",
             ].map((name) => (
               <button
                 key={name}
@@ -166,13 +172,23 @@ function App() {
           </nav>
         )}
         {snapshot && page === "Network" && (
-          <NetworkPanel snapshot={snapshot} now={now} />
+          <>
+            <NetworkTopology snapshot={snapshot} now={now} />
+            <NetworkPanel snapshot={snapshot} now={now} />
+          </>
         )}
         {snapshot && page === "Simulation Lab" && (
           <LabPanel operator={!!snapshot.operator} />
         )}
+        {snapshot && page === "Protocol Lab" && <ProtocolLab />}
         {snapshot && page === "Terrain" && <TerrainPanel />}
         {snapshot && page === "Event Replay" && <ReplayPanel />}
+        {snapshot && page === "MAVLink Inspector" && <MavlinkInspector />}
+        {snapshot && page === "Live Video" && (
+          <LiveVideo
+            telemetry={devices.find((device) => device.device_id === "sim-01")}
+          />
+        )}
         <div
           className="layout"
           hidden={page !== "Operations" && !!snapshot && state !== "login"}

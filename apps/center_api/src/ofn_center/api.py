@@ -7,16 +7,19 @@ import secrets
 import time
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 from urllib.request import Request as ServiceRequest
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from anyio import CapacityLimiter
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
+from ofn_transport.mqtt import MqttTransport
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
@@ -26,6 +29,9 @@ from .communications import network_view
 from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
 from .integrity import assess
+from .mavlink import Capture
+from .media import configured_source
+from .media import routes as media_routes
 from .observations import history as observation_history
 from .operations import Conflict, Operations
 from .risk_events import history as risk_history
@@ -74,12 +80,27 @@ def create_app() -> FastAPI:
         if len(secret) < 16:
             raise RuntimeError("Provide a viewer token of at least 16 characters")
         app.state.secret = secret
+        app.state.media = configured_source()
+        app.state.media_threads = CapacityLimiter(4)
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
         app.state.grants = load_grants(secret)
         app.state.operations = Operations(store.engine)
         ingest = Ingest(store, app.state.operations)
         app.state.ingest = ingest
+        capture = Capture(
+            store.engine,
+            MqttTransport(
+                "mavlink-center",
+                host=host,
+                port=int(os.getenv("OFN_SITL_MQTT_PORT", "8883")),
+                certs=os.environ["OFN_SITL_CERTS"],
+            )
+            if (host := os.getenv("OFN_SITL_BROKER"))
+            else None,
+        )
+        app.state.mavlink = capture
+        capture.start()
         task = asyncio.create_task(ingest.run())
         try:
             yield
@@ -87,6 +108,7 @@ def create_app() -> FastAPI:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+            await asyncio.to_thread(capture.stop)
             store.engine.dispose()
 
     app = FastAPI(
@@ -101,6 +123,8 @@ def create_app() -> FastAPI:
     def require(request: Request) -> None:
         if not authorized(request.cookies.get(COOKIE), app.state.secret):
             raise HTTPException(401, "Viewer session required")
+
+    app.include_router(media_routes(require))
 
     def grant_for(cookie: str | None) -> Grant | None:
         if not cookie:
@@ -205,6 +229,36 @@ def create_app() -> FastAPI:
     def state(request: Request):
         require(request)
         return snapshot(request.cookies.get(OP_COOKIE))
+
+    @app.get("/api/v1/mavlink/live")
+    def mavlink_live(request: Request):
+        require(request)
+        return app.state.mavlink.summary()
+
+    @app.get("/api/v1/mavlink/history")
+    def mavlink_history(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        before: Annotated[int | None, Query(ge=1)] = None,
+    ):
+        require(request)
+        rows = app.state.mavlink.history(limit, before)
+        return {
+            "mode": "REPLAY",
+            "frames": rows,
+            "next_before": rows[-1]["id"] if len(rows) == limit else None,
+        }
+
+    @app.get("/api/v1/protocol-lab/reports")
+    def protocol_reports(request: Request):
+        require(request)
+        directory = Path("docs/benchmarks/phase-05")
+        reports = {}
+        for filename in ("loopback", "media-competition", "historical", "formats"):
+            file = directory / f"{filename}.json"
+            if file.is_file():
+                reports[filename] = json.loads(file.read_text())
+        return {"reports": reports}
 
     def lab_call(action: str, body: dict | None = None):
         base = os.getenv("OFN_LAB_URL")

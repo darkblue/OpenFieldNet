@@ -1,0 +1,14 @@
+{
+  "eclipse_zenoh": "1.10.2",
+  "transport": "TLS",
+  "identities": {
+    "station-fixed-01": "2026-12-10T05:53:12.014607+00:00",
+    "station-fixed-02": "2026-12-10T05:53:12.015712+00:00",
+    "station-mobile-01": "2026-12-10T05:53:12.014791+00:00"
+  },
+  "signed_raw_bytes": 34,
+  "structured_bytes": 281,
+  "query": "snapshot",
+  "read_only_publish_blocked": true,
+  "raw_byte_integrity": true
+}

@@ -1,0 +1,3633 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpus_visible": 3,
+  "pymavlink": "2.4.50",
+  "paho_mqtt": "2.2.0",
+  "mosquitto": "mosquitto version 2.0.21",
+  "source": "synthetic ATTITUDE, one Linux clock, loopback",
+  "eclipse_zenoh": "1.10.2",
+  "offered_seconds": 3,
+  "offered_hz": 200,
+  "overhead_scope": "publish metadata on one MQTT leg or UDP header; excludes TCP/IP, TLS and control/session costs",
+  "results": [
+    {
+      "mode": "udp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1452,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 16800,
+      "application_framing_or_udp_header_bytes": 4800,
+      "mqtt_qos": null,
+      "sample_count": 600,
+      "cpu_s_harness": 0.0704,
+      "cpu_pct_harness": 2.24,
+      "sampled_peak_rss_kib_harness": 37264,
+      "process_peak_rss_kib": 36868,
+      "aoi_ms": {
+        "p50": 5.0,
+        "p95": 5.1,
+        "p99": 6.2
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0565,
+          "p95": 0.1474,
+          "p99": 0.374
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0351,
+        "goodput_bytes_per_s": 5341.4147,
+        "message_rate_hz": 190.7648,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.0682,
+              "p95": 0.1481,
+              "p99": 0.2003
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.0589,
+              "p95": 0.2025,
+              "p99": 2.348
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.0357,
+              "p95": 0.0748,
+              "p99": 0.1841
+            }
+          },
+          {
+            "end_s": 3.145234188003087,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1502,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.840077046002989,
+            "received_s": 2.8401108470025065,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845810287002678,
+            "received_s": 2.8458494660008,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850079003001156,
+            "received_s": 2.850115288001689,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.855077878000884,
+            "received_s": 2.855112060002284,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.8601014060004673,
+            "received_s": 2.860149388001446,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865116130000388,
+            "received_s": 2.865172095000162,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870076227001846,
+            "received_s": 2.8701167680010258,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.875073010000051,
+            "received_s": 2.875109054002678,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880083703003038,
+            "received_s": 2.8801191660022596,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850806900009047,
+            "received_s": 2.8851191780013323,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900671170013084,
+            "received_s": 2.8901047930012282,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895083458002773,
+            "received_s": 2.8951332030010235,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000788790035585,
+            "received_s": 2.900125239000772,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905086888000369,
+            "received_s": 2.90514678800173,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910081056001218,
+            "received_s": 2.9101210460030416,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915081163002469,
+            "received_s": 2.915119801000401,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9200770140014356,
+            "received_s": 2.920107079000445,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250777420020313,
+            "received_s": 2.925107677001506,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9300862020027125,
+            "received_s": 2.9301345650019357,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350872710019758,
+            "received_s": 2.9351725590022397,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940081930002634,
+            "received_s": 2.940122711002914,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.945078642002045,
+            "received_s": 2.9451168090017745,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.950088534002134,
+            "received_s": 2.9503416050029045,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9550860870003817,
+            "received_s": 2.9551490420017217,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600704399999813,
+            "received_s": 2.960111192001932,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9651124010015337,
+            "received_s": 2.9651700080030423,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.970103164003376,
+            "received_s": 2.970157226001902,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750830910015793,
+            "received_s": 2.975119155002176,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980082076002873,
+            "received_s": 2.9801096280025376,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9850844470020093,
+            "received_s": 2.9851206710009137,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990092526000808,
+            "received_s": 2.9901315750030335,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995080405002227,
+            "received_s": 2.9951207760022953,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "tcp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1452,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 16800,
+      "application_framing_or_udp_header_bytes": 0,
+      "mqtt_qos": null,
+      "sample_count": 600,
+      "cpu_s_harness": 0.1268,
+      "cpu_pct_harness": 4.03,
+      "sampled_peak_rss_kib_harness": 37380,
+      "process_peak_rss_kib": 36996,
+      "aoi_ms": {
+        "p50": 5.0,
+        "p95": 5.1,
+        "p99": 6.8
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0904,
+          "p95": 0.2918,
+          "p99": 3.1042
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.1826,
+        "goodput_bytes_per_s": 5341.4104,
+        "message_rate_hz": 190.7647,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.0871,
+              "p95": 0.2385,
+              "p99": 0.8429
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.082,
+              "p95": 0.2452,
+              "p99": 0.4073
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.1004,
+              "p95": 0.5256,
+              "p99": 5.2157
+            }
+          },
+          {
+            "end_s": 3.145236700998794,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1502,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.840084242001467,
+            "received_s": 2.84020054299981,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8450913400010904,
+            "received_s": 2.845184155001334,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.8501342320014373,
+            "received_s": 2.850304914001754,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.8550777540003764,
+            "received_s": 2.8551771780003037,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.8600919070013333,
+            "received_s": 2.8601917480009433,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650845980009763,
+            "received_s": 2.865181539000332,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8701212109990593,
+            "received_s": 2.870219188000192,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.875088433000201,
+            "received_s": 2.875188824000361,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880081600000267,
+            "received_s": 2.880171374999918,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8851052719983272,
+            "received_s": 2.8852023639992694,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.890094409001904,
+            "received_s": 2.890192776998447,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.8951030140015064,
+            "received_s": 2.8952105909993406,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.900090306000493,
+            "received_s": 2.9002477829999407,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9050802380006644,
+            "received_s": 2.9051927229993453,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910085183000774,
+            "received_s": 2.9101942320012313,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150836570006504,
+            "received_s": 2.915238115001557,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.92008074000114,
+            "received_s": 2.920184059999883,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250773919993662,
+            "received_s": 2.9251583689983818,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.930087734999688,
+            "received_s": 2.930180660001497,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350908170017647,
+            "received_s": 2.9351911929989,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940096436999738,
+            "received_s": 2.9401926120008284,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450824029991054,
+            "received_s": 2.945167780999327,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9501322700016317,
+            "received_s": 2.950290884000424,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.955104125001526,
+            "received_s": 2.9551946860010503,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.960077452000405,
+            "received_s": 2.9601678229992103,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9651631980013917,
+            "received_s": 2.965321250998386,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9700843060018087,
+            "received_s": 2.9701761700016505,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750800670008175,
+            "received_s": 2.9751489560003392,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980078020998917,
+            "received_s": 2.980167991001508,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.985075754000718,
+            "received_s": 2.9851607169985073,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.9900886159994116,
+            "received_s": 2.9901815859993803,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.9950836060015718,
+            "received_s": 2.995177346998389,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mqtt-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1454,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 16800,
+      "application_framing_or_udp_header_bytes": 12000,
+      "mqtt_qos": 0,
+      "sample_count": 600,
+      "cpu_s_harness": 0.2086,
+      "cpu_pct_harness": 6.63,
+      "sampled_peak_rss_kib_harness": 39976,
+      "process_peak_rss_kib": 39556,
+      "aoi_ms": {
+        "p50": 5.1,
+        "p95": 5.3,
+        "p99": 15.5
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.241,
+          "p95": 1.554,
+          "p99": 18.6662
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.3806,
+        "goodput_bytes_per_s": 5341.1904,
+        "message_rate_hz": 190.7568,
+        "aoi_s": 0.1503,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2525,
+              "p95": 3.7713,
+              "p99": 33.5598
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2393,
+              "p95": 0.624,
+              "p99": 3.2266
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2336,
+              "p95": 0.9651,
+              "p99": 5.6069
+            }
+          },
+          {
+            "end_s": 3.145366262000607,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1503,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.840073368999583,
+            "received_s": 2.840306734000478,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8450836109986994,
+            "received_s": 2.845310355998663,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.85008024200215,
+            "received_s": 2.8504483760007133,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.8550872189989605,
+            "received_s": 2.8552920120018825,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.8600789129995974,
+            "received_s": 2.860315873000218,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.86507712599996,
+            "received_s": 2.8652866359989275,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8700805279986525,
+            "received_s": 2.8702763770015736,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750865330002853,
+            "received_s": 2.8753247650020057,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880080030001409,
+            "received_s": 2.8802808969994658,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850805570000375,
+            "received_s": 2.885288194000168,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.890080924000358,
+            "received_s": 2.8902746900021157,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895083944000362,
+            "received_s": 2.8952774710014637,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000916219993087,
+            "received_s": 2.9004569220014673,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905083697001828,
+            "received_s": 2.905397810998693,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910080117999314,
+            "received_s": 2.9103683729990735,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150897879990225,
+            "received_s": 2.915348119000555,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.920077286002197,
+            "received_s": 2.9204731800018635,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250786949996836,
+            "received_s": 2.9252980380006193,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9300832980006817,
+            "received_s": 2.9303329159993154,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350861179991625,
+            "received_s": 2.935358691000147,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.9403861470018455,
+            "received_s": 2.941506170001958,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9460626210020564,
+            "received_s": 2.9574712329995236,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9552717070000654,
+            "received_s": 2.9601849960017717,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9586226110004645,
+            "received_s": 2.961316105000151,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.960233227000572,
+            "received_s": 2.961395562000689,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.965493351999612,
+            "received_s": 2.9870487219995994,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.981689144999109,
+            "received_s": 2.9872960169996077,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.982848194998951,
+            "received_s": 2.987336016001791,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.9835551180003677,
+            "received_s": 2.9873741720002727,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9856346560009115,
+            "received_s": 2.987404195999261,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990077029000531,
+            "received_s": 2.9902832939988,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995085979000578,
+            "received_s": 2.9952930840008776,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mqtt-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1452,
+      "offered_payload_bytes": 212290,
+      "sent_payload_bytes": 212290,
+      "application_framing_or_udp_header_bytes": 12600,
+      "mqtt_qos": 0,
+      "sample_count": 600,
+      "cpu_s_harness": 0.2001,
+      "cpu_pct_harness": 6.36,
+      "sampled_peak_rss_kib_harness": 40268,
+      "process_peak_rss_kib": 39812,
+      "aoi_ms": {
+        "p50": 5.1,
+        "p95": 5.2,
+        "p99": 30.1
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.2649,
+          "p95": 0.9621,
+          "p99": 21.4443
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.3189,
+        "goodput_bytes_per_s": 5341.429,
+        "message_rate_hz": 190.7653,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2563,
+              "p95": 0.9828,
+              "p99": 33.0569
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2308,
+              "p95": 1.1294,
+              "p99": 20.5622
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2921,
+              "p95": 0.7316,
+              "p99": 1.2602
+            }
+          },
+          {
+            "end_s": 3.1452257450000616,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1502,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.8400780529991607,
+            "received_s": 2.840406041999813,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845090729999356,
+            "received_s": 2.8453636070007633,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850338116000785,
+            "received_s": 2.8513753920015006,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.8550847730002715,
+            "received_s": 2.85535974099912,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.8600954770008684,
+            "received_s": 2.860389323999698,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650861109999823,
+            "received_s": 2.8654083410001476,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8700238650017127,
+            "received_s": 2.8703635509991727,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750726170001144,
+            "received_s": 2.875400114000513,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880072914998891,
+            "received_s": 2.8806800540005497,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850815260011586,
+            "received_s": 2.885638989999279,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900660700019216,
+            "received_s": 2.891139211002155,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895071196002391,
+            "received_s": 2.8953886490016885,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000745289995393,
+            "received_s": 2.9004892490011116,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905178283999703,
+            "received_s": 2.9054804330007755,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.9100766990013653,
+            "received_s": 2.9103781369994977,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915098730001773,
+            "received_s": 2.9154770640016068,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9200824740000826,
+            "received_s": 2.920814050001354,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9252403440004855,
+            "received_s": 2.925870594001026,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.930092014001275,
+            "received_s": 2.9305894179997267,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350893680020818,
+            "received_s": 2.935595855000429,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940287639001326,
+            "received_s": 2.9416595950024202,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450820780002687,
+            "received_s": 2.945487888999196,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9500987110004644,
+            "received_s": 2.9508160110017343,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9550870210005087,
+            "received_s": 2.95601458800229,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600825130000885,
+            "received_s": 2.9603989890019875,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.965081619000557,
+            "received_s": 2.9654378150007688,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.970051357002376,
+            "received_s": 2.97049854999932,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750848059993587,
+            "received_s": 2.975433370000246,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980081098001392,
+            "received_s": 2.9804348799989384,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9853067559997726,
+            "received_s": 2.9868611460005923,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990098050002416,
+            "received_s": 2.990445137002098,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.9950719280022895,
+            "received_s": 2.995345744999213,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "zenoh-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1452,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 16800,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 600,
+      "cpu_s_harness": 0.2282,
+      "cpu_pct_harness": 7.26,
+      "sampled_peak_rss_kib_harness": 51684,
+      "process_peak_rss_kib": 51148,
+      "aoi_ms": {
+        "p50": 5.1,
+        "p95": 6.4,
+        "p99": 10.0
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.3169,
+          "p95": 1.6712,
+          "p99": 5.4217
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.3979,
+        "goodput_bytes_per_s": 5341.4079,
+        "message_rate_hz": 190.7646,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.3238,
+              "p95": 2.981,
+              "p99": 8.4237
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2997,
+              "p95": 0.9382,
+              "p99": 1.7148
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.3314,
+              "p95": 1.5569,
+              "p99": 3.0933
+            }
+          },
+          {
+            "end_s": 3.1452381720009726,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1502,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.8400739780008735,
+            "received_s": 2.8403395029999956,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8450766839996504,
+            "received_s": 2.8453803949996654,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850076425002044,
+            "received_s": 2.850494501999492,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.8550789910004823,
+            "received_s": 2.8553457380003238,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.860071531998983,
+            "received_s": 2.8603421049992903,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865090366001823,
+            "received_s": 2.8653742440001224,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870073644000513,
+            "received_s": 2.8703663039996172,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.875077816999692,
+            "received_s": 2.875379184999474,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8804853159999766,
+            "received_s": 2.8813439479999943,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850750720012,
+            "received_s": 2.8853873209991434,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900751740002306,
+            "received_s": 2.8904418620004435,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895076238000911,
+            "received_s": 2.895410938999703,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000738360009564,
+            "received_s": 2.9005496319987287,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905073578000156,
+            "received_s": 2.9053567240007396,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910072669001238,
+            "received_s": 2.910355124000489,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915079621001496,
+            "received_s": 2.915454836002027,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9200712599995313,
+            "received_s": 2.920355442998698,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250720640011423,
+            "received_s": 2.925308526999288,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9300724160020764,
+            "received_s": 2.930314458000794,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.935085297001933,
+            "received_s": 2.9355015910005022,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940089874999103,
+            "received_s": 2.9405691210013174,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.945177074001549,
+            "received_s": 2.9455663789995015,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.950100674999703,
+            "received_s": 2.9504931250012305,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9551094400012516,
+            "received_s": 2.955464465001569,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.960092266999709,
+            "received_s": 2.9604058520017134,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.965120740002021,
+            "received_s": 2.965441196000029,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.970080312999926,
+            "received_s": 2.9703675909986487,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750689790016622,
+            "received_s": 2.975317199001438,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.98007571099879,
+            "received_s": 2.980491804999474,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9850932480003394,
+            "received_s": 2.9854623940009333,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990072609998606,
+            "received_s": 2.990383191001456,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995076658000471,
+            "received_s": 2.995370153999829,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "zenoh-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 3.1457,
+      "offered_payload_bytes": 212290,
+      "sent_payload_bytes": 212290,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 600,
+      "cpu_s_harness": 0.1774,
+      "cpu_pct_harness": 5.64,
+      "sampled_peak_rss_kib_harness": 51948,
+      "process_peak_rss_kib": 51276,
+      "aoi_ms": {
+        "p50": 5.1,
+        "p95": 5.1,
+        "p99": 5.9
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 0,
+        "published": 600
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 600,
+        "received_unique": 600,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.2967,
+          "p95": 1.2738,
+          "p99": 3.6378
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.297,
+        "goodput_bytes_per_s": 5340.5493,
+        "message_rate_hz": 190.7339,
+        "aoi_s": 0.1505,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.2995,
+              "p95": 0.454,
+              "p99": 0.7656
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0049,
+            "delay_ms": {
+              "p50": 0.3087,
+              "p95": 2.4486,
+              "p99": 7.6284
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 200.0,
+            "aoi_s": 0.0047,
+            "delay_ms": {
+              "p50": 0.265,
+              "p95": 1.1176,
+              "p99": 3.3237
+            }
+          },
+          {
+            "end_s": 3.1457437999997637,
+            "message_rate_hz": 0.0,
+            "aoi_s": 0.1505,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 568,
+            "sent_s": 2.8400894930018694,
+            "received_s": 2.8403151420025097,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8451062950007326,
+            "received_s": 2.845337072001712,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850083782999718,
+            "received_s": 2.8504726070023025,
+            "size": 28
+          },
+          {
+            "sequence": 571,
+            "sent_s": 2.8550985410001886,
+            "received_s": 2.8553163489996223,
+            "size": 28
+          },
+          {
+            "sequence": 572,
+            "sent_s": 2.86008659500294,
+            "received_s": 2.8604230800010555,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650782040022023,
+            "received_s": 2.865273948002141,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8700795370023116,
+            "received_s": 2.870290123999439,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750752420019126,
+            "received_s": 2.8752846170027624,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880075114000647,
+            "received_s": 2.8803209430006973,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850744840019615,
+            "received_s": 2.8852841590014577,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900746760009497,
+            "received_s": 2.890329008001572,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895090797002922,
+            "received_s": 2.895328013000835,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000835930019093,
+            "received_s": 2.9005214999997406,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9050854070010246,
+            "received_s": 2.90529241799959,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.91008173299997,
+            "received_s": 2.9102646179999283,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915088089001074,
+            "received_s": 2.915311283999472,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.920076473001245,
+            "received_s": 2.9202969440011657,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250778509995143,
+            "received_s": 2.925309919999563,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.930084313000407,
+            "received_s": 2.9303526260009676,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350919460011937,
+            "received_s": 2.9353224120022787,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940080961001513,
+            "received_s": 2.940337656000338,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450865010003326,
+            "received_s": 2.9453477730021405,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9500913490010134,
+            "received_s": 2.950642768002581,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9550940299996,
+            "received_s": 2.9553313460019126,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.960081903001992,
+            "received_s": 2.9602855190023547,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9651643440010957,
+            "received_s": 2.965675502000522,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9701013610028895,
+            "received_s": 2.9704114770029264,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750731100029952,
+            "received_s": 2.975282645002153,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980082305999531,
+            "received_s": 2.980328345001908,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9850773600010143,
+            "received_s": 2.98530613299954,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.9900767399994947,
+            "received_s": 2.990355729001749,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.9952728870011924,
+            "received_s": 2.9955718660021375,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "udp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2194,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 14644,
+      "application_framing_or_udp_header_bytes": 4184,
+      "mqtt_qos": null,
+      "sample_count": 523,
+      "cpu_s_harness": 0.1381,
+      "cpu_pct_harness": 4.29,
+      "sampled_peak_rss_kib_harness": 51972,
+      "process_peak_rss_kib": 51404,
+      "aoi_ms": {
+        "p50": 31.7,
+        "p95": 235.0,
+        "p99": 335.1
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 35.0492,
+          "p95": 45.7495,
+          "p99": 84.2408
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.45,
+        "goodput_bytes_per_s": 4400.8051,
+        "message_rate_hz": 162.4521,
+        "aoi_s": 0.2243,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0252
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.0957,
+              "p95": 45.2583,
+              "p99": 80.0563
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 34.1199,
+              "p95": 46.1268,
+              "p99": 81.6811
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 30.3549,
+              "p95": 46.1228,
+              "p99": 85.2287
+            }
+          },
+          {
+            "end_s": 3.2194108969997615,
+            "message_rate_hz": 22.7883,
+            "aoi_s": 0.2243,
+            "delay_ms": {
+              "p50": 33.0741,
+              "p95": 84.2408,
+              "p99": 84.2408
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.8600958620008896,
+            "received_s": 2.8855676620005397,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850618304000818,
+            "received_s": 2.890326020999055,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8451023679990612,
+            "received_s": 2.890335154999775,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870107721999375,
+            "received_s": 2.895316977999755,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.875105930997961,
+            "received_s": 2.895324819997768,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.81515242399837,
+            "received_s": 2.900381160998222,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865092708998418,
+            "received_s": 2.910518385000614,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865092708998418,
+            "received_s": 2.9105313049985853,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.885160404999624,
+            "received_s": 2.9105338789995585,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8801062729980913,
+            "received_s": 2.920242182997754,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895098885997868,
+            "received_s": 2.9252379379977356,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9051393589979853,
+            "received_s": 2.930249436998565,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150926420006726,
+            "received_s": 2.945234557999356,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.900103012998443,
+            "received_s": 2.9452409379991877,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.9101002719980897,
+            "received_s": 2.945243661997665,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.930088249999244,
+            "received_s": 2.950354223998147,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.925093305999326,
+            "received_s": 2.955216002999805,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9200875549977354,
+            "received_s": 2.9552214420000382,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900941669999156,
+            "received_s": 2.960196926000208,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450796809978783,
+            "received_s": 2.970197859998734,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.93507993899766,
+            "received_s": 2.9702034180008923,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.9400792679989536,
+            "received_s": 2.980202871000074,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9550839599978644,
+            "received_s": 2.9852071079985762,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.96508682700005,
+            "received_s": 2.9852154299987887,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600864249987353,
+            "received_s": 2.985218214998895,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.950083016999997,
+            "received_s": 2.9902246960009506,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.970082651998382,
+            "received_s": 2.997166559998732,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980078918997606,
+            "received_s": 3.003165391000948,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750818020002043,
+            "received_s": 3.012241300999449,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990098861999286,
+            "received_s": 3.0231729939987417,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995080495998991,
+            "received_s": 3.027195054997719,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.985095274998457,
+            "received_s": 3.0693360330005817,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "tcp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2196,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 14644,
+      "application_framing_or_udp_header_bytes": 0,
+      "mqtt_qos": null,
+      "sample_count": 523,
+      "cpu_s_harness": 0.0999,
+      "cpu_pct_harness": 3.1,
+      "sampled_peak_rss_kib_harness": 51976,
+      "process_peak_rss_kib": 51404,
+      "aoi_ms": {
+        "p50": 34.8,
+        "p95": 235.0,
+        "p99": 336.9
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 34.8453,
+          "p95": 45.2791,
+          "p99": 85.0928
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.3017,
+        "goodput_bytes_per_s": 4400.6112,
+        "message_rate_hz": 162.4449,
+        "aoi_s": 0.2245,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0295
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.0827,
+              "p95": 45.3297,
+              "p99": 80.8442
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 35.0463,
+              "p95": 45.2505,
+              "p99": 85.1583
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 30.1746,
+              "p95": 45.2431,
+              "p99": 85.0928
+            }
+          },
+          {
+            "end_s": 3.219552749000286,
+            "message_rate_hz": 22.7736,
+            "aoi_s": 0.2245,
+            "delay_ms": {
+              "p50": 33.0936,
+              "p95": 84.3251,
+              "p99": 84.3251
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.860078687001078,
+            "received_s": 2.885268129000906,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.8500772600018536,
+            "received_s": 2.890136275000259,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.8450754639998195,
+            "received_s": 2.890175453001575,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870078543001,
+            "received_s": 2.8951764880002884,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750707140025042,
+            "received_s": 2.8951784410019172,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.815088712999568,
+            "received_s": 2.9003308409992314,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865074083001673,
+            "received_s": 2.91014265999911,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865074083001673,
+            "received_s": 2.910173346001102,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850794169993605,
+            "received_s": 2.91024440199908,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8800734260003082,
+            "received_s": 2.920143026000005,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895076627999515,
+            "received_s": 2.9251418080020812,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9050810459993954,
+            "received_s": 2.9301562010005,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150766040002054,
+            "received_s": 2.945179123998969,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000730760017177,
+            "received_s": 2.94520531300077,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.9100719849993766,
+            "received_s": 2.945206625001447,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.930073698000342,
+            "received_s": 2.950286737999704,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250797650020104,
+            "received_s": 2.9551304769993294,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.920075235000695,
+            "received_s": 2.955157596999925,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.890078217998962,
+            "received_s": 2.9601486920000752,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.945078544002172,
+            "received_s": 2.970161362001818,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350660700001754,
+            "received_s": 2.9702628630002437,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940073884001322,
+            "received_s": 2.98014086600233,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.955077948001417,
+            "received_s": 2.9853620399990177,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.965075104999414,
+            "received_s": 2.9853642029993352,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600743709997914,
+            "received_s": 2.985365274002106,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.950071757000842,
+            "received_s": 2.9901439560017025,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9700867400024435,
+            "received_s": 2.9971307480009273,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.980068498000037,
+            "received_s": 3.003138427000522,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.975071308999759,
+            "received_s": 3.0121446769990143,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.9900711880000017,
+            "received_s": 3.023164756999904,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995079522999731,
+            "received_s": 3.0271603940018394,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.98507836600038,
+            "received_s": 3.069403493002028,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mqtt-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2196,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 14644,
+      "application_framing_or_udp_header_bytes": 10460,
+      "mqtt_qos": 0,
+      "sample_count": 523,
+      "cpu_s_harness": 0.1515,
+      "cpu_pct_harness": 4.71,
+      "sampled_peak_rss_kib_harness": 52228,
+      "process_peak_rss_kib": 51660,
+      "aoi_ms": {
+        "p50": 35.0,
+        "p95": 235.0,
+        "p99": 335.1
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 35.2044,
+          "p95": 46.6985,
+          "p99": 85.2444
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.5296,
+        "goodput_bytes_per_s": 4400.4919,
+        "message_rate_hz": 162.4405,
+        "aoi_s": 0.2246,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0256
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.3024,
+              "p95": 48.5821,
+              "p99": 80.3068
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 35.2044,
+              "p95": 46.6985,
+              "p99": 85.3566
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 30.6248,
+              "p95": 45.7631,
+              "p99": 85.4308
+            }
+          },
+          {
+            "end_s": 3.219640077000804,
+            "message_rate_hz": 22.7645,
+            "aoi_s": 0.2246,
+            "delay_ms": {
+              "p50": 34.2002,
+              "p95": 84.7408,
+              "p99": 84.7408
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.860098813998775,
+            "received_s": 2.8856798199994955,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850086418999126,
+            "received_s": 2.8903596039999684,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845111614999041,
+            "received_s": 2.8905656520000775,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8700869109998166,
+            "received_s": 2.895990239998355,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750913299991225,
+            "received_s": 2.896046664001915,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.8151093749984284,
+            "received_s": 2.9005759229985415,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650857969987555,
+            "received_s": 2.910400106000452,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650857969987555,
+            "received_s": 2.9104542470013257,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850887619992136,
+            "received_s": 2.910500146001141,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8800827099985327,
+            "received_s": 2.920328675001656,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895632850999391,
+            "received_s": 2.9253567189989553,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9051011119991017,
+            "received_s": 2.9303454860018974,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150817029985774,
+            "received_s": 2.945438823000586,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000741689997085,
+            "received_s": 2.945547716000874,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910070198999165,
+            "received_s": 2.9455902189984045,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9301079610013403,
+            "received_s": 2.950472455999261,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.925101879001886,
+            "received_s": 2.9552878829999827,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9200326220015995,
+            "received_s": 2.9554201399987505,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900763659985387,
+            "received_s": 2.960280364000937,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450821300015377,
+            "received_s": 2.9704174200014677,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350833860007697,
+            "received_s": 2.9704890770008205,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940094230001705,
+            "received_s": 2.9804187020017707,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.955063616998814,
+            "received_s": 2.985688462998951,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9651027569998405,
+            "received_s": 2.9857814720016904,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.960083409998333,
+            "received_s": 2.985821031001251,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9500870000010764,
+            "received_s": 2.9904849019985704,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9700989439988916,
+            "received_s": 2.997312346000399,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.9800814279988117,
+            "received_s": 3.0033040449998225,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750633080002444,
+            "received_s": 3.012291737999476,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.9900897910010826,
+            "received_s": 3.023564756000269,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.9950313869994716,
+            "received_s": 3.0292316359991673,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.985101655998733,
+            "received_s": 3.069842470998992,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mqtt-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2194,
+      "offered_payload_bytes": 212290,
+      "sent_payload_bytes": 185039,
+      "application_framing_or_udp_header_bytes": 10983,
+      "mqtt_qos": 0,
+      "sample_count": 523,
+      "cpu_s_harness": 0.1613,
+      "cpu_pct_harness": 5.01,
+      "sampled_peak_rss_kib_harness": 52352,
+      "process_peak_rss_kib": 51788,
+      "aoi_ms": {
+        "p50": 35.0,
+        "p95": 235.0,
+        "p99": 335.0
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 35.211,
+          "p95": 45.6341,
+          "p99": 85.2813
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.4858,
+        "goodput_bytes_per_s": 4400.7569,
+        "message_rate_hz": 162.4503,
+        "aoi_s": 0.2244,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0257
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.3377,
+              "p95": 48.4769,
+              "p99": 80.3085
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 35.0038,
+              "p95": 45.4979,
+              "p99": 85.3815
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 30.7202,
+              "p95": 45.6341,
+              "p99": 85.3618
+            }
+          },
+          {
+            "end_s": 3.219446210001479,
+            "message_rate_hz": 22.7846,
+            "aoi_s": 0.2244,
+            "delay_ms": {
+              "p50": 33.0327,
+              "p95": 84.6279,
+              "p99": 84.6279
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.8600776999992377,
+            "received_s": 2.8855094850005116,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.8500881340005435,
+            "received_s": 2.8904137409990653,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845828649999021,
+            "received_s": 2.890460171001905,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870085893999203,
+            "received_s": 2.8954583289996663,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750877029997355,
+            "received_s": 2.895503608000581,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.8150871450015984,
+            "received_s": 2.90044898600172,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865086944999348,
+            "received_s": 2.910387214000366,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.865086944999348,
+            "received_s": 2.9104379509990395,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850787010014756,
+            "received_s": 2.9108315180019417,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8800901280010294,
+            "received_s": 2.920524525001383,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.895089165001991,
+            "received_s": 2.92534780799906,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905084029000136,
+            "received_s": 2.93043123499956,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.9150859040018986,
+            "received_s": 2.9455350460011687,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000803119997727,
+            "received_s": 2.9455877660002443,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910083079001197,
+            "received_s": 2.9456860450009117,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9301035339994996,
+            "received_s": 2.950489758000913,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250776629996835,
+            "received_s": 2.955390418999741,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.920227108999825,
+            "received_s": 2.955438121000043,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900954730015656,
+            "received_s": 2.960363389000122,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.945091257999593,
+            "received_s": 2.9703822689989465,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.9350865689993952,
+            "received_s": 2.9704304920014692,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.9400927489987225,
+            "received_s": 2.980585710000014,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.955090850002307,
+            "received_s": 2.985565629998746,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9650802060023125,
+            "received_s": 2.9856920919992262,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600836999998137,
+            "received_s": 2.9857377920016006,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9500844690010126,
+            "received_s": 2.9910690050019184,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9700741380002,
+            "received_s": 2.997345732001122,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.9800884110009065,
+            "received_s": 3.0033294540007773,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9750810190016637,
+            "received_s": 3.0123228000011295,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.99038096699951,
+            "received_s": 3.0234136959988973,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.99508013599916,
+            "received_s": 3.0273217110006954,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9850839999999152,
+            "received_s": 3.06971187399904,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "zenoh-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2194,
+      "offered_payload_bytes": 16800,
+      "sent_payload_bytes": 14644,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 523,
+      "cpu_s_harness": 0.1265,
+      "cpu_pct_harness": 3.93,
+      "sampled_peak_rss_kib_harness": 52544,
+      "process_peak_rss_kib": 51916,
+      "aoi_ms": {
+        "p50": 35.0,
+        "p95": 235.0,
+        "p99": 335.0
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 35.1859,
+          "p95": 46.5625,
+          "p99": 85.3058
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.3836,
+        "goodput_bytes_per_s": 4400.8579,
+        "message_rate_hz": 162.454,
+        "aoi_s": 0.2243,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0257
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.3219,
+              "p95": 46.9762,
+              "p99": 80.2969
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 35.2203,
+              "p95": 51.5502,
+              "p99": 85.5534
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 30.5934,
+              "p95": 45.5717,
+              "p99": 85.3058
+            }
+          },
+          {
+            "end_s": 3.2193723210002645,
+            "message_rate_hz": 22.7923,
+            "aoi_s": 0.2243,
+            "delay_ms": {
+              "p50": 33.6199,
+              "p95": 84.5945,
+              "p99": 84.5945
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.860084227999323,
+            "received_s": 2.8854233009988093,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.8500748119986383,
+            "received_s": 2.890326875000028,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845078205999016,
+            "received_s": 2.890331252001488,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.8700969130004523,
+            "received_s": 2.8953312929988897,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.8750844149981276,
+            "received_s": 2.8953355990015552,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.815076713999588,
+            "received_s": 2.9005392090002715,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650803819982684,
+            "received_s": 2.910561233999033,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650803819982684,
+            "received_s": 2.910566711998399,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.885074320998683,
+            "received_s": 2.910570006999478,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.880081972998596,
+            "received_s": 2.920321541998419,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.8950837070005946,
+            "received_s": 2.925293790998694,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.9050757969998813,
+            "received_s": 2.9303173369989963,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915080835999106,
+            "received_s": 2.9453759889984212,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000880349994986,
+            "received_s": 2.9453812169995217,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.9100892979986384,
+            "received_s": 2.9453842510010873,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.9300821110009565,
+            "received_s": 2.9504628210015653,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.925078044001566,
+            "received_s": 2.9553491699989536,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.920083460998285,
+            "received_s": 2.9553535470004135,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900810519990046,
+            "received_s": 2.9603286189994833,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.9450766449990624,
+            "received_s": 2.9703494120003597,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.935092927000369,
+            "received_s": 2.9704031139990548,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.940076503000455,
+            "received_s": 2.980350226000155,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.955083321998245,
+            "received_s": 2.9854368519991112,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9650783450015297,
+            "received_s": 2.9854544490008266,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600908139982494,
+            "received_s": 2.9854579540005943,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.9500791799982835,
+            "received_s": 2.990373731998261,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.970076823999989,
+            "received_s": 2.997328446999745,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.98008208399915,
+            "received_s": 3.0033380589993612,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.9751015119982185,
+            "received_s": 3.0123864070010313,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.990084773999115,
+            "received_s": 3.023704658000497,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995087619001424,
+            "received_s": 3.02750751900021,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.985084503001417,
+            "received_s": 3.069678996998846,
+            "size": 28
+          }
+        ]
+      }
+    },
+    {
+      "mode": "zenoh-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 1.0,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 3.2194,
+      "offered_payload_bytes": 212290,
+      "sent_payload_bytes": 185039,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 523,
+      "cpu_s_harness": 0.1745,
+      "cpu_pct_harness": 5.42,
+      "sampled_peak_rss_kib_harness": 52768,
+      "process_peak_rss_kib": 52172,
+      "aoi_ms": {
+        "p50": 34.9,
+        "p95": 235.0,
+        "p99": 335.0
+      },
+      "impairment": {
+        "offered": 600,
+        "duplicates": 17,
+        "dropped_loss": 29,
+        "published": 523,
+        "reordered": 223,
+        "dropped_outage": 65
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 600,
+        "received": 523,
+        "received_unique": 506,
+        "pending_copies": 0,
+        "not_received_fraction": 0.15667,
+        "duplicate_rate": 0.0325,
+        "out_of_order_rate": 0.41897,
+        "delay_ms": {
+          "p50": 35.2137,
+          "p95": 46.0264,
+          "p99": 85.229
+        },
+        "jitter_mean_absolute_delay_change_ms": 12.4589,
+        "goodput_bytes_per_s": 4400.8181,
+        "message_rate_hz": 162.4526,
+        "aoi_s": 0.2243,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 1.3,
+            "first_delivery_after_resume_s": 0.0273
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 193.0,
+            "aoi_s": 0.0349,
+            "delay_ms": {
+              "p50": 35.2824,
+              "p95": 46.0264,
+              "p99": 80.2294
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 129.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 35.2028,
+              "p95": 45.9425,
+              "p99": 85.7553
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 196.0,
+            "aoi_s": 0.0299,
+            "delay_ms": {
+              "p50": 31.7707,
+              "p95": 46.0474,
+              "p99": 85.229
+            }
+          },
+          {
+            "end_s": 3.2194014250017062,
+            "message_rate_hz": 22.7893,
+            "aoi_s": 0.2243,
+            "delay_ms": {
+              "p50": 33.9472,
+              "p95": 84.7651,
+              "p99": 84.7651
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 572,
+            "sent_s": 2.8600812410004437,
+            "received_s": 2.885711328999605,
+            "size": 28
+          },
+          {
+            "sequence": 570,
+            "sent_s": 2.850079233001452,
+            "received_s": 2.8903669800019998,
+            "size": 28
+          },
+          {
+            "sequence": 569,
+            "sent_s": 2.845093015999737,
+            "received_s": 2.8903726390017255,
+            "size": 28
+          },
+          {
+            "sequence": 574,
+            "sent_s": 2.870083991001593,
+            "received_s": 2.8954722359994776,
+            "size": 28
+          },
+          {
+            "sequence": 575,
+            "sent_s": 2.875087724001787,
+            "received_s": 2.8954792670010647,
+            "size": 28
+          },
+          {
+            "sequence": 563,
+            "sent_s": 2.8159304660002817,
+            "received_s": 2.9025024280017533,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650916639999195,
+            "received_s": 2.9105834510010027,
+            "size": 28
+          },
+          {
+            "sequence": 573,
+            "sent_s": 2.8650916639999195,
+            "received_s": 2.9105904120006016,
+            "size": 28
+          },
+          {
+            "sequence": 577,
+            "sent_s": 2.8850807689996145,
+            "received_s": 2.9105936260020826,
+            "size": 28
+          },
+          {
+            "sequence": 576,
+            "sent_s": 2.8800845670011768,
+            "received_s": 2.920662964999792,
+            "size": 28
+          },
+          {
+            "sequence": 579,
+            "sent_s": 2.8951008190015273,
+            "received_s": 2.925577814999997,
+            "size": 28
+          },
+          {
+            "sequence": 581,
+            "sent_s": 2.905072551999183,
+            "received_s": 2.9306556600022304,
+            "size": 28
+          },
+          {
+            "sequence": 583,
+            "sent_s": 2.915091996001138,
+            "received_s": 2.9457024069997715,
+            "size": 28
+          },
+          {
+            "sequence": 580,
+            "sent_s": 2.9000959590011917,
+            "received_s": 2.945709297000576,
+            "size": 28
+          },
+          {
+            "sequence": 582,
+            "sent_s": 2.910088373002509,
+            "received_s": 2.945712872999138,
+            "size": 28
+          },
+          {
+            "sequence": 586,
+            "sent_s": 2.93007537000085,
+            "received_s": 2.950527207001869,
+            "size": 28
+          },
+          {
+            "sequence": 585,
+            "sent_s": 2.9250882160013134,
+            "received_s": 2.9557424720005656,
+            "size": 28
+          },
+          {
+            "sequence": 584,
+            "sent_s": 2.9201005620016076,
+            "received_s": 2.9557484310025757,
+            "size": 28
+          },
+          {
+            "sequence": 578,
+            "sent_s": 2.8900778320021345,
+            "received_s": 2.9605014539993135,
+            "size": 28
+          },
+          {
+            "sequence": 589,
+            "sent_s": 2.94507483200141,
+            "received_s": 2.9706382750009652,
+            "size": 28
+          },
+          {
+            "sequence": 587,
+            "sent_s": 2.935083049000241,
+            "received_s": 2.9706446240015794,
+            "size": 28
+          },
+          {
+            "sequence": 588,
+            "sent_s": 2.94011019699974,
+            "received_s": 2.980632331000379,
+            "size": 28
+          },
+          {
+            "sequence": 591,
+            "sent_s": 2.9550882870025816,
+            "received_s": 2.985492158000852,
+            "size": 28
+          },
+          {
+            "sequence": 593,
+            "sent_s": 2.9650762990022486,
+            "received_s": 2.9856141609998303,
+            "size": 28
+          },
+          {
+            "sequence": 592,
+            "sent_s": 2.9600864420026483,
+            "received_s": 2.985617705999175,
+            "size": 28
+          },
+          {
+            "sequence": 590,
+            "sent_s": 2.950134048001928,
+            "received_s": 2.990499717001512,
+            "size": 28
+          },
+          {
+            "sequence": 594,
+            "sent_s": 2.9701192310021725,
+            "received_s": 2.997618882000097,
+            "size": 28
+          },
+          {
+            "sequence": 596,
+            "sent_s": 2.9800941280009283,
+            "received_s": 3.0036365060004755,
+            "size": 28
+          },
+          {
+            "sequence": 595,
+            "sent_s": 2.975103914999636,
+            "received_s": 3.0127120450015354,
+            "size": 28
+          },
+          {
+            "sequence": 598,
+            "sent_s": 2.9900872930011246,
+            "received_s": 3.024034483001742,
+            "size": 28
+          },
+          {
+            "sequence": 599,
+            "sent_s": 2.995096545000706,
+            "received_s": 3.027903353999136,
+            "size": 28
+          },
+          {
+            "sequence": 597,
+            "sent_s": 2.9850202449997596,
+            "received_s": 3.069785376999789,
+            "size": 28
+          }
+        ]
+      }
+    }
+  ]
+}

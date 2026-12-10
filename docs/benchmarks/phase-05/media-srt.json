@@ -1,0 +1,186 @@
+{
+  "provenance": "measured on one isolated GitHub Actions Linux runner",
+  "telemetry_only": [
+    {
+      "sequence": 48,
+      "dashboardRttMs": 8.721536000000015,
+      "receiveAgeMs": 334,
+      "observationAgeMs": 336
+    },
+    {
+      "sequence": 48,
+      "dashboardRttMs": 8.387031000000206,
+      "receiveAgeMs": 745,
+      "observationAgeMs": 747
+    },
+    {
+      "sequence": 49,
+      "dashboardRttMs": 10.03720499999963,
+      "receiveAgeMs": 158,
+      "observationAgeMs": 160
+    },
+    {
+      "sequence": 49,
+      "dashboardRttMs": 8.998208999999406,
+      "receiveAgeMs": 568,
+      "observationAgeMs": 570
+    },
+    {
+      "sequence": 49,
+      "dashboardRttMs": 9.07012500000019,
+      "receiveAgeMs": 983,
+      "observationAgeMs": 985
+    },
+    {
+      "sequence": 50,
+      "dashboardRttMs": 10.622579999999289,
+      "receiveAgeMs": 394,
+      "observationAgeMs": 395
+    },
+    {
+      "sequence": 50,
+      "dashboardRttMs": 8.653161000000182,
+      "receiveAgeMs": 807,
+      "observationAgeMs": 808
+    },
+    {
+      "sequence": 51,
+      "dashboardRttMs": 17.06753000000026,
+      "receiveAgeMs": 228,
+      "observationAgeMs": 229
+    }
+  ],
+  "telemetry_with_video": [
+    {
+      "sequence": 56,
+      "dashboardRttMs": 7.008554000000004,
+      "receiveAgeMs": 883,
+      "observationAgeMs": 884
+    },
+    {
+      "sequence": 57,
+      "dashboardRttMs": 7.616439999999784,
+      "receiveAgeMs": 293,
+      "observationAgeMs": 294
+    },
+    {
+      "sequence": 57,
+      "dashboardRttMs": 9.349130000000514,
+      "receiveAgeMs": 702,
+      "observationAgeMs": 703
+    },
+    {
+      "sequence": 58,
+      "dashboardRttMs": 7.154387000000497,
+      "receiveAgeMs": 113,
+      "observationAgeMs": 114
+    },
+    {
+      "sequence": 58,
+      "dashboardRttMs": 7.472515999999814,
+      "receiveAgeMs": 522,
+      "observationAgeMs": 523
+    },
+    {
+      "sequence": 58,
+      "dashboardRttMs": 7.299516999999469,
+      "receiveAgeMs": 931,
+      "observationAgeMs": 932
+    },
+    {
+      "sequence": 59,
+      "dashboardRttMs": 8.432338999999047,
+      "receiveAgeMs": 340,
+      "observationAgeMs": 341
+    },
+    {
+      "sequence": 59,
+      "dashboardRttMs": 7.808301000000938,
+      "receiveAgeMs": 751,
+      "observationAgeMs": 752
+    }
+  ],
+  "baseline_resources": [
+    {
+      "BlockIO": "0B / 0B",
+      "CPUPerc": "5.33%",
+      "Container": "openfieldnet-api-1",
+      "ID": "33fdc58903c0",
+      "MemPerc": "0.80%",
+      "MemUsage": "125.4MiB / 15.33GiB",
+      "Name": "openfieldnet-api-1",
+      "NetIO": "1.43MB / 1.49MB",
+      "PIDs": "9"
+    },
+    {
+      "BlockIO": "0B / 0B",
+      "CPUPerc": "0.23%",
+      "Container": "openfieldnet-broker-1",
+      "ID": "1a6873b67ca5",
+      "MemPerc": "0.02%",
+      "MemUsage": "2.82MiB / 15.33GiB",
+      "Name": "openfieldnet-broker-1",
+      "NetIO": "871kB / 1.61MB",
+      "PIDs": "1"
+    },
+    {
+      "BlockIO": "0B / 8.19kB",
+      "CPUPerc": "0.05%",
+      "Container": "openfieldnet-media-server-1",
+      "ID": "b37efaa6c70f",
+      "MemPerc": "11.23%",
+      "MemUsage": "21.56MiB / 192MiB",
+      "Name": "openfieldnet-media-server-1",
+      "NetIO": "3.7MB / 203kB",
+      "PIDs": "9"
+    }
+  ],
+  "active_resources": [
+    {
+      "BlockIO": "0B / 0B",
+      "CPUPerc": "5.67%",
+      "Container": "openfieldnet-api-1",
+      "ID": "33fdc58903c0",
+      "MemPerc": "0.80%",
+      "MemUsage": "125.8MiB / 15.33GiB",
+      "Name": "openfieldnet-api-1",
+      "NetIO": "1.85MB / 1.87MB",
+      "PIDs": "9"
+    },
+    {
+      "BlockIO": "0B / 0B",
+      "CPUPerc": "0.23%",
+      "Container": "openfieldnet-broker-1",
+      "ID": "1a6873b67ca5",
+      "MemPerc": "0.01%",
+      "MemUsage": "2.305MiB / 15.33GiB",
+      "Name": "openfieldnet-broker-1",
+      "NetIO": "1.04MB / 1.91MB",
+      "PIDs": "1"
+    },
+    {
+      "BlockIO": "0B / 8.19kB",
+      "CPUPerc": "2.02%",
+      "Container": "openfieldnet-media-server-1",
+      "ID": "b37efaa6c70f",
+      "MemPerc": "11.32%",
+      "MemUsage": "21.74MiB / 192MiB",
+      "Name": "openfieldnet-media-server-1",
+      "NetIO": "4.24MB / 558kB",
+      "PIDs": "9"
+    }
+  ],
+  "presentation_interruption_observed_ms": 1173.6624219999976,
+  "media": {
+    "seconds": 2.99981689453125,
+    "byteDelta": 176796,
+    "frameDelta": 45,
+    "bitrate_bps": 471484.7771470427,
+    "frames_per_second": 15.000915583226515,
+    "rtp_packets_lost": 0,
+    "receiver_frames_dropped": 0,
+    "capture_to_display_ms": null
+  },
+  "ci_run": 48484972524,
+  "media_ingest": "encrypted SRT"
+}

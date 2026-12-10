@@ -42,3 +42,19 @@ The Dashboard includes Network, Simulation Lab, Terrain and Event Replay. The la
 Simulation Lab runs portable seeded scenarios and archives outcomes. Compare runs and export JSON or CSV. The experiment detail shows the virtual clock, synthetic ground truth, reported positions, station evidence and measured virtual link statistics. Operations continues to use telemetry observations only.
 
 [Implementation and reproduction](docs/reviews/phase-03-implementation.md) · [Known issues](KNOWN_ISSUES.md) · [Scenario fixtures](configs/scenarios/phase-03/README.md)
+
+## Phase 04 · PX4 SIH and MAVLink
+
+The optional SITL overlay runs pinned PX4 SIH, a dedicated TLS broker, binary telemetry capture and a send-only GCS gateway. The authenticated **MAVLink Inspector** presents live message statistics, normalized observations and a separate archive playback view.
+
+```sh
+make sitl
+```
+
+Open the private 3000 preview and log in as a viewer. The default Python demo remains available through `make demo`. Follow the architecture guide for POSIX prerequisites, where to attach a GCS on the isolated network, and how to export PX4 flight logs. [SITL architecture](docs/architecture/sitl.md) · [Measured protocol comparison](docs/reviews/phase-04-protocol-performance.md)
+
+## Phase 05 · Heterogeneous telemetry and independent media
+
+Run `make media` for the optional MediaMTX/FFmpeg profile. Sign in as a viewer and open **Live Video** in a browser with access to the configured ICE candidate. **Protocol Lab** displays archived real transport measurements. Default telemetry remains MQTT. Zenoh, native reference transports and measured software impairments run in the separate lab.
+
+[Media deployment](docs/architecture/media.md) · [Transport and Zenoh lab](docs/architecture/transport.md) · [Measured results](docs/benchmarks/phase-05/README.md)

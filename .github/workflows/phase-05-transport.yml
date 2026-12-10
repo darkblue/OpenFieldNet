@@ -1,0 +1,78 @@
+name: Phase 05 transport evaluation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/phase-05-transport.yml"
+      - "packages/transport/**"
+      - "configs/zenoh-router.json"
+      - "configs/transport/**"
+      - "compose.zenoh.yaml"
+      - "scripts/*zenoh*.py"
+      - "scripts/check_router_recovery.py"
+      - "scripts/benchmark_mavlink.py"
+      - "scripts/benchmark_formats.py"
+      - "packages/protocol/pyproject.toml"
+permissions: {contents: read}
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv sync --locked --all-packages --extra zenoh --extra format-benchmark
+      - name: Run the authenticated isolated router and three stations
+        run: |
+          python3 scripts/bootstrap.py --zenoh
+          docker compose -f compose.zenoh.yaml --profile zenoh up -d zenoh-router
+          docker compose -f compose.zenoh.yaml --profile zenoh run --rm --build zenoh-probe > /tmp/ofn-zenoh-proof.json
+          cat /tmp/ofn-zenoh-proof.json
+      - name: Verify router stop and restoration
+        run: .venv/bin/python scripts/check_router_recovery.py > /tmp/ofn-router-recovery.json
+      - name: Compare raw historical SITL bytes and structured observations
+        run: |
+          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture fixtures/mavlink/px4-phase04.raw --output /tmp/ofn-historical-transports.json
+      - name: Compare MQTT QoS settings using identical synthetic samples
+        run: |
+          for qos in 0 1 2; do
+            .venv/bin/python scripts/benchmark_mavlink.py --mqtt-qos "$qos" --seconds 1 --hz 100 --output "/tmp/ofn-mqtt-qos-$qos.json"
+          done
+      - name: Run the single-impairment matrix
+        run: |
+          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 \
+            --profiles configs/transport/phase-05-network.json --output /tmp/ofn-impairment-matrix.json
+      - run: .venv/bin/python scripts/benchmark_formats.py --output /tmp/ofn-formats.json
+      - name: Record compact measured evidence
+        run: |
+          jq -c '.results |= map(del(.metrics.delivery_sample,.metrics.windows))' /tmp/ofn-historical-transports.json | sed 's/^/HISTORICAL_REPORT /'
+          jq -c '{qos: .results[2].mqtt_qos, results: [.results[] | select(.mqtt_qos != null) | {mode, samples: .sample_count, deliveries: .metrics.received_unique, delay_ms: .metrics.delay_ms}]}' /tmp/ofn-mqtt-qos-*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-05-transports
+          path: |
+            /tmp/ofn-zenoh-proof.json
+            /tmp/ofn-router-recovery.json
+            /tmp/ofn-historical-transports.json
+            /tmp/ofn-mqtt-qos-*.json
+            /tmp/ofn-impairment-matrix.json
+            /tmp/ofn-formats.json
+      - if: failure()
+        run: docker compose -f compose.zenoh.yaml --profile zenoh logs --tail 40
+  arm64-zenoh:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - run: uv sync --locked --all-packages --extra zenoh
+      - run: .venv/bin/python scripts/check_zenoh.py

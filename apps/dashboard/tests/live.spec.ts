@@ -363,3 +363,40 @@ test("telemetry and a simulated operation survive concurrent HTTP video reads", 
     }),
   );
 });
+
+test("MAVLink Inspector separates the inactive capture and archive views", async ({
+  page,
+}) => {
+  const viewer = process.env.OFN_VIEWER_TOKEN;
+  if (!viewer) throw new Error("Missing viewer token");
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(viewer);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await page.getByRole("button", { name: "MAVLink Inspector" }).click();
+  await expect(page.getByText(/SITL 未启用/)).toBeVisible();
+  await page.getByRole("button", { name: "历史回放" }).click();
+  await expect(page.getByText("暂无已记录的 MAVLink 报文。")).toBeVisible();
+});
+
+test("Protocol Lab shows archived Zenoh data and Network shows actual intake", async ({
+  page,
+}) => {
+  const viewer = process.env.OFN_VIEWER_TOKEN;
+  if (!viewer) throw new Error("Missing viewer token");
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(viewer);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await page.getByRole("button", { name: "Protocol Lab" }).click();
+  const lab = page.getByRole("region", { name: "Protocol Lab" });
+  await expect(lab.getByRole("cell", { name: "zenoh-binary" })).toBeVisible();
+  await lab.getByLabel("输入记录").selectOption("historical");
+  await expect(
+    lab.getByRole("cell", { name: "40 / 40" }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Network", exact: true }).click();
+  const topology = page.getByRole("region", { name: "网络拓扑" });
+  await expect(topology.getByText(/订阅已确认/)).toBeVisible();
+  await expect(
+    topology.getByRole("cell", { name: "station-fixed-01" }),
+  ).toBeVisible();
+});

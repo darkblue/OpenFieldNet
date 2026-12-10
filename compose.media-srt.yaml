@@ -1,0 +1,13 @@
+services:
+  media-server:
+    volumes:
+      - ./.local/media/server-srt.yml:/mediamtx.yml:ro
+  media-source:
+    command:
+      - >
+        exec ffmpeg -nostdin -hide_banner -loglevel error -re
+        -f lavfi -i testsrc2=size=640x360:rate=15
+        -an -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline
+        -pix_fmt yuv420p -threads 2 -g 15 -bf 0 -b:v 450k -maxrate 500k -bufsize 500k
+        -f mpegts
+        "srt://media-server:8890?streamid=publish:synthetic:simulation-camera:$$OFN_MEDIA_PUBLISH_PASSWORD&passphrase=$$OFN_MEDIA_PUBLISH_PASSWORD&pkt_size=1316"

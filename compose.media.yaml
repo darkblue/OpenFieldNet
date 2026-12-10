@@ -1,0 +1,38 @@
+services:
+  api:
+    networks: [default, media]
+    environment:
+      OFN_MEDIA_HOST: media-server
+      OFN_MEDIA_READER: /media-auth
+    volumes:
+      - ./.local/media/reader:/media-auth:ro
+  media-server:
+    profiles: [media]
+    image: bluenviron/mediamtx:1.22.1@sha256:6f34ff2cb70de9822abf090b51e9a99cebf90f763b764e2364931df9cc27219a
+    networks: [media]
+    volumes:
+      - ./.local/media/server.yml:/mediamtx.yml:ro
+    ports:
+      - "127.0.0.1:8189:8189/udp"
+    mem_limit: 192m
+    logging: {options: {max-size: 5m, max-file: "2"}}
+  media-source:
+    profiles: [media]
+    image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+    networks: [media]
+    depends_on: [media-server]
+    entrypoint: ["/bin/sh", "-ec"]
+    env_file: ./.local/media/publish.env
+    command:
+      - >
+        exec ffmpeg -nostdin -hide_banner -loglevel error -re
+        -f lavfi -i testsrc2=size=640x360:rate=15
+        -an -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline
+        -pix_fmt yuv420p -threads 2 -g 15 -bf 0 -b:v 450k -maxrate 500k -bufsize 500k
+        -rtsp_transport tcp -f rtsp
+        "rtsp://simulation-camera:$$OFN_MEDIA_PUBLISH_PASSWORD@media-server:8554/synthetic"
+    restart: "on-failure:5"
+    mem_limit: 192m
+    logging: {options: {max-size: 5m, max-file: "2"}}
+networks:
+  media:

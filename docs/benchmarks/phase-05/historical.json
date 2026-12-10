@@ -1,0 +1,802 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "cpus_visible": 4,
+  "pymavlink": "2.4.50",
+  "paho_mqtt": "2.2.0",
+  "mosquitto": "mosquitto version 2.0.18",
+  "source": "historical MAVLink wire recording, replayed on a loopback clock",
+  "eclipse_zenoh": "1.10.2",
+  "offered_seconds": 1.0,
+  "offered_hz": 40,
+  "overhead_scope": "publish metadata on one MQTT leg or UDP header; excludes TCP/IP, TLS and control/session costs",
+  "results": [
+    {
+      "mode": "udp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 1603,
+      "application_framing_or_udp_header_bytes": 320,
+      "mqtt_qos": null,
+      "sample_count": 40,
+      "cpu_s_harness": 0.0095,
+      "cpu_pct_harness": 0.84,
+      "sampled_peak_rss_kib_harness": 108300,
+      "process_peak_rss_kib": 108128,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.1,
+        "p99": 25.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.1409,
+          "p95": 0.2021,
+          "p99": 0.2195
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0487,
+        "goodput_bytes_per_s": 1424.5318,
+        "message_rate_hz": 35.5466,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "tcp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 1603,
+      "application_framing_or_udp_header_bytes": 0,
+      "mqtt_qos": null,
+      "sample_count": 40,
+      "cpu_s_harness": 0.0106,
+      "cpu_pct_harness": 0.94,
+      "sampled_peak_rss_kib_harness": 108364,
+      "process_peak_rss_kib": 108128,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.1,
+        "p99": 25.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.1621,
+          "p95": 0.2193,
+          "p99": 0.2294
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0488,
+        "goodput_bytes_per_s": 1424.5638,
+        "message_rate_hz": 35.5474,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "mqtt-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 1603,
+      "application_framing_or_udp_header_bytes": 800,
+      "mqtt_qos": 0,
+      "sample_count": 40,
+      "cpu_s_harness": 0.0183,
+      "cpu_pct_harness": 1.62,
+      "sampled_peak_rss_kib_harness": 109988,
+      "process_peak_rss_kib": 109480,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.1,
+        "p99": 25.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.398,
+          "p95": 0.5494,
+          "p99": 40.7269
+        },
+        "jitter_mean_absolute_delay_change_ms": 1.0797,
+        "goodput_bytes_per_s": 1424.4902,
+        "message_rate_hz": 35.5456,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "mqtt-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 16835,
+      "sent_payload_bytes": 16835,
+      "application_framing_or_udp_header_bytes": 840,
+      "mqtt_qos": 0,
+      "sample_count": 40,
+      "cpu_s_harness": 0.0189,
+      "cpu_pct_harness": 1.68,
+      "sampled_peak_rss_kib_harness": 110008,
+      "process_peak_rss_kib": 109480,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.1,
+        "p99": 25.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.4101,
+          "p95": 0.6653,
+          "p99": 39.9125
+        },
+        "jitter_mean_absolute_delay_change_ms": 1.0768,
+        "goodput_bytes_per_s": 1424.4847,
+        "message_rate_hz": 35.5455,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "zenoh-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 1603,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 40,
+      "cpu_s_harness": 0.0147,
+      "cpu_pct_harness": 1.31,
+      "sampled_peak_rss_kib_harness": 121724,
+      "process_peak_rss_kib": 121284,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.1,
+        "p99": 25.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.3474,
+          "p95": 0.3796,
+          "p99": 0.3845
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0274,
+        "goodput_bytes_per_s": 1424.5171,
+        "message_rate_hz": 35.5463,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "zenoh-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 0,
+        "random_delay_ms": 0,
+        "jitter_ms": 0,
+        "loss": 0.0,
+        "duplicate": 0.0,
+        "reorder": 0.0,
+        "reorder_hold_ms": 1000,
+        "outages": [],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 16835,
+      "sent_payload_bytes": 16835,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 40,
+      "cpu_s_harness": 0.017,
+      "cpu_pct_harness": 1.51,
+      "sampled_peak_rss_kib_harness": 121832,
+      "process_peak_rss_kib": 121412,
+      "aoi_ms": {
+        "p50": 25.1,
+        "p95": 25.2,
+        "p99": 25.2
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 40
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 40,
+        "received_unique": 40,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.3647,
+          "p95": 0.51,
+          "p99": 0.5491
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0498,
+        "goodput_bytes_per_s": 1424.5529,
+        "message_rate_hz": 35.5472,
+        "aoi_s": 0.1502,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "udp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 967,
+      "application_framing_or_udp_header_bytes": 192,
+      "mqtt_qos": null,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0075,
+      "cpu_pct_harness": 0.67,
+      "sampled_peak_rss_kib_harness": 121776,
+      "process_peak_rss_kib": 121412,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.1,
+        "p99": 400.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.1043,
+          "p95": 50.2116,
+          "p99": 100.1332
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.5037,
+        "goodput_bytes_per_s": 859.3508,
+        "message_rate_hz": 21.3283,
+        "aoi_s": 0.1752,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0669
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "tcp",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1254,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 967,
+      "application_framing_or_udp_header_bytes": 0,
+      "mqtt_qos": null,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0093,
+      "cpu_pct_harness": 0.83,
+      "sampled_peak_rss_kib_harness": 121752,
+      "process_peak_rss_kib": 121412,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.1,
+        "p99": 400.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.1581,
+          "p95": 50.3163,
+          "p99": 100.2065
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.5183,
+        "goodput_bytes_per_s": 859.2728,
+        "message_rate_hz": 21.3263,
+        "aoi_s": 0.1753,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0671
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "mqtt-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1254,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 967,
+      "application_framing_or_udp_header_bytes": 480,
+      "mqtt_qos": 0,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0126,
+      "cpu_pct_harness": 1.12,
+      "sampled_peak_rss_kib_harness": 122024,
+      "process_peak_rss_kib": 121668,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.2,
+        "p99": 400.2
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.3844,
+          "p95": 66.0522,
+          "p99": 100.414
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.5194,
+        "goodput_bytes_per_s": 859.2753,
+        "message_rate_hz": 21.3264,
+        "aoi_s": 0.1753,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0673
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "mqtt-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1254,
+      "offered_payload_bytes": 16835,
+      "sent_payload_bytes": 10212,
+      "application_framing_or_udp_header_bytes": 504,
+      "mqtt_qos": 0,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0134,
+      "cpu_pct_harness": 1.19,
+      "sampled_peak_rss_kib_harness": 122040,
+      "process_peak_rss_kib": 121796,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.2,
+        "p99": 400.2
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.3346,
+          "p95": 66.5331,
+          "p99": 100.4471
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.5469,
+        "goodput_bytes_per_s": 859.2762,
+        "message_rate_hz": 21.3264,
+        "aoi_s": 0.1753,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0673
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "zenoh-binary",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 1603,
+      "sent_payload_bytes": 967,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0107,
+      "cpu_pct_harness": 0.95,
+      "sampled_peak_rss_kib_harness": 122084,
+      "process_peak_rss_kib": 121796,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.1,
+        "p99": 400.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.3171,
+          "p95": 50.4913,
+          "p99": 100.2685
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.528,
+        "goodput_bytes_per_s": 859.3519,
+        "message_rate_hz": 21.3283,
+        "aoi_s": 0.1752,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0673
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    },
+    {
+      "mode": "zenoh-structured",
+      "parameter_profile": {
+        "seed": 404,
+        "fixed_delay_ms": 30,
+        "random_delay_ms": 0,
+        "jitter_ms": 15,
+        "loss": 0.05,
+        "duplicate": 0.03,
+        "reorder": 0.03,
+        "reorder_hold_ms": 45,
+        "outages": [
+          {
+            "start_s": 0.3333333333333333,
+            "duration_s": 0.3
+          }
+        ],
+        "capacity": 256
+      },
+      "elapsed_s": 1.1253,
+      "offered_payload_bytes": 16835,
+      "sent_payload_bytes": 10212,
+      "application_framing_or_udp_header_bytes": null,
+      "mqtt_qos": null,
+      "sample_count": 24,
+      "cpu_s_harness": 0.0109,
+      "cpu_pct_harness": 0.97,
+      "sampled_peak_rss_kib_harness": 122140,
+      "process_peak_rss_kib": 121796,
+      "aoi_ms": {
+        "p50": 75.1,
+        "p95": 400.1,
+        "p99": 400.1
+      },
+      "impairment": {
+        "offered": 40,
+        "duplicates": 0,
+        "published": 24,
+        "reordered": 2,
+        "dropped_loss": 3,
+        "dropped_outage": 13
+      },
+      "metrics": {
+        "provenance": "measured_on_local_software_transports",
+        "one_way_clock": "shared_monotonic_clock",
+        "offered_original": 40,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.4,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.08333,
+        "delay_ms": {
+          "p50": 50.3371,
+          "p95": 50.4771,
+          "p99": 100.295
+        },
+        "jitter_mean_absolute_delay_change_ms": 18.5139,
+        "goodput_bytes_per_s": 859.3401,
+        "message_rate_hz": 21.328,
+        "aoi_s": 0.1752,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 0.6333333333333333,
+            "first_delivery_after_resume_s": 0.0672
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null
+      }
+    }
+  ],
+  "ci_run": 48483392114
+}

@@ -83,3 +83,29 @@ Versions and declared licenses from Python distribution metadata and the npm loc
 |resolve-protobuf-schema|2.1.0|MIT|
 |scheduler|0.28.0|MIT|
 |tinyqueue|3.0.0|ISC|
+
+## Phase 04 additions
+
+| Component | Pinned version | Declared license and boundary |
+| --- | --- | --- |
+| pymavlink | 2.4.50 | LGPLv3 in Python distribution metadata. Loaded as an unmodified library with Linux CPython 3.12 wheels for AMD64 and ARM64. |
+| lxml | 6.2.1 | BSD-3-Clause in installed Python metadata. |
+| fastcrc | 0.5.0 | MIT in the upstream repository. |
+| PX4 Autopilot | v1.16.0 (`6ea3539157ca358c70a515878b77077af7d4611d`) | BSD-3-Clause. Built as a separate SIH process. Third-party submodules retain their respective notices. |
+| MAVProxy | 1.8.75 | GPLv3 in Python distribution metadata. External GCS client used in integration CI. |
+| QGroundControl | 5.1.5 | Apache-2.0 / GPLv3 per upstream project license, with third-party notices. External release AppImage used for compatibility verification. |
+
+[Pymavlink release](https://pypi.org/project/pymavlink/2.4.50/) · [Fastcrc](https://github.com/overcat/fastcrc) · [PX4 license](https://github.com/PX4/PX4-Autopilot/blob/v1.16.0/LICENSE) · [MAVProxy release](https://pypi.org/project/MAVProxy/1.8.75/) · [QGroundControl license](https://github.com/mavlink/qgroundcontrol/blob/v5.1.5/LICENSE-APACHE)
+
+## Phase 05 additions
+
+| Component | Version | License and use |
+| --- | --- | --- |
+| Eclipse Zenoh / Python SDK | 1.10.2 | EPL-2.0 / Apache-2.0. Optional abi3 wheel and private OCI router. |
+| MediaMTX | 1.22.1 | MIT. Pinned AMD64/ARM64 media server images. |
+| FFmpeg and libx264 | bundled in MediaMTX 1.22.1-ffmpeg | Independent H.264 process. FFmpeg terms depend on build features; libx264 is GPL or commercial. Retain the upstream image's notices for distribution. |
+| GStreamer | evaluated for a follow-up | External multimedia framework, core LGPL. Plugin and codec licenses depend on the installation. |
+
+[Eclipse Zenoh](https://github.com/eclipse-zenoh/zenoh-python/tree/1.10.2) · [MediaMTX](https://github.com/bluenviron/mediamtx/tree/v1.22.1) · [FFmpeg legal](https://ffmpeg.org/legal.html) · [GStreamer licensing](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html)
+
+The optional format benchmark uses protobuf 7.37.0 (BSD-3-Clause) and a typed attitude descriptor. Core and media deployments do not install this benchmark extra.

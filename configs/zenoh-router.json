@@ -1,0 +1,32 @@
+{
+  "mode": "router",
+  "listen": {"endpoints": ["tls/0.0.0.0:7447"]},
+  "scouting": {"multicast": {"enabled": false}, "gossip": {"enabled": false}},
+  "transport": {"link": {
+    "rx": {"max_message_size": 65536},
+    "tls": {
+      "enable_mtls": true,
+      "root_ca_certificate": "/certs/ca.crt",
+      "listen_certificate": "/certs/zenoh-router/tls.crt",
+      "listen_private_key": "/certs/zenoh-router/tls.key"
+    }
+  }},
+  "access_control": {
+    "enabled": true,
+    "default_permission": "deny",
+    "rules": [
+      {"id": "emit", "messages": ["put", "declare_queryable", "reply"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
+      {"id": "emit_receive_query", "messages": ["query"], "flows": ["egress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
+      {"id": "read_subscribe", "messages": ["declare_subscriber", "query"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
+      {"id": "read_receive", "messages": ["put", "reply"], "flows": ["egress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]}
+    ],
+    "subjects": [
+      {"id": "publisher", "cert_common_names": ["bench-pub"]},
+      {"id": "observers", "cert_common_names": ["bench-sub", "station-fixed-01", "station-fixed-02", "station-mobile-01"]}
+    ],
+    "policies": [
+      {"subjects": ["publisher"], "rules": ["emit", "emit_receive_query"]},
+      {"subjects": ["observers"], "rules": ["read_subscribe", "read_receive"]}
+    ]
+  }
+}
