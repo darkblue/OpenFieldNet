@@ -183,6 +183,13 @@ def main() -> None:
         or not all(math.isfinite(n) for n in (args.east, args.north))
     ):
         parser.error("use a station-lab-* identity and finite synthetic coordinates")
+    with (POLICY / f"{station}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        execute(args)
+
+
+def execute(args) -> None:
+    station = args.station
     state = POLICY / "nodes" / station / "state"
     if args.action == "join":
         start(station, args)
