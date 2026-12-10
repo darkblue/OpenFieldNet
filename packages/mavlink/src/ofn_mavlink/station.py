@@ -3,15 +3,15 @@
 import json
 import logging
 import os
-import signal
-import sqlite3
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import Empty, Full, Queue
 from threading import Event
-from uuid import UUID, uuid4
+from uuid import UUID
 
+from ofn_edge.journal import Journal as EdgeJournal
+from ofn_edge.lifecycle import RuntimeIdentity, signal_stop
 from ofn_transport import Frame, QoS
 from ofn_transport.mqtt import MqttTransport
 from ofn_transport.presence import LastWill
@@ -31,64 +31,20 @@ MAX_RECORDS = 20000
 MAX_NOTICES = 2000
 
 
-class Journal:
+class Journal(EdgeJournal):
+    """Preserve the station archive and outbox layout used since Phase 5.1."""
+
     def __init__(self, path: Path):
-        self.db = sqlite3.connect(path)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        for table in ("receptions", "notices"):
-            self.db.execute(
-                f"CREATE TABLE IF NOT EXISTS {table} ("
-                "id TEXT PRIMARY KEY, payload TEXT NOT NULL, confirmed INT NOT NULL DEFAULT 0)"
-            )
-            self.db.execute(f"CREATE INDEX IF NOT EXISTS {table}_pending ON {table}(confirmed)")
-        self.db.execute("CREATE TABLE IF NOT EXISTS incarnation (counter INTEGER NOT NULL)")
-
-    def next_incarnation(self) -> int:
-        with self.db:
-            self.db.execute(
-                "INSERT INTO incarnation SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM incarnation)"
-            )
-            return int(
-                self.db.execute(
-                    "UPDATE incarnation SET counter=counter+1 RETURNING counter"
-                ).fetchone()[0]
-            )
-
-    def append(self, table, identifier, payload, limit) -> bool:
-        with self.db:
-            if self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] >= limit:
-                removed = self.db.execute(
-                    f"DELETE FROM {table} WHERE rowid=(SELECT rowid FROM {table} "
-                    "WHERE confirmed=1 ORDER BY rowid LIMIT 1)"
-                )
-                if not removed.rowcount:
-                    return False
-            self.db.execute(
-                f"INSERT INTO {table}(id,payload) VALUES (?,?)", (str(identifier), payload)
-            )
-        return True
+        super().__init__(path, {"receptions": MAX_RECORDS, "notices": MAX_NOTICES})
 
     def store(self, record: ReceptionRecord) -> bool:
-        return self.append("receptions", record.record_id, record.model_dump_json(), MAX_RECORDS)
+        return self.append("receptions", record.record_id, record.model_dump_json())
 
     def store_notice(self, record: StationNotice) -> bool:
-        return self.append("notices", record.id, record.model_dump_json(), MAX_NOTICES)
-
-    def confirm(self, identifier: UUID) -> None:
-        with self.db:
-            for table in ("receptions", "notices"):
-                self.db.execute(f"UPDATE {table} SET confirmed=1 WHERE id=?", (str(identifier),))
+        return self.append("notices", record.id, record.model_dump_json())
 
     def pending(self, limit: int, table: str = "receptions") -> list[tuple[str, str]]:
-        return self.db.execute(
-            f"SELECT id,payload FROM {table} WHERE confirmed=0 ORDER BY rowid LIMIT ?", (limit,)
-        ).fetchall()
-
-    def backlog(self) -> int:
-        return sum(
-            self.db.execute(f"SELECT count(*) FROM {table} WHERE confirmed=0").fetchone()[0]
-            for table in ("receptions", "notices")
-        )
+        return self.records(table, limit, pending=True)
 
 
 class StationAgent:
@@ -99,11 +55,12 @@ class StationAgent:
         self.journal = Journal(state / "station.db")
         self.split = split
         self.incoming: Queue[Frame] = Queue(maxsize=256)
-        self.session = uuid4()
+        runtime = RuntimeIdentity(self.identity)
+        self.session = runtime.session
         self.incarnation = self.journal.next_incarnation()
         self.connection = 0
         self.sequence = 0
-        self.began = time.monotonic()
+        self.began = runtime.began
         self.latest: datetime | None = None
         self.full = False
         self.ack = station_topic(self.identity, "ack")
@@ -308,9 +265,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     station = StationConfig.model_validate_json(Path(os.environ["OFN_STATION_CONFIG"]).read_bytes())
     state = Path(os.environ["OFN_STATION_STATE"])
-    stop = Event()
-    for signum in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(signum, lambda *_: stop.set())
+    stop = signal_stop()
     StationAgent(station, state, os.getenv("OFN_STATION_SPLIT_LINKS") == "1").run(stop)
 
 

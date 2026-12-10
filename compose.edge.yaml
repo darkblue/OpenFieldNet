@@ -1,0 +1,15 @@
+name: openfieldnet-edge
+services:
+  robot-edge:
+    build:
+      context: .
+      dockerfile: deployments/edge.Dockerfile
+    image: openfieldnet-edge:dev
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - local-observations:/state
+volumes:
+  local-observations:
