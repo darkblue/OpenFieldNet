@@ -109,3 +109,16 @@ Versions and declared licenses from Python distribution metadata and the npm loc
 [Eclipse Zenoh](https://github.com/eclipse-zenoh/zenoh-python/tree/1.10.2) · [MediaMTX](https://github.com/bluenviron/mediamtx/tree/v1.22.1) · [FFmpeg legal](https://ffmpeg.org/legal.html) · [GStreamer licensing](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html)
 
 The optional format benchmark uses protobuf 7.37.0 (BSD-3-Clause) and a typed attitude descriptor. Core and media deployments do not install this benchmark extra.
+
+## Phase 5.1 additions
+
+| Component | Version | License and distribution |
+| --- | --- | --- |
+| ArduCopter SITL | 4.6.3 official AMD64 executable | GPL-3.0. Optional independently run upstream component. The Dockerfile downloads a pinned binary. The upstream source and binary are referenced in the architecture documentation. Review GPL corresponding-source duties before distributing this image. |
+| Mission Planner | Windows version to be recorded at acceptance | GPL-3.0. External client; test and compatibility documentation only. |
+| pyulog | 1.4.0 | BSD-3-Clause. Optional Python parser with NumPy. |
+| NumPy | 2.5.5 | BSD-3-Clause plus bundled component notices. Resolved in the lock for the review extra. |
+| pyproj / PROJ | pyproj 3.8.0 | MIT wrapper and MIT-family upstream PROJ notices. Wheel includes compiled components and coordinate database terms. Keep bundled notices if redistributing. |
+| Gazebo Sim | version undecided | Apache-2.0 upstream core; remaining plugins and assets require separate review before packaging. |
+
+[ArduCopter executable](https://firmware.ardupilot.org/Copter/stable-4.6.3/SITL_x86_64_linux_gnu/) · [Corresponding upstream tag](https://github.com/ArduPilot/ardupilot/tree/Copter-4.6.3) · [Mission Planner license](https://github.com/ArduPilot/MissionPlanner) · [pyulog](https://github.com/PX4/pyulog) · [PROJ](https://proj.org/en/stable/about.html)
