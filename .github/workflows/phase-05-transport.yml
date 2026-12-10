@@ -6,6 +6,7 @@ on:
       - ".github/workflows/phase-05-transport.yml"
       - "packages/transport/**"
       - "configs/zenoh-router.json"
+      - "configs/transport/**"
       - "compose.zenoh.yaml"
       - "scripts/*zenoh*.py"
       - "scripts/benchmark_mavlink.py"
@@ -47,6 +48,14 @@ jobs:
           for qos in 0 1 2; do
             .venv/bin/python scripts/benchmark_mavlink.py --mqtt-qos "$qos" --seconds 1 --hz 100 --output "/tmp/ofn-mqtt-qos-$qos.json"
           done
+      - name: Run the single-impairment matrix
+        run: |
+          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 \
+            --profiles configs/transport/phase-05-network.json --output /tmp/ofn-impairment-matrix.json
+      - name: Record compact measured evidence
+        run: |
+          jq -c '.results |= map(del(.metrics.delivery_sample,.metrics.windows))' /tmp/ofn-historical-transports.json | sed 's/^/HISTORICAL_REPORT /'
+          jq -c '{qos: .results[2].mqtt_qos, results: [.results[] | select(.mqtt_qos != null) | {mode, samples: .sample_count, deliveries: .metrics.received_unique, delay_ms: .metrics.delay_ms}]}' /tmp/ofn-mqtt-qos-*.json
       - uses: actions/upload-artifact@v4
         with:
           name: phase-05-transports
@@ -54,6 +63,7 @@ jobs:
             /tmp/ofn-zenoh-proof.json
             /tmp/ofn-historical-transports.json
             /tmp/ofn-mqtt-qos-*.json
+            /tmp/ofn-impairment-matrix.json
       - if: failure()
         run: docker compose -f compose.zenoh.yaml --profile zenoh logs --tail 40
   arm64-zenoh:

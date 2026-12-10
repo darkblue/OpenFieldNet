@@ -243,6 +243,9 @@ def main() -> None:
     parser.add_argument("--seconds", type=float, default=3)
     parser.add_argument("--hz", type=int, default=200)
     parser.add_argument("--zenoh", action="store_true")
+    parser.add_argument(
+        "--profiles", type=Path, help="JSON list of NetworkProfile experiment inputs"
+    )
     parser.add_argument("--mqtt-qos", type=int, default=0, choices=(0, 1, 2))
     parser.add_argument(
         "--capture", type=Path, help="Historical MAVLink wire capture, e.g. MAVProxy .tlog.raw"
@@ -271,6 +274,12 @@ def main() -> None:
             outages=(Outage(start_s=args.seconds / 3, duration_s=0.3),),
         ),
     ]
+    if args.profiles:
+        profiles = [
+            NetworkProfile.model_validate(row) for row in json.loads(args.profiles.read_text())
+        ]
+        if not 1 <= len(profiles) <= 16:
+            parser.error("one to sixteen network profiles are required")
     modes: tuple[Mode, ...] = ("udp", "tcp", "mqtt-binary", "mqtt-structured")
     acl = f"user bench-pub\ntopic write {TOPIC}\nuser bench-sub\ntopic read {TOPIC}\n"
     with ExitStack() as stack:

@@ -7,6 +7,7 @@ import secrets
 import time
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Literal
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -247,6 +248,17 @@ def create_app() -> FastAPI:
             "frames": rows,
             "next_before": rows[-1]["id"] if len(rows) == limit else None,
         }
+
+    @app.get("/api/v1/protocol-lab/reports")
+    def protocol_reports(request: Request):
+        require(request)
+        directory = Path("docs/benchmarks/phase-05")
+        reports = {}
+        for filename in ("loopback", "media-competition", "historical"):
+            file = directory / f"{filename}.json"
+            if file.is_file():
+                reports[filename] = json.loads(file.read_text())
+        return {"reports": reports}
 
     def lab_call(action: str, body: dict | None = None):
         base = os.getenv("OFN_LAB_URL")

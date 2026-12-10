@@ -1,0 +1,10 @@
+[
+  {"seed": 505},
+  {"seed": 505, "fixed_delay_ms": 35},
+  {"seed": 505, "random_delay_ms": 40},
+  {"seed": 505, "fixed_delay_ms": 25, "jitter_ms": 15},
+  {"seed": 505, "loss": 0.10},
+  {"seed": 505, "duplicate": 0.10},
+  {"seed": 505, "reorder": 0.10, "reorder_hold_ms": 75},
+  {"seed": 505, "outages": [{"start_s": 0.35, "duration_s": 0.30}]}
+]

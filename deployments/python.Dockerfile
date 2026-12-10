@@ -6,7 +6,7 @@ RUN --mount=type=bind,source=.,target=/src,readonly --mount=type=bind,from=uv,so
     if [ -f /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi && \
     cp /src/LICENSE /src/NOTICE /src/pyproject.toml /src/uv.lock /src/alembic.ini . && mkdir apps deployments && \
     cp -R /src/apps/center_api /src/apps/simulator apps/ && cp -R /src/packages . && \
-    cp -R /src/deployments/migrations deployments/ && \
+    cp -R /src/deployments/migrations deployments/ && mkdir -p docs/benchmarks && cp -R /src/docs/benchmarks/phase-05 docs/benchmarks/ && \
     if [ "$OFN_ZENOH" = 1 ]; then uv sync --locked --all-packages --extra zenoh --no-dev --no-cache --no-editable; else uv sync --locked --all-packages --no-dev --no-cache --no-editable; fi && \
     mkdir /state && chown 10001:10001 /state && chmod -R a+rX /app
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

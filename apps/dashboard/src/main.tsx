@@ -9,6 +9,7 @@ import {
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
 import { LiveVideo } from "./LiveVideo";
+import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
 import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
 import { age, Device, freshness, names, useFeed } from "./feed";
@@ -153,6 +154,7 @@ function App() {
             {[
               "Operations",
               "Network",
+              "Protocol Lab",
               "Simulation Lab",
               "Terrain",
               "Event Replay",
@@ -170,11 +172,15 @@ function App() {
           </nav>
         )}
         {snapshot && page === "Network" && (
-          <NetworkPanel snapshot={snapshot} now={now} />
+          <>
+            <NetworkTopology snapshot={snapshot} now={now} />
+            <NetworkPanel snapshot={snapshot} now={now} />
+          </>
         )}
         {snapshot && page === "Simulation Lab" && (
           <LabPanel operator={!!snapshot.operator} />
         )}
+        {snapshot && page === "Protocol Lab" && <ProtocolLab />}
         {snapshot && page === "Terrain" && <TerrainPanel />}
         {snapshot && page === "Event Replay" && <ReplayPanel />}
         {snapshot && page === "MAVLink Inspector" && <MavlinkInspector />}
