@@ -29,7 +29,7 @@
     python3 scripts/edge_pi_bench.py --reference 3B --unit station=ofn-edge-station.service --storage ~/.local/state/ofn-pi --output pi3-24h.jsonl
     python3 scripts/edge_pi_bench.py --reference 4B --unit robot=ofn-edge.service --unit station=ofn-edge-station.service --container broker=ofn-broker --container media=ofn-media --storage /mnt/edge-ssd/ofn --output pi4-72h.jsonl
 
-脚本写入 JSONL 环境、定时采样和摘要。记录主进程 RSS、CPU、I/O、各服务 cgroup 内存、温度与文件系统用量。SQLite 在 Agent 内运行，边缘数据库文件和 WAL 的增长另用部署目录比较。共享 cgroup、进程观测缺失或进程重启使持续运行验收不完整。云端使用 --smoke-seconds 验证采样流程，结果不会标为实机完成。完整板卡成绩待连接两台设备并执行上述时长后填写。
+脚本写入 JSONL 环境、定时采样和摘要。完整试验会核对板型、aarch64、系统标记和可见内存范围，区分 4B 的 8 GB 与低容量版本。记录主进程 RSS、CPU、I/O、各服务 cgroup 内存、温度与文件系统用量。SQLite 在 Agent 内运行，边缘数据库文件和 WAL 的增长另用部署目录比较。共享 cgroup、进程观测缺失或进程重启使持续运行验收不完整。云端使用 --smoke-seconds 验证采样流程，结果不会标为实机完成。完整板卡成绩待连接两台设备并执行上述时长后填写。
 
 [Linux 部署](edge-linux.md) · [下一阶段台架](phase-07-hardware-bench.md)
 

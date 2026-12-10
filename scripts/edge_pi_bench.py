@@ -23,12 +23,16 @@ def read(path: Path) -> str | None:
 
 
 def identity() -> dict[str, Any]:
+    capacity = re.search(
+        r"^MemTotal:\s+(\d+)\s+kB", read(Path("/proc/meminfo")) or "", re.MULTILINE
+    )
     return {
         "model": read(Path("/proc/device-tree/model")),
         "architecture": platform.machine(),
         "os_release": platform.freedesktop_os_release(),
         "pi_image": read(Path("/etc/rpi-issue")),
         "kernel": platform.release(),
+        "memory_bytes_visible": int(capacity[1]) * 1024 if capacity else None,
     }
 
 
@@ -114,11 +118,16 @@ def totals(services: dict[str, dict]) -> tuple[int | None, int | None]:
 
 def measure(args, targets) -> dict:
     board = identity()
+    memory = board["memory_bytes_visible"] or 0
+    memory_range = (
+        (700_000_000, 1_100_000_000) if args.reference == "3B" else (7_000_000_000, 9_000_000_000)
+    )
     duration = (
         args.smoke_seconds if args.smoke_seconds else (24 if args.reference == "3B" else 72) * 3600
     )
     reference_matches = (
         board_name(board["model"]) == args.reference
+        and memory_range[0] <= memory <= memory_range[1]
         and board["architecture"] == "aarch64"
         and bool(board["pi_image"])
     )
