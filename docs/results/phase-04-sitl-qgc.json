@@ -1,0 +1,32 @@
+{
+  "backend": "PX4 SIH 1.16.0",
+  "gcs": "QGroundControl 5.1.5",
+  "time_to_concurrent_observation_s": 5.406,
+  "gcs_vehicle_detected_from_heartbeat": true,
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "shared_unique_frames": null,
+  "shared_message_types": [],
+  "session_id": "3536c851-f90a-42bc-baa0-092acb5e97c6",
+  "restarted_session_id": null,
+  "center_message_types": [
+    "ATTITUDE",
+    "ATTITUDE_QUATERNION",
+    "BATTERY_STATUS",
+    "EXTENDED_SYS_STATE",
+    "GLOBAL_POSITION_INT",
+    "GPS_RAW_INT",
+    "HEARTBEAT",
+    "LOCAL_POSITION_NED",
+    "SYS_STATUS",
+    "VFR_HUD"
+  ],
+  "mavproxy_publish_denied": [
+    135,
+    135,
+    135
+  ],
+  "offline_stale": true,
+  "archive_isolated_from_core_live": true,
+  "ci_run": 48477783217
+}
