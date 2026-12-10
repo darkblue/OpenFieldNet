@@ -89,6 +89,87 @@ def provision(target: Path, server: str, clients: list[str]) -> None:
             output.rename(target)
 
 
+def prepare_station_policy(target: Path, server_ca: Path) -> None:
+    """Retain the original SITL CA and add an independent development enrollment CA."""
+    target.mkdir(exist_ok=True, parents=True, mode=0o700)
+    policy = target / "broker"
+    policy.mkdir(exist_ok=True)
+    if not (target / "station-ca.key").exists():
+        ssl(
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "365",
+            "-keyout",
+            str(target / "station-ca.key"),
+            "-out",
+            str(target / "station-ca.crt"),
+            "-subj",
+            "/CN=OpenFieldNet SITL station enrollment CA",
+            "-addext",
+            "basicConstraints=critical,CA:TRUE",
+        )
+        (target / "station-ca.key").chmod(0o600)
+    (policy / "ca.pem").write_bytes(
+        server_ca.read_bytes() + (target / "station-ca.crt").read_bytes()
+    )
+    if not (policy / "acl").exists():
+        (policy / "acl").write_text((ROOT / "configs/mosquitto-ardu.acl").read_text())
+    token = target / "admin-token"
+    if not token.exists():
+        token.write_text(secrets.token_urlsafe(40) + "\n")
+        token.chmod(0o444)
+
+
+def issue_station_cert(policy: Path, output: Path, identity: str) -> None:
+    if output.exists():
+        return
+    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+        files = Path(temporary)
+        leaf = files / "leaf"
+        leaf.mkdir()
+        ssl(
+            "req",
+            "-new",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-keyout",
+            str(leaf / "tls.key"),
+            "-out",
+            str(files / "csr"),
+            "-subj",
+            f"/CN={identity}",
+        )
+        ext = files / "extensions"
+        ext.write_text("extendedKeyUsage=clientAuth\n")
+        ssl(
+            "x509",
+            "-req",
+            "-in",
+            str(files / "csr"),
+            "-CA",
+            str(policy / "station-ca.crt"),
+            "-CAkey",
+            str(policy / "station-ca.key"),
+            "-set_serial",
+            str(secrets.randbits(126) + 1),
+            "-days",
+            "30",
+            "-extfile",
+            str(ext),
+            "-out",
+            str(leaf / "tls.crt"),
+        )
+        for path in leaf.iterdir():
+            path.chmod(0o444)
+        leaf.chmod(0o755)
+        leaf.rename(output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sitl", action="store_true")
@@ -111,6 +192,7 @@ def main() -> None:
                 "station-mobile-c",
             ],
         )
+        prepare_station_policy(state / "ardu-membership", state / "ardu-certs/ca.crt")
         return
     if args.zenoh:
         provision(

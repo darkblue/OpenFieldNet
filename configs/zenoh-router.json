@@ -15,16 +15,26 @@
     "enabled": true,
     "default_permission": "deny",
     "rules": [
+      {"id": "presence-fixed", "messages": ["liveliness_token"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase52/presence/station-fixed-01"]},
+      {"id": "presence-mobile", "messages": ["liveliness_token"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase52/presence/station-mobile-01"]},
+      {"id": "presence-observe", "messages": ["declare_liveliness_subscriber", "liveliness_query"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase52/presence/**"]},
+      {"id": "presence-report", "messages": ["liveliness_token"], "flows": ["egress"], "permission": "allow", "key_exprs": ["ofn/lab/phase52/presence/**"]},
       {"id": "emit", "messages": ["put", "declare_queryable", "reply"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
       {"id": "emit_receive_query", "messages": ["query"], "flows": ["egress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
       {"id": "read_subscribe", "messages": ["declare_subscriber", "query"], "flows": ["ingress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]},
       {"id": "read_receive", "messages": ["put", "reply"], "flows": ["egress"], "permission": "allow", "key_exprs": ["ofn/lab/phase05/**"]}
     ],
     "subjects": [
+      {"id": "presence-fixed", "cert_common_names": ["station-fixed-01"]},
+      {"id": "presence-mobile", "cert_common_names": ["station-mobile-01"]},
+      {"id": "presence-viewer", "cert_common_names": ["bench-sub"]},
       {"id": "publisher", "cert_common_names": ["bench-pub"]},
       {"id": "observers", "cert_common_names": ["bench-sub", "station-fixed-01", "station-fixed-02", "station-mobile-01"]}
     ],
     "policies": [
+      {"subjects": ["presence-fixed"], "rules": ["presence-fixed"]},
+      {"subjects": ["presence-mobile"], "rules": ["presence-mobile"]},
+      {"subjects": ["presence-viewer"], "rules": ["presence-observe", "presence-report"]},
       {"subjects": ["publisher"], "rules": ["emit", "emit_receive_query"]},
       {"subjects": ["observers"], "rules": ["read_subscribe", "read_receive"]}
     ]

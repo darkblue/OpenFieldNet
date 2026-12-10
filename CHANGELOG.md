@@ -31,3 +31,7 @@ Added Zenoh mTLS lab transport, UDP/TCP loopback references, marked replay frame
 ## 0.1 development · multi-GCS integration and offline flight review
 
 Added an independent passive ArduCopter SITL profile alongside PX4, a backend selector, and two fixed plus one mobile station with local receipt journals. Migrations 0007 and 0008 separate source archives and preserve station receipt provenance. Added optional ULog, DataFlash and TLog analysis, explicit clock anchors, synthetic coordinate registration, browser replay and an evidence-based GCS compatibility matrix.
+
+## 0.1 development · dynamic SITL station membership
+
+Added certificate-scoped enrollment, separate observation and backhaul sessions, MQTT wills, lease-based status, bounded local journals and durable topology history. Added a host lab CLI, browser topology and optional Zenoh Liveliness verification.

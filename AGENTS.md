@@ -164,3 +164,11 @@ References
 - Evaluate ARM64 compatibility before introducing new mandatory dependencies.
 - Never claim hardware validation based solely on cross-compilation or emulation.
 - Do not delete persistent data or experiment results during automated cleanup.
+
+## Station Membership and Topology Rules
+
+- Enroll simulated stations explicitly. Bind each permanent station identity to its exact transport rights. Separate enrollment, observation, backhaul and operation permissions.
+- Keep the process incarnation, process session, connection generation and message sequence distinct. Fence delayed offline events against the currently accepted generations. Preserve lifecycle and receipt evidence across disconnects and deprovisioning.
+- Treat Last Will and Liveliness as reachability evidence. If a station cannot report, mark its internal health, observations, storage and clock quality unknown. Label last known positions and the origin of each topology edge.
+- Keep reachable observation paths operational during injected backhaul outages. Persist original time and station identity locally, then acknowledge after idempotent delivery. Use actual receipts as observation evidence.
+- Keep lab lifecycle automation scoped to simulation nodes. The web API must not hold a container socket, CA signing keys or flight-control permissions.

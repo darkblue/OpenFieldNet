@@ -6,17 +6,19 @@ services:
       OFN_ARDU_BROKER: ardu-broker
       OFN_ARDU_CERTS: /ardu-certs
       OFN_SITL_STATIONS: "1"
+      OFN_STATION_ADMIN_FILE: /run/ofn-station-admin
     volumes:
       - ./.local/ardu-certs/ca.crt:/ardu-certs/ca.crt:ro
       - ./.local/ardu-certs/mavlink-center:/ardu-certs/mavlink-center:ro
       - ./.local/ardu-certs/station-center:/ardu-certs/station-center:ro
+      - ./.local/ardu-membership/admin-token:/run/ofn-station-admin:ro
   ardu-broker:
     profiles: [ardupilot]
     image: eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
     networks: [ardupilot]
     volumes:
       - ./configs/mosquitto-ardu.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./configs/mosquitto-ardu.acl:/mosquitto/config/acl:ro
+      - ./.local/ardu-membership/broker:/station-policy:ro
       - ./.local/ardu-certs/ardu-broker:/certs/ardu-broker:ro
       - ./.local/ardu-certs/health:/certs/health:ro
       - ./.local/ardu-certs/ca.crt:/certs/ca.crt:ro

@@ -9,6 +9,10 @@ on:
       - 'packages/mavlink/**'
       - 'apps/center_api/**'
       - 'scripts/check_sitl_stations.py'
+      - 'scripts/check_dynamic_stations.py'
+      - 'scripts/station_lab.py'
+      - 'packages/transport/**'
+      - 'configs/mosquitto-ardu.*'
       - 'scripts/check_flight_logs.py'
       - 'scripts/check_scene_registration.py'
       - 'deployments/migrations/**'
@@ -89,6 +93,9 @@ jobs:
       - run: python3 scripts/check_sitl_compose.py --source arducopter
       - shell: bash
         run: python3 scripts/check_sitl_stations.py | tee /tmp/phase-51-stations.txt
+      - name: Verify dynamic station membership with ArduCopter still running
+        shell: bash
+        run: python3 scripts/check_dynamic_stations.py | tee /tmp/phase-52-dynamic.json
       - name: Collect one steady-state resource sample
         run: |
           {
@@ -113,6 +120,8 @@ jobs:
         if: always()
         with:
           name: phase-51-stations-and-resources
-          path: /tmp/phase-51-*.txt
+          path: |
+            /tmp/phase-51-*.txt
+            /tmp/phase-52-dynamic.json
       - if: failure()
         run: docker compose -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot logs --tail 30 api arducopter

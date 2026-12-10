@@ -34,3 +34,26 @@ test("browse archived log samples and register the synthetic scene without live 
   await page.getByRole("button", { name: "配准基准点" }).click();
   await expect(page.getByRole("status").getByText("无法配准", { exact: false })).toBeVisible();
 });
+
+test("replay actual SITL membership changes and label last known positions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(process.env.OFN_VIEWER_TOKEN!);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  const [topology] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/v1/sitl-topology")),
+    page.getByRole("button", { name: "Dynamic Topology" }).click(),
+  ]);
+  expect(topology.status()).toBe(200);
+  expect((await topology.json()).nodes).toEqual(expect.arrayContaining([
+    expect.objectContaining({ station_id: "station-lab-fixed" }),
+  ]));
+  await page.getByRole("combobox", { name: "站点", exact: true }).selectOption("station-lab-fixed");
+  await expect(page.getByText(/最后已知位置 · ENU/)).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "进程健康" })).toContainText("UNKNOWN");
+  await page.getByRole("button", { name: "leave", exact: true }).last().click();
+  await expect(page.getByLabel("历史事件详情")).toContainText('"event": "leave"');
+  await expect(page.getByText(/REPLAY · 合成拓扑/)).toBeVisible();
+  await page.getByRole("button", { name: "返回实时拓扑" }).click();
+  await page.getByRole("combobox", { name: "站点", exact: true }).selectOption("station-lab-vehicle");
+  await expect(page.getByRole("row").filter({ hasText: "成员身份" })).toContainText("REVOKED");
+});

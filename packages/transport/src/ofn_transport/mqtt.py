@@ -1,3 +1,4 @@
+import json
 import os
 from collections import Counter
 from collections.abc import Iterable
@@ -7,6 +8,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 
 from . import Capabilities, ConnectionListener, Frame, QoS, Receiver
+from .presence import LastWill, PresenceEvent, PresenceListener
 
 
 class MqttTransport:
@@ -21,15 +23,24 @@ class MqttTransport:
         host: str | None = None,
         port: int | None = None,
         certs: str | None = None,
+        will: LastWill | None = None,
     ):
         base = Path(certs or os.environ["OFN_CERTS"])
         self.host = host if host is not None else os.environ.get("MQTT_HOST", "broker")
         self.port = port if port is not None else int(os.getenv("MQTT_PORT", "8883"))
         self.identity = identity
         self.errors: Counter[str] = Counter()
+        self.will = will
         self._client = mqtt.Client(
-            mqtt.CallbackAPIVersion.VERSION2, client_id=identity, protocol=mqtt.MQTTv5
+            mqtt.CallbackAPIVersion.VERSION2,
+            client_id=identity,
+            protocol=mqtt.MQTTv5,
+            reconnect_on_failure=will is None,
         )
+        if will:
+            props = mqtt.Properties(mqtt.PacketTypes.WILLMESSAGE)
+            props.MessageExpiryInterval = will.expiry_s
+            self._client.will_set(will.key, will.payload, qos=1, retain=False, properties=props)
         self._client.tls_set(
             str(base / "ca.crt"), str(base / identity / "tls.crt"), str(base / identity / "tls.key")
         )
@@ -76,11 +87,14 @@ class MqttTransport:
         self._client.on_subscribe = subscribed
         self._client.on_disconnect = disconnected
         self._client.on_message = message
+        props = mqtt.Properties(mqtt.PacketTypes.CONNECT)
+        props.SessionExpiryInterval = 0
         self._client.connect_async(
             self.host,
             self.port,
-            keepalive=15,
+            keepalive=5 if self.will else 15,
             clean_start=True,
+            properties=props,
         )
         self._client.loop_start()
 
@@ -97,6 +111,25 @@ class MqttTransport:
             return True
         self.errors["publish_unavailable"] += 1
         return False
+
+    def send_presence(self, destination: str, payload: bytes, expiry_s: int, wait=False) -> bool:
+        if not self.connected:
+            return False
+        props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
+        props.MessageExpiryInterval = expiry_s
+        published = self._client.publish(destination, payload, qos=1, properties=props)
+        if published.rc != mqtt.MQTT_ERR_SUCCESS:
+            return False
+        if wait:
+            published.wait_for_publish(timeout=2)
+            return published.is_published()
+        return True
+
+    def interrupt(self) -> None:
+        """Drop the scoped simulation link and have the broker publish its Will."""
+        reason = mqtt.ReasonCode(mqtt.PacketTypes.DISCONNECT, "Disconnect with will message")
+        self._client.disconnect(reasoncode=reason)
+        self._client.loop_stop()
 
     def probe_denial(self, destinations: Iterable[str]) -> list[int]:
         """Inspect actual MQTT acknowledgements for the deployment ACL test."""
@@ -122,3 +155,38 @@ class MqttTransport:
         finally:
             self.stop()
         return codes
+
+
+class MqttPresenceProvider:
+    """Decode expiring station announcements from a shared MQTT subscription."""
+
+    def __init__(self):
+        self.listeners: list[tuple[str, PresenceListener]] = []
+
+    def watch(self, selector: str, listener: PresenceListener):
+        subscription = (selector, listener)
+        self.listeners.append(subscription)
+
+        def stop():
+            self.listeners.remove(subscription)
+
+        return stop
+
+    def deliver(self, frame: Frame) -> None:
+        if frame.retained or frame.replayed:
+            return
+        if not any(mqtt.topic_matches_sub(selector, frame.topic) for selector, _ in self.listeners):
+            return
+        document = json.loads(frame.payload)
+        if not isinstance(document, dict) or document.get("event") not in (
+            "heartbeat",
+            "will",
+            "leave",
+        ):
+            raise ValueError("Invalid MQTT presence announcement")
+        event = PresenceEvent(
+            frame.topic, document["event"] == "heartbeat", frame.received_at, "mqtt5", frame.payload
+        )
+        for selector, listener in self.listeners:
+            if mqtt.topic_matches_sub(selector, event.key):
+                listener(event)

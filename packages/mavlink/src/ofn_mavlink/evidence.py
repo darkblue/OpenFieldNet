@@ -1,7 +1,7 @@
 """SITL telemetry identity and independent station reception contracts."""
 
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -10,6 +10,8 @@ from .backends import ARDU
 from .frames import RawFrame
 
 STATIONS = ("station-fixed-a", "station-fixed-b", "station-mobile-c")
+StationId = Annotated[str, Field(pattern=r"^station-[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=32)]
+StationKind = Literal["fixed", "mobile", "vehicle", "vessel", "portable", "edge"]
 ClockQuality = Literal["unverified_utc", "boot_relative", "unknown"]
 ObservationProvenance = Literal["mqtt_reception", "synthetic_sensor"]
 
@@ -61,8 +63,8 @@ class TelemetryEvent(BaseModel):
 class StationMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    station_id: Literal["station-fixed-a", "station-fixed-b", "station-mobile-c"]
-    kind: Literal["fixed", "mobile"]
+    station_id: StationId
+    kind: StationKind
     reference: Literal["ofn-synthetic-stations/1"] = "ofn-synthetic-stations/1"
     position_enu_m: tuple[float, float, float]
     east_velocity_mps: float = Field(default=0, ge=0, le=10)
