@@ -1,0 +1,23 @@
+version = 1
+
+[node]
+id = "pi-edge"
+profile = "robot-edge"
+
+[hardware]
+provider = "linux"
+
+[storage]
+directory = "state"
+max_records = 100000
+min_free_bytes = 536870912
+
+[runtime]
+sample_interval = 3
+log_bytes = 262144
+
+[diagnostics]
+port = 0
+
+[media]
+provider = "none"

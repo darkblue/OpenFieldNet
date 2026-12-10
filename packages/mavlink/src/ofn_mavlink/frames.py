@@ -105,7 +105,7 @@ def decode_frame(raw: bytes) -> RawFrame:
     return frames[0]
 
 
-def normalize(frame: RawFrame, source: str = SOURCE) -> dict:
+def normalize(frame: RawFrame, source: str = SOURCE, *, backend: str = "SITL") -> dict:
     """Project a single received observation without filling missing fields."""
     msg, name = frame.message, frame.name
     boot_ms = getattr(msg, "time_boot_ms", None)
@@ -224,7 +224,7 @@ def normalize(frame: RawFrame, source: str = SOURCE) -> dict:
     payload = {name: finite(value) for name, value in payload.items()}
     return {
         "schema_version": 1,
-        "backend": "SITL",
+        "backend": backend,
         "device_id": source,
         "message_type": name,
         "system_id": frame.system_id,

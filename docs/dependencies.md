@@ -122,3 +122,7 @@ The optional format benchmark uses protobuf 7.37.0 (BSD-3-Clause) and a typed at
 | Gazebo Sim | version undecided | Apache-2.0 upstream core; remaining plugins and assets require separate review before packaging. |
 
 [ArduCopter executable](https://firmware.ardupilot.org/Copter/stable-4.6.3/SITL_x86_64_linux_gnu/) · [Corresponding upstream tag](https://github.com/ArduPilot/ardupilot/tree/Copter-4.6.3) · [Mission Planner license](https://github.com/ArduPilot/MissionPlanner) · [pyulog](https://github.com/PX4/pyulog) · [PROJ](https://proj.org/en/stable/about.html)
+
+## Phase 06 edge distribution
+
+The minimal ofn-edge wheel uses Python 3.12 and its standard library only. It includes the Apache-2.0 LICENSE and NOTICE; CPython uses the PSF license and SQLite is public domain. Network, integrity and station profiles reuse the locked Paho MQTT, Pydantic and pymavlink dependency trees already described above. The optional Zenoh SDK is in the ARM64 wheelhouse, without a mandatory dependency for Lite. FFprobe, GStreamer and MediaMTX are separate components. The license of a deployed multimedia build depends on its enabled codecs and plugins. pyserial, psutil and pyudev are not installed in the Phase 06 runtime.

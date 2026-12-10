@@ -28,6 +28,7 @@ class Config:
     reserve_bytes: int
     scenario: Path | None
     serial: Path | None
+    serial_protocol: str
     gnss_replay: Path | None
     media: str
     media_input: str | None
@@ -71,7 +72,7 @@ def load(path: Path) -> Config:
     schema = {
         "node": {"id", "profile"},
         "storage": {"directory", "max_records", "min_free_bytes"},
-        "hardware": {"provider", "scenario", "serial", "gnss_replay"},
+        "hardware": {"provider", "scenario", "serial", "serial_protocol", "gnss_replay"},
         "runtime": {"sample_interval", "log_bytes"},
         "diagnostics": {"listen", "port", "token_file"},
         "communication": {"center_https", "mqtt_host", "mqtt_port", "mqtt_certs"},
@@ -111,6 +112,9 @@ def load(path: Path) -> Config:
         or re.fullmatch(r"tty(?:USB|ACM|AMA|S|THS)[0-9]{1,4}", serial.name) is None
     ):
         raise ConfigurationError("serial: select an explicit Linux tty under /dev")
+    serial_protocol = choice(hw, "serial_protocol", {"raw", "mavlink"}, "raw")
+    if serial_protocol == "mavlink" and not serial:
+        raise ConfigurationError("MAVLink requires an explicit Linux serial source")
     period = runtime.get("sample_interval", 1)
     if type(period) not in (int, float) or not math.isfinite(period) or not 0.1 <= period <= 300:
         raise ConfigurationError("sample_interval: expected 0.1..300 seconds")
@@ -168,6 +172,7 @@ def load(path: Path) -> Config:
         integer(disk, "min_free_bytes", 0, 2**40, 16 * 1024 * 1024),
         scenario,
         serial,
+        serial_protocol,
         gnss,
         media_provider,
         source,

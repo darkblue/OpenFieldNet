@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenFieldNet passive MQTT station
+After=network.target local-fs.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/openfieldnet/station.env
+ExecStart=%h/.local/share/openfieldnet-station/.venv/bin/python -m ofn_mavlink.station
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryAccounting=yes
+CPUAccounting=yes
+TimeoutStopSec=12
+
+[Install]
+WantedBy=default.target

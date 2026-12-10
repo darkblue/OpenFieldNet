@@ -9,6 +9,7 @@ on:
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
       - 'scripts/edge_*'
+      - 'deployments/systemd/ofn-edge*.service'
       - 'tests/integration/test_edge*'
       - 'uv.lock'
 permissions: {contents: read}
@@ -70,6 +71,28 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends mosquitto
           uv run --locked --all-packages python scripts/edge_history_lab.py | tee "$RUNNER_TEMP/ofn-edge/mqtt-history.json"
+      - name: Validate the Raspberry Pi presets and monitoring smoke
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          for pair in "lite fixed-station" "standard vehicle-station" "extended vessel-station" "lite robot-edge"; do
+            set -- $pair
+            config="$dest/pi-$1-$2.toml"
+            python3 scripts/edge_pi_config.py --preset "$1" --role "$2" --id node-example --state "$dest/state" --output "$config"
+            uv run --locked --package ofn-edge ofn-edge --config "$config" validate
+          done
+          python3 scripts/edge_pi_bench.py --reference 3B --pid shell=$$ \
+            --storage "$dest" --output "$dest/sampler-smoke.jsonl" --interval 0.25 --smoke-seconds 1
+          tail -1 "$dest/sampler-smoke.jsonl" | jq -e '.reference_test_complete == false'
+      - name: Package and install the offline ARM64 wheelhouse
+        if: matrix.platform == 'arm64'
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          sh scripts/edge_bundle.sh "$dest/pi-arm64"
+          (cd "$dest/pi-arm64" && sha256sum -c SHA256SUMS)
+          python3 -m venv "$dest/offline"
+          "$dest/offline/bin/pip" install --no-index --find-links "$dest/pi-arm64" "ofn-edge[network,integrity]" ofn-mavlink "ofn-transport[zenoh]"
+          "$dest/offline/bin/python" -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
+          "$dest/offline/bin/ofn-edge" --version
       - name: Build and run both thin deployment images
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
@@ -89,3 +112,5 @@ jobs:
             ${{ runner.temp }}/ofn-edge/mqtt-history.json
             ${{ runner.temp }}/ofn-edge/robot.json
             ${{ runner.temp }}/ofn-edge/*-resources.json
+            ${{ runner.temp }}/ofn-edge/sampler-smoke.jsonl
+            ${{ runner.temp }}/ofn-edge/pi-arm64/

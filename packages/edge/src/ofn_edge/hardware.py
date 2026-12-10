@@ -163,15 +163,30 @@ def network_interfaces(root: Path) -> list[dict[str, Any]]:
 class LinuxProvider:
     source = "LINUX"
 
-    def __init__(self, serial: Path | None, *, sysfs: Path = Path("/sys")):
+    def __init__(self, serial: Path | None, *, protocol: str = "raw", sysfs: Path = Path("/sys")):
         self.serial = SerialInput(serial) if serial else None
         self.sysfs = sysfs
+        self.telemetry = None
+        if serial and protocol == "mavlink":
+            try:
+                from ofn_mavlink.serial_input import SerialTelemetry
+            except ImportError as error:
+                raise ValueError(
+                    "MAVLink serial requires the ofn-mavlink runtime package"
+                ) from error
+            self.telemetry = SerialTelemetry()
 
     def start(self) -> None:
         pass
 
     def sample(self) -> dict[str, Any]:
         root = self.sysfs
+        data: dict[str, Any] = self.serial.read() if self.serial else {"state": "DISABLED"}
+        if self.telemetry:
+            if data["state"] != "AVAILABLE":
+                self.telemetry.reset()
+            elif data.get("data_hex"):
+                data["mavlink"] = self.telemetry.read(bytes.fromhex(data["data_hex"]))
         return {
             "serial": status(
                 sorted(
@@ -182,7 +197,7 @@ class LinuxProvider:
                     }
                 )[:128]
             ),
-            "serial_input": self.serial.read() if self.serial else {"state": "DISABLED"},
+            "serial_input": data,
             "usb": status(
                 [
                     {"name": node.name, "vendor": value, "product": read_text(node / "idProduct")}
@@ -219,7 +234,7 @@ class LinuxProvider:
 
 def provider_for(config: Config) -> HardwareProvider:
     if config.provider == "linux":
-        return LinuxProvider(config.serial)
+        return LinuxProvider(config.serial, protocol=config.serial_protocol)
     return MockProvider(config.scenario)
 
 

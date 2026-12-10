@@ -186,3 +186,16 @@ def test_media_failure_does_not_stop_observation_or_journal(tmp_path):
     assert status["media"]["state"] == "NOT_AVAILABLE"
     assert status["events_written"] >= 3
     assert status["hardware"]["serial"]["state"] == "AVAILABLE"
+
+
+def test_mavlink_serial_retains_valid_bytes_across_chunk_boundaries():
+    from ofn_mavlink.serial_input import SerialTelemetry
+    from pymavlink.dialects.v20 import common
+
+    parser = SerialTelemetry()
+    device = common.MAVLink(None, srcSystem=7, srcComponent=3)
+    raw = device.heartbeat_encode(2, 3, 0, 0, 4).pack(device)
+    assert parser.read(raw[:5])["samples"] == []
+    frame = parser.read(raw[5:])["samples"][0]
+    assert frame["raw_hex"] == raw.hex() and frame["system_id"] == 7
+    assert frame["normalized"]["backend"] == "LINUX_SERIAL"
