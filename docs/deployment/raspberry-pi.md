@@ -9,7 +9,7 @@
 
 ## 安装与配置
 
-使用 ARM64 CI 的 ofn-edge-arm64 artifact 中的 pi-arm64 wheelhouse。Raspberry Pi OS 自带 Python 版本因镜像发行版而异。本项目使用 Python 3.12，可通过用户级 uv 获取，不改系统解释器。使用可信渠道获得校验清单后，在 wheelhouse 中执行 sha256sum -c SHA256SUMS。最小 wheel 可按 Linux 部署文档安装；有 MQTT/Zenoh 需求时在专用 Python 3.12 环境使用完整离线 wheelhouse。
+使用 ARM64 CI 的 ofn-edge-arm64 artifact 中的 pi-arm64 wheelhouse。该包已在原生 aarch64 runner 进行关闭包索引的完整安装，并实际导入 Paho、Zenoh、pymavlink 与 SQLite。Raspberry Pi OS 自带 Python 版本因镜像发行版而异。本项目使用 Python 3.12，可通过用户级 uv 获取，不改系统解释器。使用可信渠道获得校验清单后，在 wheelhouse 中执行 sha256sum -c SHA256SUMS。最小 wheel 可按 Linux 部署文档安装；有 MQTT/Zenoh 需求时在专用 Python 3.12 环境使用完整离线 wheelhouse。
 
     uv python install 3.12
     uv venv --python 3.12 ~/.local/share/openfieldnet-station/.venv
@@ -32,3 +32,5 @@
 脚本写入 JSONL 环境、定时采样和摘要。记录主进程 RSS、CPU、I/O、各服务 cgroup 内存、温度与文件系统用量。SQLite 在 Agent 内运行，边缘数据库文件和 WAL 的增长另用部署目录比较。共享 cgroup、进程观测缺失或进程重启使持续运行验收不完整。云端使用 --smoke-seconds 验证采样流程，结果不会标为实机完成。完整板卡成绩待连接两台设备并执行上述时长后填写。
 
 [Linux 部署](edge-linux.md) · [下一阶段台架](phase-07-hardware-bench.md)
+
+[ARM64 离线安装包](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815/artifacts/16421665813) · [原生 ARM64 验证](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815)
