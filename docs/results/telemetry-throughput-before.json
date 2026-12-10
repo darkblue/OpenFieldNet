@@ -1,0 +1,60 @@
+{
+  "at_utc": "2026-12-10T01:45:21.967531+00:00",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 3,
+  "python": "3.12.14",
+  "git_commit": "c00b61af68ba7562bb0b305eac65cc7fc217745c1f9de703f8b7f1674bbc7228",
+  "software": {
+    "paho-mqtt": "2.2.0",
+    "sqlalchemy": "2.0.59",
+    "broker": "eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9",
+    "docker": "29.9.2"
+  },
+  "scope": "Real MQTT 5 mTLS and center ingestion with SQLite, one logical publisher and certificate per identity. CPU/RSS combine harness and center. No browser or PostGIS in this matrix.",
+  "trials": [
+    {
+      "nodes": 100,
+      "rate_hz": 2.0,
+      "duration_s": 5.0,
+      "original_offers": 1000,
+      "original_accepted_by_client": 1000,
+      "stored_unique": 918,
+      "ingest_outcomes": {
+        "committed": 918,
+        "duplicate": 68,
+        "queue_full": 114
+      },
+      "stored_out_of_order": 68,
+      "storage_throughput_per_s": 183.595,
+      "missing_original_fraction": 0.082,
+      "duplicate_publish_attempts_accepted_by_client": 100,
+      "reordered_attempts_accepted_by_client": 100,
+      "receive_latency_ms": {
+        "p50": 6.864,
+        "p95": 523.577,
+        "p99": 559.209
+      },
+      "center_receive_to_commit_ms": {
+        "p50": 151.446,
+        "p95": 307.406,
+        "p99": 361.47
+      },
+      "cpu_percent_center_and_generators": 37.6,
+      "max_rss_kib_process": 72272,
+      "broker_sample_after_trial": {
+        "BlockIO": "871MB / 2.45GB",
+        "CPUPerc": "43.63%",
+        "Container": "ofn-benchmark-9e31e33655",
+        "ID": "69b00778e762",
+        "MemPerc": "13.78%",
+        "MemUsage": "1.103GiB / 8GiB",
+        "Name": "ofn-benchmark-9e31e33655",
+        "NetIO": "1.35MB / 1.46MB",
+        "PIDs": "285"
+      },
+      "database_growth_bytes": 1142784,
+      "projection_reopen_matches": true,
+      "web_update_ms": null
+    }
+  ]
+}
