@@ -1,6 +1,8 @@
 """Private simulation controller for bounded, deterministic packet experiments."""
 
 import json
+import os
+import platform
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -8,11 +10,37 @@ from pathlib import Path
 from .scenario import Scenario, SimulationController
 
 
+def restore(report: dict) -> SimulationController:
+    controller = SimulationController(Scenario.model_validate(report["config"]))
+    controller.start()
+    controller.advance(report["simulation_time_s"])
+    if report["state"] == "ready":
+        controller.reset()
+    elif report["state"] == "paused":
+        controller.pause()
+    elif report["state"] == "ended":
+        controller.end()
+    return controller
+
+
 class Lab(HTTPServer):
     def __init__(self):
         super().__init__(("0.0.0.0", 8200), Handler)
         self.template = Scenario.model_validate_json(Path("/scenario.json").read_text())
-        self.controller = SimulationController(self.template)
+        directory = Path(os.getenv("OFN_SIM_STATE", "/state"))
+        self.checkpoint = directory / "scenario-checkpoint.json"
+        self.controller = (
+            restore(json.loads(self.checkpoint.read_text()))
+            if self.checkpoint.exists()
+            else SimulationController(self.template)
+        )
+
+    def report(self) -> dict:
+        return self.controller.report() | {
+            "recorded_at": datetime.now(UTC).isoformat(),
+            "environment": {"platform": platform.platform(), "python": platform.python_version()},
+            "scope": "isolated synthetic packet experiment",
+        }
 
     def dispatch(self, action: str, data: dict) -> dict:
         match action:
@@ -30,11 +58,19 @@ class Lab(HTTPServer):
                 self.controller.advance(float(data["target_s"]))
             case _:
                 raise ValueError("unknown action")
-        return self.controller.report()
+        report = self.report()
+        temporary = self.checkpoint.with_suffix(".tmp")
+        temporary.write_text(json.dumps(report) + "\n")
+        temporary.replace(self.checkpoint)
+        return report
 
 
 class Handler(BaseHTTPRequestHandler):
     server: Lab
+
+    def setup(self) -> None:
+        self.request.settimeout(4)
+        super().setup()
 
     def reply(self, status: int, data: dict) -> None:
         payload = json.dumps(data).encode()
@@ -48,9 +84,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ("/state", "/healthz"):
             self.reply(404, {"status": "unknown_path"})
             return
-        self.reply(
-            200, self.server.controller.report() | {"exported_at": datetime.now(UTC).isoformat()}
-        )
+        self.reply(200, self.server.report())
 
     def do_POST(self) -> None:
         try:

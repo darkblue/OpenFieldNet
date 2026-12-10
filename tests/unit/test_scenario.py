@@ -25,3 +25,21 @@ def test_pause_resume_and_reset_preserve_the_seeded_result():
     controller.start()
     controller.advance(20)
     assert controller.report() == result
+
+
+def test_restore_reconstructs_paused_experiment():
+    from ofn_simulator.lab import restore
+
+    config = Scenario.model_validate_json(
+        Path("configs/scenarios/intermittent-link.json").read_text()
+    )
+    controller = SimulationController(config)
+    controller.start()
+    controller.advance(12)
+    controller.pause()
+    restored = restore(controller.report())
+    assert restored.report() == controller.report()
+    for experiment in (controller, restored):
+        experiment.start()
+        experiment.advance(20)
+    assert restored.report() == controller.report()

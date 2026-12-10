@@ -9,7 +9,7 @@ import {
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
 import { FieldMap } from "./FieldMap";
-import { age, Device, names, useFeed } from "./feed";
+import { age, Device, freshness, names, useFeed } from "./feed";
 import "./style.css";
 
 function Access({ ready }: { ready: () => void }) {
@@ -66,7 +66,7 @@ function Telemetry({
   const a = age(d, now),
     p = d.position;
   const values = [
-    ["数据新鲜度", a === null ? "未知" : a > limit ? "已过期" : "新鲜"],
+    ["数据新鲜度", freshness(d, now, limit)],
     ["采集龄", a === null ? "未知" : a.toFixed(1) + " s"],
     ["纬度", p?.latitude_deg.toFixed(5) ?? "未知"],
     ["经度", p?.longitude_deg.toFixed(5) ?? "未知"],
@@ -249,7 +249,7 @@ function App() {
                         <small>{names[d.kind]}</small>
                       </span>
                       <em className={a !== null && a <= limit ? "fresh" : ""}>
-                        {a === null ? "未知" : a > limit ? "陈旧" : "新鲜"}
+                        {freshness(d, now, limit)}
                       </em>
                     </button>
                   );

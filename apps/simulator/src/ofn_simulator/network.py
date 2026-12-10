@@ -25,7 +25,7 @@ class NetworkProfile(BaseModel):
     duplicate: float = Field(default=0, ge=0, le=1)
     reorder: float = Field(default=0, ge=0, le=1)
     reorder_hold_ms: int = Field(default=1000, ge=1, le=60000)
-    outages: tuple[Outage, ...] = ()
+    outages: tuple[Outage, ...] = Field(default=(), max_length=64)
     capacity: int = Field(default=256, ge=1, le=4096)
 
     @model_validator(mode="after")

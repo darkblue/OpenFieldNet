@@ -2,7 +2,8 @@
 
 import itertools
 from dataclasses import dataclass
-from math import exp
+from math import exp, isfinite
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,6 +35,38 @@ class SyntheticTerrain:
         cell_x = round(x / 10) * 10
         cell_y = round(y / 10) * 10
         return round(18 + 82 * exp(-((cell_x - 490) ** 2 + (cell_y - 500) ** 2) / 65000), 2)
+
+
+class GridFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    source: str = Field(min_length=1, max_length=120)
+    version: str = Field(min_length=1, max_length=40)
+    vertical_datum: str = Field(min_length=1, max_length=64)
+    horizontal_crs: str = Field(min_length=1, max_length=64)
+    resolution_m: float = Field(gt=0)
+    elevations_m: list[list[float | None]] = Field(min_length=1, max_length=512)
+
+
+class DemFileProvider:
+    """Bounded offline JSON grid. Origin is the local grid's lower-left corner."""
+
+    def __init__(self, path: Path):
+        if path.stat().st_size > 4_000_000:
+            raise ValueError("DEM grid exceeds 4 MB")
+        grid = GridFile.model_validate_json(path.read_bytes())
+        width = len(grid.elevations_m[0])
+        if not 1 <= width <= 512 or any(len(row) != width for row in grid.elevations_m):
+            raise ValueError("DEM grid must be rectangular and at most 512 columns wide")
+        self.metadata = TerrainMetadata(
+            grid.source, grid.version, grid.vertical_datum, grid.resolution_m, grid.horizontal_crs
+        )
+        self.grid = grid.elevations_m
+
+    def elevation(self, x: float, y: float) -> float | None:
+        if not isfinite(x) or not isfinite(y) or x < 0 or y < 0:
+            return None
+        row, col = int(y / self.metadata.resolution_m), int(x / self.metadata.resolution_m)
+        return self.grid[row][col] if row < len(self.grid) and col < len(self.grid[0]) else None
 
 
 class Waypoint(BaseModel):

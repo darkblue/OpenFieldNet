@@ -66,6 +66,19 @@ export function age(d: Device, now: number) {
     ? null
     : Math.max(0, seconds);
 }
+export function freshness(device: Device, now: number, limit: number) {
+  const receiveAge = (now - Date.parse(device.received_at)) / 1000;
+  const sampleAge = age(device, now);
+  if (receiveAge > 2 * limit) return "离线 · 陈旧";
+  if (sampleAge === null) return "未知";
+  if (sampleAge > limit) return "陈旧";
+  if (
+    device.sent_at &&
+    Date.parse(device.received_at) - Date.parse(device.sent_at) > 1000
+  )
+    return "延迟";
+  return "新鲜";
+}
 export function useFeed() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [state, setState] = useState<

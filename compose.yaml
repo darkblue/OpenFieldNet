@@ -101,6 +101,7 @@ services:
     command: ["python", "-m", "ofn_simulator.lab"]
     volumes:
       - ./configs/scenarios/intermittent-link.json:/scenario.json:ro
+      - scenario-data:/state
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/healthz',timeout=2)"]
       interval: 5s
@@ -143,6 +144,7 @@ services:
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-mobile-01:/certs/station-mobile-01:ro
 volumes:
+  scenario-data:
   db-data:
   sim-01-data:
   sim-02-data:

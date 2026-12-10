@@ -25,6 +25,8 @@ class Scenario(BaseModel):
             {x.device_id for x in self.nodes}
         ) != len(self.nodes):
             raise ValueError("scenario identities must be unique")
+        if sum(node.hz * self.duration_s for node in self.nodes) > 50000:
+            raise ValueError("scenario exceeds 50000 synthetic packet offers")
         return self
 
 
