@@ -19,4 +19,4 @@ docker compose -f compose.zenoh.yaml --profile zenoh run --rm --build zenoh-prob
 
 本实验配置使用一次性开发身份。基准在同一 Linux 内核下以单调钟评估真实软件传输。中心状态、操作回执、原始归档和连续媒体仍为独立生命周期。
 
-[MQTT](../protocols/mqtt.md) · [Zenoh](../protocols/zenoh.md) · [实验说明](../benchmarks/phase-05/README.md)
+[传输决策](../adr/0010-keep-mqtt-evaluate-zenoh.md) · [MQTT](../protocols/mqtt.md) · [Zenoh](../protocols/zenoh.md) · [实验说明](../benchmarks/phase-05/README.md)

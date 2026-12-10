@@ -20,3 +20,7 @@ MQTT 继续作为默认协议，因为既有设备身份、ACL、运维和状态
 第三方 GCS 保留第四阶段的 QGroundControl/MAVProxy 只读 MAVLink 兼容证据。QGroundControl 的 RTSP 视频、Mission Planner、SRT/HLS 和虚拟摄像头待验证。Protocol Lab 展示已执行的报告，改变实验参数或发起新的运行走 CLI。100 节点扩容、完整网络拓扑发现和生产历史恢复有独立后续任务。
 
 本机磁盘几乎耗尽，保留既有用户卷及旧预览。镜像构建和实际浏览器媒体验收使用托管 CI，默认媒体仅映射回环 ICE。原生 ARM64 的两种遥测 SDK 已可执行，媒体 ARM64 只核对了镜像架构。下一阶段优先进行 ARM Linux 实机的只读接收、功耗、SQLite 断电恢复和密钥轮换试验。[ARM64 说明](../deployment/arm64-readiness.md) · [媒体部署](../architecture/media.md)
+
+最终代码的默认运行时验收包含 53 项 Python 测试与 9 项 Playwright 测试，另有 PostgreSQL、旧 MQTT 恢复及 ARM64 镜像验证。媒体、协议和第四阶段 SITL 各有独立真实运行流程。此阶段本机另执行了 Zenoh 无客户端证书连接反向测试，握手被拒绝。
+
+[核心回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277373) · [媒体回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277327) · [协议回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277303) · [SITL 回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277225)
