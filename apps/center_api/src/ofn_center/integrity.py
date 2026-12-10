@@ -48,6 +48,19 @@ def assess(sample: dict, past: dict | None, now: datetime, connected: bool) -> d
         findings.append(
             {"category": "position", "code": "horizontal_accuracy_degraded", "state": "DEGRADED"}
         )
+    navigation = sample.get("navigation")
+    if navigation and navigation["fix"] in {"2d", "none"}:
+        findings.append(
+            {
+                "category": "navigation",
+                "code": "receiver_fix_degraded" if navigation["fix"] == "2d" else "receiver_no_fix",
+                "state": "DEGRADED" if navigation["fix"] == "2d" else "UNKNOWN",
+            }
+        )
+    if navigation and navigation["sensor_health"] == "inconsistent":
+        findings.append(
+            {"category": "sensor", "code": "sensor_summary_inconsistent", "state": "UNTRUSTED"}
+        )
     evidence = {
         "latest_message_id": sample["message_id"],
         "previous_message_id": None,

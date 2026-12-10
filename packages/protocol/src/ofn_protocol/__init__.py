@@ -45,6 +45,13 @@ class Envelope(BaseModel):
         return self
 
 
+class ReceiverQuality(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fix: Literal["3d", "2d", "none", "unknown"]
+    receiver_health: Literal["normal", "degraded", "unknown"]
+    sensor_health: Literal["normal", "inconsistent", "unknown"]
+
+
 class Telemetry(Envelope):
     kind: Literal["aircraft"] = "aircraft"
     device_id: Aircraft
@@ -54,6 +61,7 @@ class Telemetry(Envelope):
     roll_deg: float = Field(ge=-180, le=180)
     speed_mps: float = Field(ge=0)
     mode: Literal["survey"]
+    navigation: ReceiverQuality | None = None
 
 
 class Station(Envelope):

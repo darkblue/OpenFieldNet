@@ -15,6 +15,8 @@ Action = Literal[
     "position_jump",
     "time_discontinuity",
     "missing_position",
+    "gnss_degraded",
+    "sensor_inconsistent",
     "clear_fault",
 ]
 Fault = Literal[
@@ -22,6 +24,8 @@ Fault = Literal[
     "position_jump",
     "time_discontinuity",
     "missing_position",
+    "gnss_degraded",
+    "sensor_inconsistent",
     "center_lost",
     "restarted",
 ]

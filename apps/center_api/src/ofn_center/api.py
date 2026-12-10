@@ -27,6 +27,7 @@ from .ingest import Ingest, log
 from .integrity import assess
 from .observations import history as observation_history
 from .operations import Conflict, Operations
+from .risk_events import history as risk_history
 from .store import Store
 from .terrain import DEMO_ROUTES, SyntheticTerrain, evaluate
 from .video import correlate
@@ -293,10 +294,15 @@ def create_app() -> FastAPI:
         app.state.store.save_observation(observation)
         return observation
 
-    @app.get("/api/v1/events")
-    def events(request: Request):
+    @app.get("/api/v1/navigation/events")
+    def navigation_events(request: Request, device_id: str | None = None):
         require(request)
-        return app.state.store.history()
+        return risk_history(app.state.store, device_id)
+
+    @app.get("/api/v1/events")
+    def events(request: Request, device_id: str | None = None):
+        require(request)
+        return app.state.store.history(device_id)
 
     @app.get("/metrics")
     def metrics(request: Request):

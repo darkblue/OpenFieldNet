@@ -36,3 +36,25 @@ def test_passive_uses_observations_and_explains_uncertainty():
     assert "displacement_inconsistent" in {
         x["code"] for x in assess(jump, previous, NOW, True)["findings"]
     }
+
+
+def test_late_risk_evidence_cannot_rollback_persisted_risk_state(tmp_path):
+    from ofn_center.risk_events import history
+    from ofn_center.store import Store, metadata
+    from ofn_protocol import Telemetry
+
+    store = Store("sqlite:///" + str(tmp_path / "evidence.db"))
+    metadata.create_all(store.engine)
+
+    def save(seq, **changes):
+        reading = event(seq, **changes)
+        reading.pop("received_at")
+        return store.save(Telemetry.model_validate(reading), NOW)
+
+    assert save(2)
+    assert save(1, position=None, position_valid=False)
+    assert len(history(store, None)) == 1
+    assert save(3, position=None, position_valid=False)
+    assert history(store, None)[0]["assessment"]["findings"][0]["code"] == "position_missing"
+    assert not save(3, position=None, position_valid=False)
+    assert len(history(store, None)) == 2

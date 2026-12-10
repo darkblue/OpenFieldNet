@@ -22,3 +22,5 @@ flowchart LR
 ## 演进边界
 
 模拟操作入口已实现角色与目标校验、短时请求、模拟器回执及持久化审计，详见 [操作协议](../protocol/simulation.md)。导航完整性、视频时间关联、人工观察、DEM 安全评估和确认后历史回传是独立管道。它们的职责、误差及停止条件见根目录 CODEX_PROMPT.md。
+
+Simulation Controller runs separately behind the center's authenticated lab API. Station evidence and navigation risk history are separate from telemetry projections. The dashboard fetches the synthetic video as a static HTTP resource. The terrain endpoint reads an independent synthetic provider and has no operation output. [ADR 0005](../adr/0005-research-evidence.md)

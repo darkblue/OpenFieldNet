@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from threading import RLock
 from uuid import UUID, uuid4
 
-from ofn_protocol import Telemetry
+from ofn_protocol import ReceiverQuality, Telemetry
 from ofn_protocol.operations import Aircraft, Command, Status, channel
 from ofn_transport import Frame, Transport, topic
 from ofn_transport.mqtt import MqttTransport
@@ -115,12 +115,37 @@ class VirtualPatrol:
             elif state.mode == "inspection":
                 event = event.model_copy(update={"speed_mps": event.speed_mps / 2})
             if state.fault == "missing_position":
-                event = event.model_copy(update={"position_valid": False, "position": None})
+                event = event.model_copy(
+                    update={
+                        "position_valid": False,
+                        "position": None,
+                        "navigation": ReceiverQuality(
+                            fix="none", receiver_health="unknown", sensor_health="normal"
+                        ),
+                    }
+                )
             elif state.fault == "position_jump" and event.position:
                 jump = event.position.model_copy(
                     update={"longitude_deg": event.position.longitude_deg + 0.02}
                 )
                 event = event.model_copy(update={"position_valid": False, "position": jump})
+            elif state.fault == "gnss_degraded" and event.position:
+                event = event.model_copy(
+                    update={
+                        "position": event.position.model_copy(update={"accuracy_m": 25}),
+                        "navigation": ReceiverQuality(
+                            fix="2d", receiver_health="degraded", sensor_health="normal"
+                        ),
+                    }
+                )
+            elif state.fault == "sensor_inconsistent":
+                event = event.model_copy(
+                    update={
+                        "navigation": ReceiverQuality(
+                            fix="3d", receiver_health="normal", sensor_health="inconsistent"
+                        )
+                    }
+                )
             elif state.fault == "time_discontinuity":
                 event = event.model_copy(
                     update={"clock_quality": "unknown", "captured_at": now - timedelta(seconds=90)}

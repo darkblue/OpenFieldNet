@@ -45,3 +45,13 @@ make viewer
 | docs、.github、.devcontainer | 架构与协议、ADR、安全边界、CI 和云端开发配置 |
 
 总体任务见 [CODEX_PROMPT.md](CODEX_PROMPT.md)，长期规范见 [AGENTS.md](AGENTS.md)。[架构](docs/architecture/overview.md) · [数据字典](docs/protocol/v1.md) · [威胁模型](docs/safety/threat-model.md) · [验证记录](docs/verification.md) · [下一阶段](docs/roadmap/next.md)。
+
+## 研究工作区
+
+默认 Compose 启动独立机器人、站点和仿真控制器。节点参数在 `configs/nodes/`，实验示例在 `configs/scenarios/`。从网页的 Simulation Lab 可推进并导出确定性实验。离线亦可运行：
+
+```sh
+uv run --locked --all-packages python -m ofn_simulator.scenario configs/scenarios/intermittent-link.json --output /tmp/openfieldnet-scenario.json
+```
+
+[第一阶段代码审计](docs/reviews/phase-01-review.md) · [第二阶段交付与实测](docs/reviews/phase-02-progress.md)

@@ -51,6 +51,7 @@ def sample(
             "pitch_deg": 1.5,
             "speed_mps": math.hypot(2 * math.sin(phase), math.cos(phase)) * 5.82,
             "mode": "survey",
+            "navigation": {"fix": "3d", "receiver_health": "normal", "sensor_health": "normal"},
             "link_path": "sim-local" if index % 3 == 2 else "sim-public",
         }
     )

@@ -37,6 +37,7 @@ class Ingest:
         self.connection = uuid4()
         self.store = store
         self.queue: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=128)
+        self.confirmations: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=64)
         self.ready = False
         self.transport = transport if transport is not None else MqttTransport("center")
 
@@ -66,16 +67,22 @@ class Ingest:
                 SAMPLES.labels("rejected").inc()
             return
         try:
-            self.queue.put_nowait((msg.topic, msg.payload, msg.received_at))
+            pending = self.confirmations if msg.topic.startswith(PREFIX + "/") else self.queue
+            pending.put_nowait((msg.topic, msg.payload, msg.received_at))
             DEPTH.set(self.queue.qsize())
         except Full:
-            SAMPLES.labels("queue_full").inc()
+            SAMPLES.labels(
+                "confirmation_queue_full" if pending is self.confirmations else "queue_full"
+            ).inc()
 
     def process_one(self) -> None:
         try:
-            channel, raw, received = self.queue.get(timeout=0.25)
+            channel, raw, received = self.confirmations.get_nowait()
         except Empty:
-            return
+            try:
+                channel, raw, received = self.queue.get(timeout=0.25)
+            except Empty:
+                return
         DEPTH.set(self.queue.qsize())
         try:
             if channel.startswith(observation_topic("")):

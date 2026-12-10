@@ -1,5 +1,5 @@
 {
-  "at_utc": "2026-12-10T00:05:01.591021+00:00",
+  "at_utc": "2026-12-10T00:10:17.542204+00:00",
   "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
   "logical_cpus": 3,
   "python": "3.12.14",
@@ -28,22 +28,22 @@
       "duplicate_publish_attempts_accepted_by_client": 1,
       "reordered_attempts_accepted_by_client": 1,
       "receive_latency_ms": {
-        "p50": 1.525,
-        "p95": 504.21,
-        "p99": 504.21
+        "p50": 1.748,
+        "p95": 501.376,
+        "p99": 501.376
       },
-      "cpu_percent_center_and_generators": 1.32,
-      "max_rss_kib_process": 51288,
+      "cpu_percent_center_and_generators": 1.69,
+      "max_rss_kib_process": 51828,
       "broker_sample_after_trial": {
-        "BlockIO": "542MB / 248MB",
-        "CPUPerc": "20.96%",
-        "Container": "ofn-benchmark-3f02d19a6e",
-        "ID": "4c34f6513910",
-        "MemPerc": "11.96%",
-        "MemUsage": "980MiB / 8GiB",
-        "Name": "ofn-benchmark-3f02d19a6e",
+        "BlockIO": "567MB / 437MB",
+        "CPUPerc": "42.57%",
+        "Container": "ofn-benchmark-46638b2e28",
+        "ID": "250690c309b2",
+        "MemPerc": "12.07%",
+        "MemUsage": "989.1MiB / 8GiB",
+        "Name": "ofn-benchmark-46638b2e28",
         "NetIO": "17.1kB / 18.3kB",
-        "PIDs": "242"
+        "PIDs": "245"
       },
       "database_growth_bytes": 12288,
       "projection_reopen_matches": true,
@@ -61,29 +61,29 @@
         "duplicate": 10
       },
       "stored_out_of_order": 10,
-      "storage_throughput_per_s": 19.999,
+      "storage_throughput_per_s": 20.0,
       "missing_original_fraction": 0.0,
       "duplicate_publish_attempts_accepted_by_client": 10,
       "reordered_attempts_accepted_by_client": 10,
       "receive_latency_ms": {
-        "p50": 3.532,
-        "p95": 504.305,
-        "p99": 504.448
+        "p50": 3.752,
+        "p95": 505.615,
+        "p99": 506.252
       },
-      "cpu_percent_center_and_generators": 5.54,
-      "max_rss_kib_process": 53592,
+      "cpu_percent_center_and_generators": 5.04,
+      "max_rss_kib_process": 54388,
       "broker_sample_after_trial": {
-        "BlockIO": "542MB / 256MB",
-        "CPUPerc": "22.31%",
-        "Container": "ofn-benchmark-3f02d19a6e",
-        "ID": "4c34f6513910",
-        "MemPerc": "12.25%",
-        "MemUsage": "1003MiB / 8GiB",
-        "Name": "ofn-benchmark-3f02d19a6e",
+        "BlockIO": "567MB / 446MB",
+        "CPUPerc": "34.85%",
+        "Container": "ofn-benchmark-46638b2e28",
+        "ID": "250690c309b2",
+        "MemPerc": "12.10%",
+        "MemUsage": "991.2MiB / 8GiB",
+        "Name": "ofn-benchmark-46638b2e28",
         "NetIO": "148kB / 159kB",
-        "PIDs": "259"
+        "PIDs": "246"
       },
-      "database_growth_bytes": 110592,
+      "database_growth_bytes": 122880,
       "projection_reopen_matches": true,
       "web_update_ms": null
     },
@@ -99,29 +99,29 @@
         "duplicate": 50
       },
       "stored_out_of_order": 50,
-      "storage_throughput_per_s": 99.997,
+      "storage_throughput_per_s": 99.998,
       "missing_original_fraction": 0.0,
       "duplicate_publish_attempts_accepted_by_client": 50,
       "reordered_attempts_accepted_by_client": 50,
       "receive_latency_ms": {
-        "p50": 6.275,
-        "p95": 516.805,
-        "p99": 527.236
+        "p50": 8.472,
+        "p95": 522.981,
+        "p99": 535.974
       },
-      "cpu_percent_center_and_generators": 21.13,
-      "max_rss_kib_process": 62552,
+      "cpu_percent_center_and_generators": 22.45,
+      "max_rss_kib_process": 63452,
       "broker_sample_after_trial": {
-        "BlockIO": "542MB / 292MB",
-        "CPUPerc": "6.64%",
-        "Container": "ofn-benchmark-3f02d19a6e",
-        "ID": "4c34f6513910",
-        "MemPerc": "12.13%",
-        "MemUsage": "993.9MiB / 8GiB",
-        "Name": "ofn-benchmark-3f02d19a6e",
-        "NetIO": "782kB / 848kB",
-        "PIDs": "244"
+        "BlockIO": "567MB / 487MB",
+        "CPUPerc": "164.74%",
+        "Container": "ofn-benchmark-46638b2e28",
+        "ID": "250690c309b2",
+        "MemPerc": "14.19%",
+        "MemUsage": "1.135GiB / 8GiB",
+        "Name": "ofn-benchmark-46638b2e28",
+        "NetIO": "781kB / 851kB",
+        "PIDs": "268"
       },
-      "database_growth_bytes": 552960,
+      "database_growth_bytes": 606208,
       "projection_reopen_matches": true,
       "web_update_ms": null
     },
@@ -131,36 +131,36 @@
       "duration_s": 5.0,
       "original_offers": 1000,
       "original_accepted_by_client": 1000,
-      "stored_unique": 909,
+      "stored_unique": 582,
       "ingest_outcomes": {
-        "committed": 909,
-        "duplicate": 61,
-        "queue_full": 130
+        "committed": 582,
+        "duplicate": 19,
+        "queue_full": 499
       },
-      "stored_out_of_order": 71,
-      "storage_throughput_per_s": 181.795,
-      "missing_original_fraction": 0.091,
+      "stored_out_of_order": 54,
+      "storage_throughput_per_s": 116.398,
+      "missing_original_fraction": 0.418,
       "duplicate_publish_attempts_accepted_by_client": 100,
       "reordered_attempts_accepted_by_client": 100,
       "receive_latency_ms": {
-        "p50": 9.424,
-        "p95": 527.973,
-        "p99": 557.306
+        "p50": 6.64,
+        "p95": 567.558,
+        "p99": 572.32
       },
-      "cpu_percent_center_and_generators": 33.76,
-      "max_rss_kib_process": 74732,
+      "cpu_percent_center_and_generators": 32.2,
+      "max_rss_kib_process": 75136,
       "broker_sample_after_trial": {
-        "BlockIO": "542MB / 358MB",
-        "CPUPerc": "17.43%",
-        "Container": "ofn-benchmark-3f02d19a6e",
-        "ID": "4c34f6513910",
-        "MemPerc": "12.27%",
-        "MemUsage": "1006MiB / 8GiB",
-        "Name": "ofn-benchmark-3f02d19a6e",
+        "BlockIO": "567MB / 536MB",
+        "CPUPerc": "55.14%",
+        "Container": "ofn-benchmark-46638b2e28",
+        "ID": "250690c309b2",
+        "MemPerc": "12.60%",
+        "MemUsage": "1.008GiB / 8GiB",
+        "Name": "ofn-benchmark-46638b2e28",
         "NetIO": "2.03MB / 2.22MB",
-        "PIDs": "243"
+        "PIDs": "247"
       },
-      "database_growth_bytes": 995328,
+      "database_growth_bytes": 741376,
       "projection_reopen_matches": true,
       "web_update_ms": null
     }

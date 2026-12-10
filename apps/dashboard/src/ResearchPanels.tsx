@@ -311,6 +311,12 @@ export function LabPanel({ operator }: { operator: boolean }) {
     </section>
   );
 }
+type Risk = {
+  id: number;
+  device_id: string;
+  recorded_at: string;
+  assessment: { state: string; findings: { code: string }[] };
+};
 type Observation = {
   observation_id: string;
   station_id: string;
@@ -321,6 +327,7 @@ type Observation = {
   quality: string;
 };
 export function ReplayPanel() {
+  const [risks, setRisks] = useState<Risk[]>([]);
   const [events, setEvents] = useState<Device[]>([]),
     [observations, setObservations] = useState<Observation[]>([]),
     [error, setError] = useState(false);
@@ -332,13 +339,15 @@ export function ReplayPanel() {
         const responses = await Promise.all([
           fetch("/api/v1/events", options),
           fetch("/api/v1/observations", options),
+          fetch("/api/v1/navigation/events", options),
         ]);
         if (responses.some((r) => !r.ok)) throw Error();
-        const [history, records] = await Promise.all(
+        const [history, records, riskEvents] = await Promise.all(
           responses.map((r) => r.json()),
         );
         setEvents(history);
         setObservations(records);
+        setRisks(riskEvents);
       } catch {
         if (!abort.signal.aborted) setError(true);
       }
@@ -350,6 +359,15 @@ export function ReplayPanel() {
     <section className="panel research">
       <h2>事件回放</h2>
       {error && <p role="alert">历史服务不可用</p>}
+      <h3>导航状态变化</h3>
+      <ul>
+        {risks.slice(0, 12).map((r) => (
+          <li key={r.id}>
+            {r.recorded_at} · {r.device_id} · {r.assessment.state} ·{" "}
+            {r.assessment.findings.map((f) => f.code).join(", ")}
+          </li>
+        ))}
+      </ul>
       <h3>近期原始遥测</h3>
       <ul>
         {events.slice(0, 25).map((d) => (
@@ -373,28 +391,71 @@ export function ReplayPanel() {
 }
 
 export function VideoPanel({ device, now }: { device: Device; now: number }) {
-  const [anchor] = useState(() => Date.parse(device.captured_at));
   const [seconds, setSeconds] = useState(0);
+  const [clips, setClips] = useState<Device[]>([]);
+  const [playback, setPlayback] = useState(0);
+  const [error, setError] = useState("");
+  const [anchor, setAnchor] = useState(() => Date.parse(device.captured_at));
   const frameAt = anchor + seconds * 1000;
-  const skew = (frameAt - Date.parse(device.captured_at)) / 1000;
+  const nearest = clips.reduce<Device | null>(
+    (best, row) =>
+      !best ||
+      Math.abs(Date.parse(row.captured_at) - frameAt) <
+        Math.abs(Date.parse(best.captured_at) - frameAt)
+        ? row
+        : best,
+    null,
+  );
+  const reference = nearest ?? device;
+  const skew = (frameAt - Date.parse(reference.captured_at)) / 1000;
+  async function loadHistory() {
+    try {
+      const r = await fetch(
+        "/api/v1/events?device_id=" + encodeURIComponent(device.device_id),
+      );
+      if (!r.ok) throw Error();
+      const history = ((await r.json()) as Device[]).filter(
+        (row) =>
+          row.clock_quality !== "unknown" &&
+          row.generation === device.generation,
+      );
+      const beginning = history.at(-1);
+      if (!beginning) throw Error();
+      setClips(history);
+      setAnchor(Date.parse(beginning.captured_at));
+      setSeconds(0);
+      setPlayback((value) => value + 1);
+      setError("");
+    } catch {
+      setError("该设备暂无可对齐的遥测记录。");
+    }
+  }
   return (
     <section className="panel research">
       <h2>合成视频观察</h2>
       <video
+        key={playback}
         controls
         preload="metadata"
         src="/fixtures/synthetic-video.webm"
         onTimeUpdate={(e) => setSeconds(e.currentTarget.currentTime)}
       />
-      <p>来源为测试图样 · 帧时间 {new Date(frameAt).toISOString()}</p>
+      <button onClick={() => void loadHistory()}>与近期遥测回放对齐</button>
+      {error && <p role="alert">{error}</p>}
       <p>
-        遥测源 {device.device_id} ·{" "}
-        {device.clock_quality === "unknown"
+        测试图样 · 帧时间 {new Date(frameAt).toISOString()} ·{" "}
+        {now - frameAt > 5000
+          ? "帧数据陈旧"
+          : "帧龄 " + Math.max(0, (now - frameAt) / 1000).toFixed(1) + " s"}
+      </p>
+      <p>
+        遥测源 {reference.device_id} · 序号 {reference.sequence} ·{" "}
+        {reference.clock_quality === "unknown"
           ? "对齐未知"
           : Math.abs(skew) > 1
-            ? "与当前遥测不同步"
-            : "与当前遥测时间相近"}{" "}
-        · 帧龄 {Math.max(0,(now - frameAt) / 1000).toFixed(1)} s
+            ? "时间不一致"
+            : "采样时间相近"}{" "}
+        · 偏差 {skew.toFixed(2)} s
       </p>
     </section>
   );

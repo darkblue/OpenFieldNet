@@ -10,7 +10,14 @@ from ofn_protocol.operations import Action, Aircraft, Command, Fault, Patrol, Re
 
 
 def transition(state: Patrol, action: Action) -> Patrol:
-    if action in ("link_outage", "position_jump", "time_discontinuity", "missing_position"):
+    if action in (
+        "link_outage",
+        "position_jump",
+        "time_discontinuity",
+        "missing_position",
+        "gnss_degraded",
+        "sensor_inconsistent",
+    ):
         if state.fault:
             raise ValueError("clear_existing_fault")
         return Patrol(phase="paused", mode=state.mode, fault=action)
