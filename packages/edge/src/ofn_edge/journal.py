@@ -66,15 +66,22 @@ class Journal:
                 if existing[0] != payload:
                     raise ValueError("Conflicting journal record")
                 return True
-            if self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] >= limit:
+            to_remove = self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] - limit + 1
+            if to_remove > 0:
                 retention = "AND stored_at <= ?" if retention_before is not None else ""
-                args = (retention_before,) if retention_before is not None else ()
-                removed = self.db.execute(
-                    f"DELETE FROM {table} WHERE rowid=(SELECT rowid FROM {table} "
-                    f"WHERE confirmed=1 {retention} ORDER BY rowid LIMIT 1)",
-                    args,
+                params = (
+                    (retention_before, to_remove) if retention_before is not None else (to_remove,)
                 )
-                if not removed.rowcount:
+                eligible = f"SELECT rowid FROM {table} WHERE confirmed=1 {retention} ORDER BY rowid LIMIT ?"
+                # A lowered quota can require removing more than one row. If there
+                # are too few eligible rows, leave the entire old archive intact.
+                self.db.execute(
+                    f"WITH eligible AS MATERIALIZED ({eligible}) DELETE FROM {table} "
+                    "WHERE rowid IN eligible AND (SELECT count(*) FROM eligible) = ?",
+                    (*params, to_remove),
+                )
+                # SQLite reports -1 for a DELETE with a CTE; changes() counts that statement.
+                if self.db.execute("SELECT changes()").fetchone()[0] != to_remove:
                     return False
             self.db.execute(
                 f"INSERT INTO {table}(id,payload,confirmed) VALUES (?,?,?)",

@@ -297,6 +297,31 @@ def test_runtime_storage_limits_and_keep_oversize_metadata(tmp_path):
     restored.close()
 
 
+def test_lowered_journal_quota_keeps_pending_and_prunes_atomically(tmp_path):
+    from ofn_edge.journal import RuntimeJournal
+
+    path = tmp_path / "edge.db"
+    at = "2026-01-01T00:00:00+00:00"
+    with_store = RuntimeJournal(path, 4, 0)
+    ids = [str(uuid4()) for _ in range(5)]
+    for key in ids[:4]:
+        assert with_store.write(key, "{}", "mqtt", at)
+    with_store.confirm(ids[0])
+    with_store.close()
+
+    smaller = RuntimeJournal(path, 2, 0)
+    try:
+        assert not smaller.write(ids[4], "{}", "local", at)
+        assert smaller.stats()["records"] == 4
+        smaller.confirm(ids[1])
+        smaller.confirm(ids[2])
+        assert smaller.write(ids[4], "{}", "local", at)
+        assert smaller.stats()["records"] == 2
+        assert smaller.records("events", 2, pending=True) == [(ids[3], "{}")]
+    finally:
+        smaller.close()
+
+
 def test_stationary_nmea_readonly_pty_and_disconnect():
     import tty
 
