@@ -1,0 +1,39 @@
+{
+  "scenario_id": "S05",
+  "name": "中心暂时不可用（全部上行中断）",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310,
+        "outages": [
+          {
+            "start_s": 3,
+            "duration_s": 6
+          }
+        ]
+      }
+    },
+    {
+      "node_id": "fixed-one",
+      "device_id": "station-fixed-01",
+      "kind": "fixed_station",
+      "hz": 1,
+      "longitude_deg": -0.003,
+      "network": {
+        "outages": [
+          {
+            "start_s": 3,
+            "duration_s": 6
+          }
+        ]
+      }
+    }
+  ],
+  "faults": []
+}

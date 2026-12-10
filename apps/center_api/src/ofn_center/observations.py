@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from ofn_protocol.observation import StationObservation
 from sqlalchemy import JSON, Column, String, Table, select
 
@@ -14,6 +16,7 @@ observations = Table(
 
 
 def insert_observation(store, observation: StationObservation) -> bool:
+    observation = observation.model_copy(update={"receive_timestamp": datetime.now(UTC)})
     stmt = store.upsert(observations).values(
         id=str(observation.observation_id),
         observed_at=observation.observed_at.isoformat(),

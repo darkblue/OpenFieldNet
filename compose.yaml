@@ -96,6 +96,8 @@ services:
       - ./.local/certs/sim-03:/certs/sim-03:ro
   simulation-controller:
     image: openfieldnet-runtime:dev
+    environment:
+      OFN_GIT_COMMIT: ${OFN_GIT_COMMIT:-unknown}
     depends_on:
       api: {condition: service_started}
     command: ["python", "-m", "ofn_simulator.lab"]

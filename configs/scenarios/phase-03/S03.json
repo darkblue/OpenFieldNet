@@ -1,0 +1,21 @@
+{
+  "scenario_id": "S03",
+  "name": "重复和乱序",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310,
+        "duplicate": 0.45,
+        "reorder": 0.5,
+        "reorder_hold_ms": 1600
+      }
+    }
+  ],
+  "faults": []
+}

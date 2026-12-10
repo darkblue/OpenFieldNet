@@ -2,11 +2,11 @@
 
 import json
 import os
-import platform
-from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from uuid import UUID
 
+from .experiments import ExperimentArchive, export_csv
 from .scenario import Scenario, SimulationController
 
 
@@ -28,22 +28,37 @@ class Lab(HTTPServer):
         super().__init__(("0.0.0.0", 8200), Handler)
         self.template = Scenario.model_validate_json(Path("/scenario.json").read_text())
         directory = Path(os.getenv("OFN_SIM_STATE", "/state"))
-        self.checkpoint = directory / "scenario-checkpoint.json"
-        self.controller = (
-            restore(json.loads(self.checkpoint.read_text()))
-            if self.checkpoint.exists()
-            else SimulationController(self.template)
-        )
+        self.archive = ExperimentArchive(directory / "experiments.db")
+        saved = self.archive.active()
+        checkpoint = directory / "scenario-checkpoint.json"
+        if not saved and checkpoint.exists():
+            self.controller = restore(json.loads(checkpoint.read_text()))
+        else:
+            self.controller = restore(saved) if saved else SimulationController(self.template)
+        self.saved = saved if saved else self.archive.create(self.controller)
 
     def report(self) -> dict:
-        return self.controller.report() | {
-            "recorded_at": datetime.now(UTC).isoformat(),
-            "environment": {"platform": platform.platform(), "python": platform.python_version()},
-            "scope": "isolated synthetic packet experiment",
+        return {
+            k: v
+            for k, v in self.saved.items()
+            if k
+            not in {
+                "world",
+                "station_observations",
+                "navigation",
+                "communication",
+                "reported_positions",
+            }
         }
 
     def dispatch(self, action: str, data: dict) -> dict:
+        fresh = action in {"load", "reset", "duplicate"}
         match action:
+            case "duplicate":
+                copy = self.archive.load(UUID(data["experiment_id"]))
+                if copy is None:
+                    raise ValueError("unknown experiment")
+                self.controller = SimulationController(Scenario.model_validate(copy["config"]))
             case "load":
                 self.controller = SimulationController(Scenario.model_validate(data))
             case "reset":
@@ -58,11 +73,16 @@ class Lab(HTTPServer):
                 self.controller.advance(float(data["target_s"]))
             case _:
                 raise ValueError("unknown action")
-        report = self.report()
-        temporary = self.checkpoint.with_suffix(".tmp")
-        temporary.write_text(json.dumps(report) + "\n")
-        temporary.replace(self.checkpoint)
-        return report
+        if fresh:
+            self.saved = self.archive.create(self.controller)
+        else:
+            self.saved = self.archive.save(
+                self.controller,
+                UUID(self.saved["experiment_id"]),
+                self.saved["created_at"],
+                self.saved["environment"],
+            )
+        return self.report()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -81,10 +101,26 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self) -> None:
-        if self.path not in ("/state", "/healthz"):
+        if self.path == "/healthz":
+            self.reply(200, {"status": "ok"})
+        elif self.path == "/state":
+            self.reply(200, self.server.report())
+        elif self.path == "/experiments":
+            self.reply(200, {"experiments": self.server.archive.list()})
+        elif self.path.startswith("/experiments/"):
+            parts = self.path.split("/")
+            try:
+                report = self.server.archive.load(UUID(parts[2]))
+            except ValueError:
+                report = None
+            if report is None or (len(parts) != 3 and parts[3:] != ["csv"]):
+                self.reply(404, {"status": "unknown_experiment"})
+            elif len(parts) == 4:
+                self.reply(200, {"csv": export_csv(report)})
+            else:
+                self.reply(200, report)
+        else:
             self.reply(404, {"status": "unknown_path"})
-            return
-        self.reply(200, self.server.report())
 
     def do_POST(self) -> None:
         try:

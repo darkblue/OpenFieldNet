@@ -1,0 +1,18 @@
+{
+  "scenario_id": "S10",
+  "name": "地形数据缺失",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310
+      }
+    }
+  ],
+  "faults": []
+}

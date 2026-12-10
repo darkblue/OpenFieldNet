@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ExperimentArchive } from "./ExperimentArchive";
 import { age, type Device, type Snapshot } from "./feed";
 
 export function NetworkPanel({
@@ -48,7 +49,7 @@ export function NetworkPanel({
             <th>节点</th>
             <th>模拟路径</th>
             <th>遥测龄</th>
-            <th>最近传输延迟</th>
+            <th>发送至接收时差（时钟未验证）</th>
           </tr>
         </thead>
         <tbody>
@@ -188,6 +189,8 @@ export function TerrainPanel() {
 
 type LabState = {
   state: string;
+  experiment_id: string;
+  recorded_at: string;
   simulation_time_s: number;
   config: {
     name: string;
@@ -217,7 +220,7 @@ export function LabPanel({ operator }: { operator: boolean }) {
       const data = await r.json();
       setResult(data);
       setMessage("");
-      if (!action || action === "load")
+      if (!action || action === "load" || action === "duplicate")
         setDraft(JSON.stringify(data.config, null, 2));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "场景服务不可用");
@@ -237,78 +240,85 @@ export function LabPanel({ operator }: { operator: boolean }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="panel research">
-      <h2>仿真实验室</h2>
-      <p>
-        独立的合成数据包实验 · {result?.state ?? "等待控制器"} · 模拟时间{" "}
-        {result?.simulation_time_s ?? 0} s
-      </p>
-      {message && <p role="alert">{message}</p>}
-      {operator && result && (
-        <div className="research-actions">
-          {Object.entries({
-            start: "启动 / 恢复",
-            pause: "暂停",
-            reset: "重置",
-            end: "结束",
-          }).map(([action, label]) => (
-            <button key={action} onClick={() => void request(action)}>
-              {label}
-            </button>
-          ))}
-          <button
-            disabled={result.state !== "running"}
-            onClick={() =>
-              void request("advance", {
-                target_s: Math.min(
-                  result.simulation_time_s + 1,
-                  result.config.duration_s,
-                ),
-              })
-            }
-          >
-            推进 1 秒
-          </button>
-          <button
-            disabled={result.state !== "running"}
-            onClick={() =>
-              void request("advance", { target_s: result.config.duration_s })
-            }
-          >
-            推进至结束
-          </button>
-        </div>
-      )}
-      {result && (
-        <>
-          <button onClick={save}>导出实验结果</button>
-          <details>
-            <summary>场景配置与节点</summary>
-            <textarea
-              aria-label="场景 JSON"
-              rows={11}
-              value={draft}
-              readOnly={!operator}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            {operator && (
-              <button
-                onClick={() => {
-                  try {
-                    void request("load", JSON.parse(draft));
-                  } catch {
-                    setMessage("JSON 格式无效");
-                  }
-                }}
-              >
-                加载场景
+    <>
+      <section className="panel research">
+        <h2>仿真实验室</h2>
+        <p>
+          独立的合成数据包实验 · {result?.state ?? "等待控制器"} · 模拟时间{" "}
+          {result?.simulation_time_s ?? 0} s
+        </p>
+        {message && <p role="alert">{message}</p>}
+        {operator && result && (
+          <div className="research-actions">
+            {Object.entries({
+              start: "启动 / 恢复",
+              pause: "暂停",
+              reset: "重置",
+              end: "结束",
+            }).map(([action, label]) => (
+              <button key={action} onClick={() => void request(action)}>
+                {label}
               </button>
-            )}
-          </details>
-          <pre>{JSON.stringify(result.nodes, null, 2)}</pre>
-        </>
-      )}
-    </section>
+            ))}
+            <button
+              disabled={result.state !== "running"}
+              onClick={() =>
+                void request("advance", {
+                  target_s: Math.min(
+                    result.simulation_time_s + 1,
+                    result.config.duration_s,
+                  ),
+                })
+              }
+            >
+              推进 1 秒
+            </button>
+            <button
+              disabled={result.state !== "running"}
+              onClick={() =>
+                void request("advance", { target_s: result.config.duration_s })
+              }
+            >
+              推进至结束
+            </button>
+          </div>
+        )}
+        {result && (
+          <>
+            <button onClick={save}>导出实验结果</button>
+            <details>
+              <summary>场景配置与节点</summary>
+              <textarea
+                aria-label="场景 JSON"
+                rows={11}
+                value={draft}
+                readOnly={!operator}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              {operator && (
+                <button
+                  onClick={() => {
+                    try {
+                      void request("load", JSON.parse(draft));
+                    } catch {
+                      setMessage("JSON 格式无效");
+                    }
+                  }}
+                >
+                  加载场景
+                </button>
+              )}
+            </details>
+            <pre>{JSON.stringify(result.nodes, null, 2)}</pre>
+          </>
+        )}
+      </section>
+      <ExperimentArchive
+        revision={result?.recorded_at ?? ""}
+        operator={operator}
+        onDuplicate={(id) => void request("duplicate", { experiment_id: id })}
+      />
+    </>
   );
 }
 type Risk = {

@@ -227,7 +227,7 @@ def create_app() -> FastAPI:
     @app.post("/api/v1/lab/{action}")
     def lab_action(
         request: Request,
-        action: Literal["start", "pause", "end", "reset", "advance", "load"],
+        action: Literal["start", "pause", "end", "reset", "advance", "load", "duplicate"],
         body: dict,
     ):
         require(request)
@@ -237,6 +237,26 @@ def create_app() -> FastAPI:
         ):
             raise HTTPException(403, "insufficient_grant")
         return lab_call(action, body)
+
+    @app.get("/api/v1/lab/experiments")
+    def experiment_list(request: Request):
+        require(request)
+        return lab_call("experiments")
+
+    @app.get("/api/v1/lab/experiments/{identifier}")
+    def experiment_detail(request: Request, identifier: UUID):
+        require(request)
+        return lab_call(f"experiments/{identifier}")
+
+    @app.get("/api/v1/lab/experiments/{identifier}/csv")
+    def experiment_csv(request: Request, identifier: UUID):
+        require(request)
+        result = lab_call(f"experiments/{identifier}/csv")
+        return Response(
+            result["csv"],
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{identifier}.csv"'},
+        )
 
     @app.get("/api/v1/terrain/{route}")
     def terrain(route: str, request: Request):
@@ -285,6 +305,8 @@ def create_app() -> FastAPI:
                 "station_position": station["position"],
                 "position_uncertainty_m": station["position"]["accuracy_m"],
                 "source": "manual",
+                "observation_type": "manual_note",
+                "observer_position_quality": "reported",
                 "quality": "reported",
                 "station_session_id": station["session_id"],
                 "note": body.note,
