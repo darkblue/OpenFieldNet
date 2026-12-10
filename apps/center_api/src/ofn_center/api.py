@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 
 from anyio import CapacityLimiter
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from ofn_mavlink.backends import ARDU, PX4, SITLSource
 from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
 from ofn_transport.mqtt import MqttTransport
@@ -88,19 +89,28 @@ def create_app() -> FastAPI:
         app.state.operations = Operations(store.engine)
         ingest = Ingest(store, app.state.operations)
         app.state.ingest = ingest
-        capture = Capture(
-            store.engine,
-            MqttTransport(
-                "mavlink-center",
-                host=host,
-                port=int(os.getenv("OFN_SITL_MQTT_PORT", "8883")),
-                certs=os.environ["OFN_SITL_CERTS"],
+
+        def capture_for(source: SITLSource, env: str) -> Capture:
+            host = os.getenv(f"OFN_{env}_BROKER")
+            transport = (
+                MqttTransport(
+                    "mavlink-center",
+                    host=host,
+                    port=int(os.getenv(f"OFN_{env}_MQTT_PORT", "8883")),
+                    certs=os.environ[f"OFN_{env}_CERTS"],
+                )
+                if host
+                else None
             )
-            if (host := os.getenv("OFN_SITL_BROKER"))
-            else None,
-        )
-        app.state.mavlink = capture
-        capture.start()
+            return Capture(store.engine, transport, source)
+
+        captures = {
+            PX4.identity: capture_for(PX4, "SITL"),
+            ARDU.identity: capture_for(ARDU, "ARDU"),
+        }
+        app.state.captures = captures
+        for capture in captures.values():
+            capture.start()
         task = asyncio.create_task(ingest.run())
         try:
             yield
@@ -108,7 +118,8 @@ def create_app() -> FastAPI:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-            await asyncio.to_thread(capture.stop)
+            for capture in captures.values():
+                await asyncio.to_thread(capture.stop)
             store.engine.dispose()
 
     app = FastAPI(
@@ -231,18 +242,19 @@ def create_app() -> FastAPI:
         return snapshot(request.cookies.get(OP_COOKIE))
 
     @app.get("/api/v1/mavlink/live")
-    def mavlink_live(request: Request):
+    def mavlink_live(request: Request, source: Literal["px4-sih", "arducopter"] = "px4-sih"):
         require(request)
-        return app.state.mavlink.summary()
+        return app.state.captures[source].summary()
 
     @app.get("/api/v1/mavlink/history")
     def mavlink_history(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         before: Annotated[int | None, Query(ge=1)] = None,
+        source: Literal["px4-sih", "arducopter"] = "px4-sih",
     ):
         require(request)
-        rows = app.state.mavlink.history(limit, before)
+        rows = app.state.captures[source].history(limit, before)
         return {
             "mode": "REPLAY",
             "frames": rows,

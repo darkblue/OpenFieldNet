@@ -1,0 +1,13 @@
+user arducopter
+topic write ofn/v1/mavlink/arducopter/raw
+topic write ofn/v1/mavlink/arducopter/ingress
+
+user mavlink-center
+topic read ofn/v1/mavlink/arducopter/raw
+topic read ofn/v1/mavlink/arducopter/ingress
+
+user gcs-gateway
+topic read ofn/v1/mavlink/arducopter/raw
+
+user health
+topic read ofn/v1/health

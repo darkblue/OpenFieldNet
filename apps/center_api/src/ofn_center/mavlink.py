@@ -8,11 +8,23 @@ from threading import Event, Lock, Thread
 from typing import Literal
 from uuid import UUID, uuid4
 
-from ofn_mavlink.frames import RAW_TOPIC, SOURCE, STATUS_TOPIC, decode_frame, normalize
+from ofn_mavlink.backends import PX4, SITLSource
+from ofn_mavlink.frames import decode_frame, normalize
 from ofn_transport import Frame, Transport
 from prometheus_client import Counter as Metric
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, BigInteger, Column, Integer, LargeBinary, String, Table, delete, select
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Column,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Table,
+    delete,
+    select,
+)
 from sqlalchemy.engine import Engine, RowMapping
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -31,6 +43,7 @@ frames = Table(
     "mavlink_frames",
     metadata,
     Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True),
+    Column("source", String(32), nullable=False, server_default="px4-sih"),
     Column("session_id", String(36), nullable=False),
     Column("received_at", String(40), nullable=False),
     Column("message_type", String(32), nullable=False),
@@ -39,11 +52,14 @@ frames = Table(
     Column("telemetry", JSON, nullable=False),
 )
 
+Index("ix_mavlink_frames_source_id", frames.c.source, frames.c.id)
+
 
 class LinkStatus(BaseModel):
     session_id: UUID
     state: Literal["STARTING", "RUNNING", "STALE", "STOPPING", "STOPPED", "FAILED"]
-    px4_version: str = Field(max_length=30)
+    px4_version: str | None = Field(default=None, max_length=30)
+    firmware_version: str | None = Field(default=None, max_length=30)
     capabilities: dict[str, str | bool] = Field(max_length=16)
     counts: dict[str, int] = Field(max_length=16)
 
@@ -51,7 +67,7 @@ class LinkStatus(BaseModel):
 def archive_row(row: RowMapping) -> dict:
     return {
         "id": row["id"],
-        "source": SOURCE,
+        "source": row["source"],
         "session_id": row["session_id"],
         "type": row["message_type"],
         "received_at": row["received_at"],
@@ -62,7 +78,8 @@ def archive_row(row: RowMapping) -> dict:
 
 
 class Capture:
-    def __init__(self, engine: Engine, transport: Transport | None):
+    def __init__(self, engine: Engine, transport: Transport | None, source: SITLSource = PX4):
+        self.source = source
         self.engine = engine
         self.transport = transport
         self.queue: Queue[tuple[UUID, Frame]] = Queue(QUEUE_SIZE)
@@ -82,7 +99,11 @@ class Capture:
 
     def start(self) -> None:
         if self.transport:
-            self.transport.start([(RAW_TOPIC, 0), (STATUS_TOPIC, 0)], self.enqueue, self.connected)
+            self.transport.start(
+                [(self.source.raw_topic, 0), (self.source.status_topic, 0)],
+                self.enqueue,
+                self.connected,
+            )
             self.thread.start()
 
     def stop(self) -> None:
@@ -106,7 +127,10 @@ class Capture:
             if not self.ready or frame.retained or frame.replayed:
                 self.outcome("rejected")
                 return
-            if frame.topic not in (RAW_TOPIC, STATUS_TOPIC) or len(frame.payload) > 4096:
+            if (
+                frame.topic not in (self.source.raw_topic, self.source.status_topic)
+                or len(frame.payload) > 4096
+            ):
                 self.outcome("rejected")
                 return
             try:
@@ -116,7 +140,7 @@ class Capture:
 
     def _consume(self, frame: Frame) -> dict | None:
         try:
-            if frame.topic == STATUS_TOPIC:
+            if frame.topic == self.source.status_topic:
                 status = LinkStatus.model_validate_json(frame.payload)
                 session = str(status.session_id)
                 if session != self.session:
@@ -147,6 +171,7 @@ class Capture:
                 if len(self.unique) > 1024:
                     self.unique.popitem(last=False)
             return {
+                "source": self.source.identity,
                 "session_id": self.session,
                 "received_at": frame.received_at.isoformat(),
                 "message_type": raw.name,
@@ -160,7 +185,7 @@ class Capture:
                     "system_id": raw.system_id,
                     "component_id": raw.component_id,
                 },
-                "telemetry": normalize(raw),
+                "telemetry": normalize(raw, self.source.identity),
             }
         except ValueError:
             self.outcome("parse_error")
@@ -194,10 +219,18 @@ class Capture:
                 conn.execute(frames.insert(), rows)
                 # Trim by the actual retained row count, including any identity-sequence gaps.
                 cutoff = conn.scalar(
-                    select(frames.c.id).order_by(frames.c.id.desc()).offset(CAPACITY).limit(1)
+                    select(frames.c.id)
+                    .where(frames.c.source == self.source.identity)
+                    .order_by(frames.c.id.desc())
+                    .offset(CAPACITY)
+                    .limit(1)
                 )
                 if cutoff is not None:
-                    conn.execute(delete(frames).where(frames.c.id <= cutoff))
+                    conn.execute(
+                        delete(frames).where(
+                            frames.c.id <= cutoff, frames.c.source == self.source.identity
+                        )
+                    )
         except SQLAlchemyError:
             LOG.exception("SITL archive batch failed")
             with self.lock:
@@ -242,7 +275,7 @@ class Capture:
             return {
                 "mode": "SITL",
                 "enabled": self.transport is not None,
-                "source": SOURCE,
+                "source": self.source.identity,
                 "session_id": self.session,
                 "broker_connected": self.ready,
                 "status": self.status.model_dump(mode="json") if self.status else None,
@@ -269,7 +302,12 @@ class Capture:
             }
 
     def history(self, limit: int, before: int | None = None) -> list[dict]:
-        stmt = select(frames).order_by(frames.c.id.desc()).limit(limit)
+        stmt = (
+            select(frames)
+            .where(frames.c.source == self.source.identity)
+            .order_by(frames.c.id.desc())
+            .limit(limit)
+        )
         if before is not None:
             stmt = stmt.where(frames.c.id < before)
         with self.engine.connect() as conn:

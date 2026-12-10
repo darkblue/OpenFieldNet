@@ -1,5 +1,6 @@
 """Exercise the deployed authenticated SITL pipeline through the web entry point."""
 
+import argparse
 import http.cookiejar
 import json
 import os
@@ -11,6 +12,9 @@ BASE = "http://127.0.0.1:3000/api/v1"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", choices=("px4-sih", "arducopter"), default="px4-sih")
+    source = parser.parse_args().source
     with open(".env") as config:
         token = next(
             line.partition("=")[2].strip()
@@ -28,7 +32,7 @@ def main() -> None:
         try:
             with opener.open(login, timeout=3):
                 pass
-            with opener.open(BASE + "/mavlink/live", timeout=3) as response:
+            with opener.open(BASE + f"/mavlink/live?source={source}", timeout=3) as response:
                 live = json.load(response)
             if {"HEARTBEAT", "ATTITUDE"} <= {row["type"] for row in live["messages"]}:
                 break
@@ -38,7 +42,7 @@ def main() -> None:
     else:
         raise TimeoutError("No PX4 heartbeat and attitude observed by the Compose center")
 
-    with opener.open(BASE + "/mavlink/history", timeout=3) as response:
+    with opener.open(BASE + f"/mavlink/history?source={source}", timeout=3) as response:
         history = json.load(response)
     assert history["mode"] == "REPLAY"
     assert history["frames"] and all(

@@ -1,0 +1,75 @@
+name: Phase 5.1 ArduCopter SITL
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase-5-1-ardupilot.yml'
+      - 'compose.ardupilot.yaml'
+      - 'deployments/ardupilot.Dockerfile'
+      - 'packages/mavlink/**'
+      - 'apps/center_api/src/ofn_center/mavlink.py'
+permissions: {contents: read}
+jobs:
+  arducopter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - name: Prepare pinned ArduCopter SITL executable
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto libegl1 libgl1 libopengl0 libpulse0 libxcb-cursor0
+          uv sync --locked --all-packages
+          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+          mkdir -p /tmp/ofn-ardu-firmware /tmp/ofn-ardu-mavproxy /tmp/ofn-ardu-qgc
+          curl --retry 2 -fsSL https://firmware.ardupilot.org/Copter/stable-4.6.3/SITL_x86_64_linux_gnu/arducopter -o /tmp/ofn-ardu-firmware/arducopter
+          printf '%s\n' '7862662092edc2861fc03da3d6fb2f0136d1670e563ca324eb52c1a324d1e14b  /tmp/ofn-ardu-firmware/arducopter' | sha256sum --check
+          chmod +x /tmp/ofn-ardu-firmware/arducopter
+          cp configs/arducopter-defaults.parm /tmp/ofn-ardu-firmware/defaults.parm
+      - name: Verify raw ArduCopter through MQTT and MAVProxy
+        run: |
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- env OFN_ARDU_STATE=/tmp/ofn-ardu-mavproxy \
+              "$2/.venv/bin/python" "$2/scripts/check_sitl.py" --ardu-build /tmp/ofn-ardu-firmware \
+              --output /tmp/ofn-ardu-observed --restart
+          ' isolated "$USER" "$PWD"
+      - name: Verify QGroundControl vehicle discovery with ArduCopter
+        run: |
+          curl --retry 2 -fsSL https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage -o /tmp/ofn-qgc.AppImage
+          printf '%s\n' '9a47e4cf269d9e4f897f582f6b19aa7ebf1e9e67c9d68a532a45b541354bc344  /tmp/ofn-qgc.AppImage' | sha256sum --check
+          chmod +x /tmp/ofn-qgc.AppImage
+          (cd /tmp && ./ofn-qgc.AppImage --appimage-extract >/dev/null)
+          sudo unshare --net -- bash -ec '
+            ip link set lo up
+            exec runuser -u "$1" -- env OFN_ARDU_STATE=/tmp/ofn-ardu-qgc \
+              "$2/.venv/bin/python" "$2/scripts/check_sitl.py" --ardu-build /tmp/ofn-ardu-firmware \
+              --output /tmp/ofn-ardu-qgc-observed --qgc-app /tmp/squashfs-root/AppRun
+          ' isolated "$USER" "$PWD"
+      - name: Read diagnostics
+        if: failure()
+        run: |
+          for log in /tmp/ofn-ardu-*observed/*.log; do test ! -f "$log" || tail -50 "$log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arducopter-evidence
+          path: |
+            /tmp/ofn-ardu-*observed/result.json
+            /tmp/ofn-ardu-observed/*.tlog
+            /tmp/ofn-ardu-mavproxy/logs/*.BIN
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: make ardupilot
+      - run: python3 scripts/check_sitl_compose.py --source arducopter
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot logs --tail 30 api arducopter

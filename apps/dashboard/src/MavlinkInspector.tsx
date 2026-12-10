@@ -32,6 +32,7 @@ type Live = {
   status: {
     state: string;
     px4_version: string;
+    firmware_version?: string;
     counts: Record<string, number>;
   } | null;
   messages: LiveMessage[];
@@ -67,6 +68,19 @@ function TelemetryValues({ observation }: { observation: Message }) {
 }
 
 export function MavlinkInspector() {
+  const [source, setSource] = useState("px4-sih");
+  return (
+    <>
+      <label>仿真飞控 <select value={source} onChange={(event) => setSource(event.target.value)}>
+        <option value="px4-sih">PX4 SIH</option>
+        <option value="arducopter">ArduCopter</option>
+      </select></label>
+      <Inspector key={source} source={source} />
+    </>
+  );
+}
+
+function Inspector({ source }: { source: string }) {
   const [mode, setMode] = useState<"SITL" | "REPLAY">("SITL");
   const [live, setLive] = useState<Live | null>(null);
   const [selected, select] = useState("GLOBAL_POSITION_INT");
@@ -81,7 +95,7 @@ export function MavlinkInspector() {
     let timer: number;
     async function poll() {
       try {
-        setLive(await read<Live>("live", abort.signal));
+        setLive(await read<Live>("live?source=" + source, abort.signal));
         setError(false);
       } catch {
         if (!abort.signal.aborted) setError(true);
@@ -93,13 +107,13 @@ export function MavlinkInspector() {
       abort.abort();
       window.clearTimeout(timer);
     };
-  }, [mode]);
+  }, [mode, source]);
 
   useEffect(() => {
     if (mode !== "REPLAY") return;
     const abort = new AbortController();
     read<Page>(
-      "history?limit=50" + (before ? "&before=" + before : ""),
+      "history?limit=50&source=" + source + (before ? "&before=" + before : ""),
       abort.signal,
     )
       .then((data) => {
@@ -111,7 +125,7 @@ export function MavlinkInspector() {
         if (!abort.signal.aborted) setError(true);
       });
     return () => abort.abort();
-  }, [mode, before]);
+  }, [mode, before, source]);
 
   const entries = history?.frames ?? [];
   const frame = entries[index];
@@ -159,7 +173,7 @@ export function MavlinkInspector() {
       {mode === "SITL" && live && (
         <>
           <p>
-            {live.source} · PX4 {live.status?.px4_version ?? "—"} ·{" "}
+            {live.source} · {live.status?.firmware_version ?? live.status?.px4_version ?? "—"} ·{" "}
             {live.enabled
               ? live.online
                 ? live.status?.state

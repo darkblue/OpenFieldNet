@@ -4,9 +4,11 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from pymavlink.dialects.v20 import common  # type: ignore[import-untyped]
+from pymavlink.dialects.v20 import ardupilotmega  # type: ignore[import-untyped]
 
-SOURCE = "px4-sih"
+from .backends import PX4
+
+SOURCE = PX4.identity
 RAW_TOPIC = f"ofn/v1/mavlink/{SOURCE}/raw"
 STATUS_TOPIC = f"ofn/v1/mavlink/{SOURCE}/ingress"
 SYSTEM_ID = 1
@@ -26,6 +28,8 @@ TELEMETRY = frozenset(
         "EXTENDED_SYS_STATE",
         "HIGHRES_IMU",
         "STATUSTEXT",
+        "AHRS2",
+        "EKF_STATUS_REPORT",
     }
 )
 
@@ -75,7 +79,7 @@ class RawFrame:
 def decode_datagram(data: bytes) -> tuple[list[RawFrame], int]:
     # UDP datagrams may contain several frames. A partial datagram does not
     # change the parser state of any later datagram or peer.
-    parser = common.MAVLink(None)
+    parser = ardupilotmega.MAVLink(None)
     parser.robust_parsing = True
     frames = []
     accounted = errors = 0
@@ -101,7 +105,7 @@ def decode_frame(raw: bytes) -> RawFrame:
     return frames[0]
 
 
-def normalize(frame: RawFrame) -> dict:
+def normalize(frame: RawFrame, source: str = SOURCE) -> dict:
     """Project a single received observation without filling missing fields."""
     msg, name = frame.message, frame.name
     boot_ms = getattr(msg, "time_boot_ms", None)
@@ -193,6 +197,26 @@ def normalize(frame: RawFrame) -> dict:
             }
         case "EXTENDED_SYS_STATE":
             payload = {"vtol_state": msg.vtol_state, "landed_state": msg.landed_state}
+        case "AHRS2":
+            payload = {
+                "vendor": "ArduPilot",
+                "roll_deg": math.degrees(msg.roll),
+                "pitch_deg": math.degrees(msg.pitch),
+                "yaw_deg": math.degrees(msg.yaw),
+                "altitude_reported_m": msg.altitude,
+                "latitude_deg": msg.lat / 1e7,
+                "longitude_deg": msg.lng / 1e7,
+            }
+        case "EKF_STATUS_REPORT":
+            payload = {
+                "vendor": "ArduPilot",
+                "flags": msg.flags,
+                "velocity_variance": msg.velocity_variance,
+                "pos_horiz_variance": msg.pos_horiz_variance,
+                "pos_vert_variance": msg.pos_vert_variance,
+                "compass_variance": msg.compass_variance,
+                "terrain_alt_variance": msg.terrain_alt_variance,
+            }
         case "STATUSTEXT":
             payload = {"severity": msg.severity, "text": msg.text}
         case _:
@@ -201,7 +225,7 @@ def normalize(frame: RawFrame) -> dict:
     return {
         "schema_version": 1,
         "backend": "SITL",
-        "device_id": SOURCE,
+        "device_id": source,
         "message_type": name,
         "system_id": frame.system_id,
         "component_id": frame.component_id,
