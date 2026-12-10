@@ -246,7 +246,7 @@ def main() -> None:
                 "pymavlink": version("pymavlink"),
                 "paho_mqtt": version("paho-mqtt"),
                 "mosquitto": subprocess.run(
-                    ["mosquitto", "-h"], capture_output=True, text=True
+                    ["mosquitto", "-h"], check=False, capture_output=True, text=True
                 ).stdout.splitlines()[0],
                 "source": "synthetic ATTITUDE, one Linux clock, loopback",
                 "offered_seconds": args.seconds,

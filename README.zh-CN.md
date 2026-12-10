@@ -65,3 +65,15 @@ uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output
 ```
 
 [实施报告和云端启动](docs/reviews/phase-03-implementation.md) · [已知问题](KNOWN_ISSUES.md) · [S01–S12 场景](configs/scenarios/phase-03/README.md)
+
+## 第四阶段 · PX4 SIH 与 MAVLink
+
+可选 SITL 模式向中心和独立地面站网关传送原始 MAVLink，由 **MAVLink Inspector** 展示实际接收的遥测和历史回放。默认 `make demo` 仍运行轻量 Python 仿真。
+
+```sh
+make prepare
+python3 scripts/bootstrap.py --sitl
+docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl up --build -d
+```
+
+通过私有 3000 HTTP 预览访问，使用 `make viewer` 生成的查看令牌。SITL 的 UDP 入口及地面站监听端口仅用于隔离网络中的进程。[架构与日志导出](docs/architecture/sitl.md) · [协议性能实测](docs/reviews/phase-04-protocol-performance.md)

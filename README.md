@@ -42,3 +42,15 @@ The Dashboard includes Network, Simulation Lab, Terrain and Event Replay. The la
 Simulation Lab runs portable seeded scenarios and archives outcomes. Compare runs and export JSON or CSV. The experiment detail shows the virtual clock, synthetic ground truth, reported positions, station evidence and measured virtual link statistics. Operations continues to use telemetry observations only.
 
 [Implementation and reproduction](docs/reviews/phase-03-implementation.md) · [Known issues](KNOWN_ISSUES.md) · [Scenario fixtures](configs/scenarios/phase-03/README.md)
+
+## Phase 04 · PX4 SIH and MAVLink
+
+The optional SITL overlay runs pinned PX4 SIH, a dedicated TLS broker, binary telemetry capture and a send-only GCS gateway. The authenticated **MAVLink Inspector** presents live message statistics, normalized observations and a separate archive playback view.
+
+```sh
+make prepare
+python3 scripts/bootstrap.py --sitl
+docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl up --build -d
+```
+
+Open the private 3000 preview and log in as a viewer. The default Python demo remains available through `make demo`. Follow the architecture guide for POSIX prerequisites, where to attach a GCS on the isolated network, and how to export PX4 flight logs. [SITL architecture](docs/architecture/sitl.md) · [Measured protocol comparison](docs/reviews/phase-04-protocol-performance.md)
