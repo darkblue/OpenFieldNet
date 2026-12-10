@@ -423,12 +423,14 @@ version = "0.1.0"
 source = { editable = "packages/mavlink" }
 dependencies = [
     { name = "ofn-transport" },
+    { name = "pydantic" },
     { name = "pymavlink" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "ofn-transport", editable = "packages/transport" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pymavlink", specifier = "==2.4.50" },
 ]
 

@@ -21,7 +21,8 @@ WORKDIR /app
 RUN --mount=type=bind,source=.,target=/src,readonly --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
     cp /src/pyproject.toml /src/uv.lock . && mkdir apps \
     && cp -R /src/apps/center_api /src/apps/simulator apps/ && cp -R /src/packages . \
-    && uv sync --locked --package ofn-mavlink --no-dev --no-cache --no-editable
+    && uv sync --locked --package ofn-mavlink --no-dev --no-cache --no-editable \
+    && .venv/bin/python -c "import ofn_mavlink.link"
 COPY --from=px4 /px4/build/px4_sitl_default/bin /opt/px4/bin
 COPY --from=px4 /px4/build/px4_sitl_default/etc /opt/px4/etc
 COPY --from=px4 /px4/LICENSE /opt/px4/LICENSE
