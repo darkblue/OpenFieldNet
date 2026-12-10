@@ -2,7 +2,7 @@
 
 ## 已执行的 SITL 和多站试验
 
-AMD64 Linux GitHub 托管 runner 各自启动 PX4 SIH 1.16.0 与 ArduCopter 4.6.3。两套独立后端经私有 MQTT 到中心，网关在同一个软件回环中另给 GCS 发送遥测。未开放宿主 MAVLink 端口。
+AMD64 Linux GitHub 托管 runner 各自启动 PX4 SIH 1.16.0 与 ArduCopter 4.6.3。两套独立后端经私有 MQTT 到中心，网关在各自的软件回环中另给 GCS 发送遥测。未开放宿主 MAVLink 端口。[双后端同栈验收](https://github.com/darkblue/OpenFieldNet/actions/runs/48524025347) 确认两个后端同时在线，中心各收到心跳、姿态与位置，且以不同的会话 ID 各读取 50 条归档帧。
 
 | 实验 | 本轮证据 |
 | --- | --- |
@@ -20,7 +20,7 @@ AMD64 Linux GitHub 托管 runner 各自启动 PX4 SIH 1.16.0 与 ArduCopter 4.6.
 | INT-12 三维方向 | 已知 yaw/pitch 的合成模型轴验证。Chromium 从实际 API 执行配准并显示合成模型坐标轴，另检查日志导入、字段查询、曲线与 CSV。Gazebo 世界和三维地形未纳入同次验收。 |
 | INT-13 高程缺失 | 未知或不匹配的垂直基准显式返回未配准。无垂直栅格或变换时没有补充值。 |
 | INT-14 回放隔离 | API 自动化测试对比导入前后实时设备视图，检查 viewer 不能导入、重复时间戳保留、原件哈希和 CSV。 |
-| INT-15 独立媒体 | 沿用第五阶段实际 MediaMTX H.264 WebRTC、RTSP/SRT 和停机隔离证据。QGroundControl 5.1.5 实际解码 640×360 RTSP。Mission Planner 视频未验收。[媒体](https://github.com/darkblue/OpenFieldNet/actions/runs/48484972524) · [QGC RTSP](https://github.com/darkblue/OpenFieldNet/actions/runs/48485466530) |
+| INT-15 独立媒体 | 沿用第五阶段实际 MediaMTX H.264 WebRTC、RTSP/SRT 和停机隔离证据。QGroundControl 5.1.5 实际解码 640×360 RTSP。Mission Planner 视频未验收。[5.1 分支媒体回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48523246954) · [QGC RTSP](https://github.com/darkblue/OpenFieldNet/actions/runs/48485466530) |
 
 ## 运行环境
 
@@ -38,6 +38,8 @@ AMD64 Linux GitHub 托管 runner 各自启动 PX4 SIH 1.16.0 与 ArduCopter 4.6.
 
 ## 后续验收
 
-优先执行 Windows Mission Planner 实时及日志测试，再做 PX4/ArduCopter 同一 Compose 和同一中心的长时间运行。对齐实际视频、飞控日志和站点时间轴需要共享同步事件及可证明的时基。Gazebo 世界、地形和模型加载需要各自清单及验证。端侧保留策略和飞控原生文件的长时存储上限仍需测量。
+优先执行 Windows Mission Planner 实时及日志测试，再延长双 SITL 并行运行以验证容量和稳定性。对齐实际视频、飞控日志和站点时间轴需要共享同步事件及可证明的时基。Gazebo 世界、地形和模型加载需要各自清单及验证。端侧保留策略和飞控原生文件的长时存储上限仍需测量。
 
 [架构与启动方式](../architecture/multi-sitl.md) · [审计](phase-05-audit.md) · [决策记录](../adr/0011-passive-multi-sitl-and-offline-review.md)
+
+[56 项 Python、9 项默认 Chromium 与原生 ARM64](https://github.com/darkblue/OpenFieldNet/actions/runs/48524478561) · [三站、日志与专用 Chromium](https://github.com/darkblue/OpenFieldNet/actions/runs/48524478598)
