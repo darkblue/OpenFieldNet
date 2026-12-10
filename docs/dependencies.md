@@ -126,3 +126,7 @@ The optional format benchmark uses protobuf 7.37.0 (BSD-3-Clause) and a typed at
 ## Phase 06 edge distribution
 
 The minimal ofn-edge wheel uses Python 3.12 and its standard library only. It includes the Apache-2.0 LICENSE and NOTICE; CPython uses the PSF license and SQLite is public domain. Network, integrity and station profiles reuse the locked Paho MQTT, Pydantic and pymavlink dependency trees already described above. The optional Zenoh SDK is in the ARM64 wheelhouse, without a mandatory dependency for Lite. FFprobe, GStreamer and MediaMTX are separate components. The license of a deployed multimedia build depends on its enabled codecs and plugins. pyserial, psutil and pyudev are not installed in the Phase 06 runtime.
+
+## Phase 7.1 hardware readiness
+
+No new edge run-time wheel dependencies are required. GGA parsing uses the Python standard library and V4L2 diagnostics use Linux read-only enumeration. The optional ARM64 bundle retains the Phase 06 dependency lock and separate media tools. The staging manifest lists the exact resolved wheels and digests. Review upstream license and corresponding-source obligations before redistributing any release outside the existing staging workflow.

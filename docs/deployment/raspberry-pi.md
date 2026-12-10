@@ -40,3 +40,5 @@
 [当前边缘工作流产物](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) · [Phase 06 历史包](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815/artifacts/16421665813)
 
 Level 0 使用 `--level 0 --bundle . --config … --program …`；Level 1 在服务启动后加 `--unit` 或 `--container` 检查正在运行的主进程和已安装程序。Level 2 使用 `--diagnostics-url http://127.0.0.1:PORT --token-file PATH` 检查指定外设证据。意外出现设备权限禁止或无数据时保留 BLOCKED。Level 3 使用 `--short-seconds 300` 采样。Level 4 是默认值，需要 24／72 小时。对独立站点数据库可额外指定 `--database station=/path/to/station.db`。每次用新的输出文件，脚本同时生成同名 Markdown。实际试验请记录包、配置、设备型号和服务配置。实物插拔、功耗、USB SSD 和实际视频由操作者按 [Phase 7.2 计划](phase-07-hardware-bench.md) 单列。
+
+候选 0.1.0 已通过原生离线安装。解压的 `pi-arm64` 目录可直接按本文执行。[Phase 7.1 ARM64 安装包](https://github.com/darkblue/OpenFieldNet/actions/runs/48675808859/artifacts/16468134245)

@@ -74,3 +74,7 @@ After `make ardupilot`, use `python3 scripts/station_lab.py join station-lab-roa
 Run docker compose -f compose.edge.yaml up --build for an offline mock robot, or install the standalone ofn-edge wheel. The station image shares the edge journal and retains the existing MQTT membership path. [Linux installation and deployment](docs/deployment/edge-linux.md) · [Station profiles](docs/deployment/station-profiles.md)
 
 Raspberry Pi 3B, 4B and their interchangeable roles share the native ARM64 wheelhouse. [Reference profiles and long-run bench procedure](docs/deployment/raspberry-pi.md)
+
+### Phase 7.1 edge installation and acceptance
+
+The Raspberry Pi reference profiles, offline ARM64 bundle, and staged diagnostic tools are covered in the [reference deployment](docs/deployment/raspberry-pi.md), [Phase 7.1 results](docs/reviews/phase-07-1-review.md), and [Phase 7.2 bench plan](docs/deployment/phase-07-hardware-bench.md).
