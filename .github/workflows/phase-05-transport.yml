@@ -13,7 +13,7 @@ on:
       - "scripts/benchmark_mavlink.py"
       - "scripts/benchmark_formats.py"
       - "packages/protocol/pyproject.toml"
-permissions: {contents: read, actions: read}
+permissions: {contents: read}
 jobs:
   protocol:
     runs-on: ubuntu-24.04
@@ -36,29 +36,9 @@ jobs:
           cat /tmp/ofn-zenoh-proof.json
       - name: Verify router stop and restoration
         run: .venv/bin/python scripts/check_router_recovery.py > /tmp/ofn-router-recovery.json
-      - name: Reuse the actual Phase 04 MAVProxy capture
-        uses: actions/download-artifact@v4
-        with:
-          name: px4-sih-evidence
-          run-id: '48477783217'
-          github-token: ${{ github.token }}
-          path: /tmp/ofn-px4
       - name: Compare raw historical SITL bytes and structured observations
         run: |
-          capture=$(find /tmp/ofn-px4 -name 'mavproxy.tlog.raw' -print -quit)
-          test -n "$capture"
-          .venv/bin/python - "$capture" <<'PYCODE'
-          import base64, hashlib, sys
-          from pathlib import Path
-          from ofn_mavlink.frames import decode_datagram
-          frames, _ = decode_datagram(Path(sys.argv[1]).read_bytes())
-          unique = list(dict.fromkeys(frame.raw for frame in frames if frame.allowed))[:60]
-          assert len(unique) >= 40
-          sample = b"".join(unique)
-          print("HISTORICAL_SAMPLE " + base64.b64encode(sample).decode())
-          print("HISTORICAL_SAMPLE_SHA256 " + hashlib.sha256(sample).hexdigest())
-          PYCODE
-          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture "$capture" --output /tmp/ofn-historical-transports.json
+          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture fixtures/mavlink/px4-phase04.raw --output /tmp/ofn-historical-transports.json
       - name: Compare MQTT QoS settings using identical synthetic samples
         run: |
           for qos in 0 1 2; do

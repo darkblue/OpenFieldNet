@@ -1,0 +1,8 @@
+{
+  "gcs": "QGroundControl 5.1.5",
+  "source": "isolated H264 RTSP / synthetic FFmpeg",
+  "streaming": true,
+  "decoding": true,
+  "resolution_verified": true,
+  "ci_run": 48485466530
+}

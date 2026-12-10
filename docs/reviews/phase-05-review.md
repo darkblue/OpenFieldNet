@@ -15,12 +15,16 @@
 
 MQTT 继续作为默认协议，因为既有设备身份、ACL、运维和状态语义已经验证。这一规模的性能测量无法证明应更换默认实现。Zenoh 可用于隔离实验中的按键查找和边缘快照，仍需真实跨主机与长时容量验证。MAVLink 适合作为原始证据归档，JSON 便于人工排查，Protobuf 可在字段和兼容性确定后评估结构化带宽。
 
-三个站点各自留下接收证据，不会将站点记录当作新设备事件。现有测试覆盖重复、乱序、迟到和回放隔离。跨站长期持久化、站点离线历史补传及持久化确认尚未在 Zenoh 中集成。N01–N08 的单项软件故障矩阵已有执行档案；N09–N10 的既有容器恢复证据来自核心 MQTT 系统。另在本机实际停止并重启 Zenoh mTLS 路由器，客户端报告断开、拒绝断连期间的发送，重新连接后只接收新遥测。跨主机恢复与长时拥塞仍待独立验证。[Zenoh 恢复数据](../benchmarks/phase-05/zenoh-recovery.json)[矩阵及证据](https://github.com/darkblue/OpenFieldNet/actions/runs/48483392114)
+三个站点各自留下接收证据，不会将站点记录当作新设备事件。现有测试覆盖重复、乱序、迟到和回放隔离。跨站长期持久化、站点离线历史补传及持久化确认尚未在 Zenoh 中集成。N01–N08 的单项软件故障矩阵已有执行档案；N09–N10 的既有容器恢复证据来自核心 MQTT 系统。另在本机实际停止并重启 Zenoh mTLS 路由器，客户端报告断开、拒绝断连期间的发送，重新连接后只接收新遥测。跨主机恢复与长时拥塞仍待独立验证。[Zenoh 恢复数据](../benchmarks/phase-05/zenoh-recovery.json) · [矩阵及证据](https://github.com/darkblue/OpenFieldNet/actions/runs/48483392114)
 
-第三方 GCS 保留第四阶段的 QGroundControl/MAVProxy 只读 MAVLink 兼容证据。QGroundControl 的 RTSP 视频、Mission Planner、HLS 和虚拟摄像头待验证。可选加密 SRT 输入已和默认 RTSP 输入分别完成 H.264 RTSP 与实际浏览器播放验收。[SRT 与 RTSP CI](https://github.com/darkblue/OpenFieldNet/actions/runs/48484972524) · [SRT 浏览器证据](../benchmarks/phase-05/media-srt.json)Protocol Lab 展示已执行的报告，改变实验参数或发起新的运行走 CLI。100 节点扩容、完整网络拓扑发现和生产历史恢复有独立后续任务。
+第三方 GCS 保留第四阶段的 QGroundControl/MAVProxy 只读 MAVLink 兼容证据。QGroundControl 5.1.5 的 RTSP 视频在 Linux 隔离媒体网络中实际解码，客户端报告 640×360。[QGroundControl 数据](../benchmarks/phase-05/qgc-rtsp.json) Mission Planner、HLS 和虚拟摄像头待验证。可选加密 SRT 输入已和默认 RTSP 输入分别完成 H.264 RTSP 与实际浏览器播放验收。[SRT 与 RTSP CI](https://github.com/darkblue/OpenFieldNet/actions/runs/48484972524) · [SRT 浏览器证据](../benchmarks/phase-05/media-srt.json)
+
+Protocol Lab 展示已执行的报告，改变实验参数或发起新的运行走 CLI。100 节点扩容、完整网络拓扑发现和生产历史恢复有独立后续任务。
 
 本机磁盘几乎耗尽，保留既有用户卷及旧预览。镜像构建和实际浏览器媒体验收使用托管 CI，默认媒体仅映射回环 ICE。原生 ARM64 的两种遥测 SDK 已可执行，媒体 ARM64 只核对了镜像架构。下一阶段优先进行 ARM Linux 实机的只读接收、功耗、SQLite 断电恢复和密钥轮换试验。[ARM64 说明](../deployment/arm64-readiness.md) · [媒体部署](../architecture/media.md)
 
 最终代码的默认运行时验收包含 53 项 Python 测试与 9 项 Playwright 测试，另有 PostgreSQL、旧 MQTT 恢复及 ARM64 镜像验证。媒体、协议和第四阶段 SITL 各有独立真实运行流程。此阶段本机另执行了 Zenoh 无客户端证书连接反向测试，握手被拒绝。
 
 [核心回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277373) · [媒体回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277327) · [协议回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277303) · [SITL 回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48484277225)
+
+第五阶段保留 60 条真实 PX4 模拟报文供离线协议对照。CI 直接读取固定样本并复用同一输入。[样本与校验值](../../fixtures/mavlink/README.md)

@@ -19,7 +19,7 @@ make viewer
 
 FFmpeg 向 MediaMTX 发布模拟的 640×360 H.264 Baseline 图样，目标 15 fps。浏览器从入站 RTP 实际读取分辨率、帧率、码率和丢包，最近呈现时间用于检测中断。MediaMTX 路径状态轮询有单独的观测时间。浏览器收到的可选帧采集、接收及呈现时间以各自时钟字段标注；测试源没有可验证的端到端采集时间，页面保持未知。现有 Operations 中的合成 WebM 保留为历史素材，时间仍是既有的场景关联锚点。
 
-FFmpeg 是初始发布器。GStreamer 可作为后续虚拟设备或 QGroundControl 侧的处理组件。VideoSource 接口保留录制、Gazebo 虚拟摄像头和未来边缘源的来源标识。默认输入使用模拟 FFmpeg RTSP，另可用 `make media-srt` 启用服务器私网内的加密 SRT 输入；两者都通过内部 RTSP 及浏览器 WebRTC 验收。HLS 与 ARM 摄像头源仍待接入。内部 RTSP 由 FFprobe 实测 H.264 启播及匿名 401，QGroundControl 的 RTSP 画面仍待实测；第四阶段 QGroundControl 5.1.5 的 MAVLink 发现证据独立有效。
+FFmpeg 是初始发布器。GStreamer 可作为后续虚拟设备或 QGroundControl 侧的处理组件。VideoSource 接口保留录制、Gazebo 虚拟摄像头和未来边缘源的来源标识。默认输入使用模拟 FFmpeg RTSP，另可用 `make media-srt` 启用服务器私网内的加密 SRT 输入；两者都通过内部 RTSP 及浏览器 WebRTC 验收。HLS 与 ARM 摄像头源仍待接入。内部 RTSP 由 FFprobe 实测 H.264 启播及匿名 401，QGroundControl 5.1.5 在同一隔离媒体网络实际解码 H.264 RTSP 并报告 640×360；第四阶段的 MAVLink 发现证据独立有效。[QGroundControl 实测](https://github.com/darkblue/OpenFieldNet/actions/runs/48485466530)
 
 `docker compose -f compose.yaml -f compose.media.yaml --profile media stop media-source media-server` 可停止媒体服务并保留现有卷。中心与 MQTT 持续运行，API 继续服务状态。媒体配置和密钥只生成在本机 `.local/media/` 路径。
 

@@ -13,4 +13,4 @@
 - The GCS link is a send-only stream. Features that require bidirectional parameter or mission exchange are outside the compatibility scope.
 
 - Zenoh is an isolated research transport. Persistent query storage, production routing and expanded multi-node Zenoh deployments remain pending.
-- Cloud HTTP-only previews need a separate ICE path. Capture-to-display delay, QGroundControl RTSP video, Mission Planner, HLS playback and ARM64 media performance remain unverified. RTSP H.264 has an internal FFprobe acceptance test.
+- Cloud HTTP-only previews need a separate ICE path. Capture-to-display delay, Mission Planner, HLS playback and ARM64 media performance remain unverified. RTSP H.264 has an internal FFprobe acceptance test.

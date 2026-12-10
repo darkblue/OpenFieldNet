@@ -81,3 +81,5 @@ make sitl
 运行 `make media` 启用 MediaMTX / FFmpeg，登录后进 **Live Video** 查看实际 WebRTC 合成画面。浏览器需能到达配置的 ICE 地址。**Protocol Lab** 展示已执行的协议结果。遥测默认仍用 MQTT，Zenoh 和 UDP/TCP 参考实验独立运行。
 
 [媒体部署](docs/architecture/media.md) · [通信架构与 Zenoh 实验](docs/architecture/transport.md) · [实测](docs/benchmarks/phase-05/README.md)
+
+可用 `make media-srt` 启用独立的加密 SRT 输入。浏览器仍使用 WebRTC 播放。
