@@ -1,0 +1,39 @@
+name: Phase 05 QGroundControl RTSP
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/phase-05-qgc-video.yml"
+      - "scripts/check_qgc_rtsp.py"
+permissions: {contents: read}
+jobs:
+  qgc-video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: make media
+      - run: python3 scripts/check_media_rtsp.py
+      - name: Prepare a pinned QGroundControl release
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libegl1 libgl1 libopengl0 libglx-mesa0 libpulse0 libxcb-cursor0
+          curl --retry 2 -fsSL https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage -o /tmp/ofn-qgc-video.AppImage
+          printf '%s\n' '9a47e4cf269d9e4f897f582f6b19aa7ebf1e9e67c9d68a532a45b541354bc344  /tmp/ofn-qgc-video.AppImage' | sha256sum --check
+          chmod +x /tmp/ofn-qgc-video.AppImage
+          (cd /tmp && ./ofn-qgc-video.AppImage --appimage-extract >/dev/null)
+      - name: Observe H.264 video in QGroundControl inside the media network
+        run: |
+          settings=$(mktemp -d)
+          python3 scripts/check_qgc_rtsp.py --config "$settings"
+          server=$(docker compose -f compose.yaml -f compose.media.yaml --profile media ps -q media-server)
+          pid=$(docker inspect -f '{{.State.Pid}}' "$server")
+          result=0
+          timeout 28s sudo nsenter --target "$pid" --net -- runuser -u "$USER" -- \
+            env "XDG_CONFIG_HOME=$settings" LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb \
+            xvfb-run -a /tmp/squashfs-root/AppRun --logging=Video.VideoManager,Video.GStreamer.GstVideoReceiver \
+            > "$settings/qgc.log" 2>&1 || result=$?
+          python3 scripts/check_qgc_rtsp.py --log "$settings/qgc.log"
+          test "$result" -eq 124
