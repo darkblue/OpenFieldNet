@@ -19,6 +19,10 @@ type FrameClock = {
 
 type Receiver = {
   frame?: FrameClock;
+  bytes?: number;
+  statsTime?: number;
+  frames?: number;
+  dropped?: number;
   kbps?: number;
   fps?: number;
   lost?: number;
@@ -186,6 +190,10 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
               width: report.frameWidth,
               height: report.frameHeight,
               lost: report.packetsLost,
+              bytes: report.bytesReceived,
+              statsTime: report.timestamp,
+              frames: report.framesDecoded,
+              dropped: report.framesDropped,
             });
           });
         })
@@ -250,7 +258,15 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
       <p role="status">{status}</p>
       {stream && (
         <>
-          <p aria-label="接收统计">
+          <p
+            aria-label="接收统计"
+            data-bytes={stats.bytes}
+            data-stats-time={stats.statsTime}
+            data-frames={stats.frames}
+            data-dropped={stats.dropped}
+            data-lost={stats.lost}
+            data-fps={stats.fps}
+          >
             分辨率{" "}
             {stats.width && stats.height
               ? stats.width + " × " + stats.height
