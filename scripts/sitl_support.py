@@ -48,26 +48,10 @@ def loopback_broker(work: Path, clients: list[str], acl: str) -> Iterator[tuple[
     )
     path = work / "mosquitto.conf"
     path.write_text(config)
-    if shutil.which("mosquitto"):
-        command = ["mosquitto", "-c", str(path)]
-    else:
-        command = [
-            "docker",
-            "run",
-            "--rm",
-            "--network=host",
-            "--user",
-            "0:0",
-            "-v",
-            f"{work}:{work}:ro",
-            "eclipse-mosquitto:2.0",
-            "mosquitto",
-            "-c",
-            str(path),
-        ]
-        # Mosquitto drops root privileges and needs to traverse this test-only mount.
-        work.chmod(0o755)
-        certs.parent.chmod(0o755)
+    executable = shutil.which("mosquitto")
+    if executable is None:
+        raise FileNotFoundError("Install Mosquitto or put its binary on PATH for the loopback lab")
+    command = [executable, "-c", str(path)]
     log = work / "broker.log"
     with running(command, log) as broker:
         deadline = time.monotonic() + 10

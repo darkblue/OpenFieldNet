@@ -16,7 +16,6 @@ from ofn_mavlink.frames import RAW_TOPIC, SOURCE, STATUS_TOPIC, decode_datagram
 from ofn_mavlink.link import GCS_PORT, LOOPBACK
 from ofn_transport import MockTransport
 from ofn_transport.mqtt import MqttTransport
-
 from sitl_support import ROOT, loopback_broker, running
 
 
@@ -48,7 +47,6 @@ def observe(work: Path, build: Path, restart: bool) -> dict:
             f"--master=udpin:{LOOPBACK}:{GCS_PORT}",
             f"--logfile={log}",
             "--daemon",
-            "--no-startup-scripts",
             "--nowait",
             "--heartbeat-rate=0",
             "--streamrate=-1",

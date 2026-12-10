@@ -6,6 +6,11 @@ on:
       - 'apps/sitl/**'
       - 'packages/mavlink/**'
       - 'scripts/*sitl*'
+      - 'scripts/benchmark_mavlink.py'
+      - 'compose.sitl.yaml'
+      - 'configs/mosquitto-sitl.*'
+      - 'deployments/sitl.Dockerfile'
+      - 'apps/center_api/src/ofn_center/mavlink.py' 
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -46,6 +51,12 @@ jobs:
             exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
               --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-sitlr --restart
           ' isolated "$USER" "$PWD"
+      - name: Print diagnostics on failure
+        if: failure()
+        run: |
+          for file in /tmp/ofn-sitlr/*.log; do
+            if test -f "$file"; then tail -80 "$file"; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

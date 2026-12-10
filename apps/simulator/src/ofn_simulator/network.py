@@ -93,6 +93,13 @@ class NetworkSimulation:
                     self.queue, (simulated_at + max(0, offset) / 1000, self.ordinal + i, payload)
                 )
             self.ordinal += copies
+        self.advance(simulated_at, publish)
+
+    def advance(self, simulated_at: float, publish: Callable[[bytes], bool]) -> None:
+        """Deliver due packets without offering another sample."""
+        if simulated_at < self.previous_time:
+            raise ValueError("scenario time moved backwards")
+        self.previous_time = simulated_at
         while self.queue and self.queue[0][0] <= simulated_at:
             _, ordinal, packet = heapq.heappop(self.queue)
             if publish(packet):
