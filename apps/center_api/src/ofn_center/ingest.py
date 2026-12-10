@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from queue import Empty, Full, Queue
+from threading import Event
 from uuid import uuid4
 
 from ofn_protocol import decoder
@@ -10,16 +11,23 @@ from ofn_protocol.operations import PREFIX, Command, Receipt, SafetyNotice, Stat
 from ofn_transport import Frame, Transport, topic
 from ofn_transport.mqtt import MqttTransport
 from prometheus_client import Counter, Gauge, Histogram
-from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from .operations import Operations
-from .store import EventStore
+from .store import EventStore, ObservationArrival, SampleArrival
 
 SAMPLES = Counter("ofn_samples", "Telemetry processing outcomes", ["outcome"])
 DEPTH = Gauge("ofn_queue_depth", "Pending replaceable state samples")
 LATENCY = Histogram("ofn_commit_seconds", "Ingestion queue and database commit duration")
 BROKER = Gauge("ofn_broker_connected", "Center subscription acknowledged")
+BATCH_SIZE = Histogram(
+    "ofn_ingest_batch_size",
+    "Telemetry frames drained per write batch",
+    buckets=(1, 4, 8, 16, 24, 32),
+)
+TELEMETRY_CAPACITY = 512
+TELEMETRY_BATCH_SIZE = 32
+CONFIRMATION_BURST = 8
 
 
 def log(event: str, **fields: object) -> None:
@@ -36,7 +44,8 @@ class Ingest:
         self.operations = operations
         self.connection = uuid4()
         self.store = store
-        self.queue: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=128)
+        self.queue: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=TELEMETRY_CAPACITY)
+        self.pending = Event()
         self.confirmations: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=64)
         self.ready = False
         self.transport = transport if transport is not None else MqttTransport("center")
@@ -70,64 +79,105 @@ class Ingest:
             pending = self.confirmations if msg.topic.startswith(PREFIX + "/") else self.queue
             pending.put_nowait((msg.topic, msg.payload, msg.received_at))
             DEPTH.set(self.queue.qsize())
+            self.pending.set()
         except Full:
             SAMPLES.labels(
                 "confirmation_queue_full" if pending is self.confirmations else "queue_full"
             ).inc()
 
-    def process_one(self) -> None:
-        try:
-            channel, raw, received = self.confirmations.get_nowait()
-        except Empty:
+    def process_batch(self) -> None:
+        self.pending.clear()
+        handled = False
+        for _ in range(CONFIRMATION_BURST):
             try:
-                channel, raw, received = self.queue.get(timeout=0.25)
+                destination, raw, _ = self.confirmations.get_nowait()
             except Empty:
-                return
-        DEPTH.set(self.queue.qsize())
+                break
+            self._confirm(destination, raw)
+            handled = True
+        telemetry: list[SampleArrival] = []
+        observations: list[ObservationArrival] = []
+        drained = 0
+        for _ in range(TELEMETRY_BATCH_SIZE):
+            try:
+                destination, raw, received = self.queue.get_nowait()
+            except Empty:
+                break
+            drained += 1
+            try:
+                if destination.startswith(observation_topic("")):
+                    observation = StationObservation.model_validate_json(raw)
+                    if (
+                        observation.source != "synthetic_telemetry_reception"
+                        or destination != observation_topic(observation.station_id)
+                    ):
+                        raise ValueError("observation source mismatch")
+                    observations.append((observation, received))
+                else:
+                    event = decoder.validate_json(raw)
+                    if destination != topic(event.device_id):
+                        raise ValueError("topic identity mismatch")
+                    telemetry.append((event, received))
+            except ValueError:
+                SAMPLES.labels("rejected").inc()
+        if drained:
+            DEPTH.set(self.queue.qsize())
+            BATCH_SIZE.observe(drained)
+            self._persist(telemetry, observations)
+        elif not handled:
+            self.pending.wait(0.25)
+
+    def _persist(
+        self, telemetry: list[SampleArrival], observations: list[ObservationArrival]
+    ) -> None:
+        if telemetry:
+            try:
+                outcomes = self.store.save_many(telemetry)
+            except SQLAlchemyError as exc:
+                SAMPLES.labels("database_error").inc(len(telemetry))
+                log("database_write_failed", error=type(exc).__name__, frames=len(telemetry))
+            else:
+                committed_at = datetime.now(UTC)
+                committed = sum(outcomes)
+                SAMPLES.labels("committed").inc(committed)
+                SAMPLES.labels("duplicate").inc(len(outcomes) - committed)
+                for _, received in telemetry:
+                    LATENCY.observe(max(0, (committed_at - received).total_seconds()))
+        if observations:
+            try:
+                outcomes = self.store.save_observations(observations)
+            except SQLAlchemyError as exc:
+                SAMPLES.labels("observation_database_error").inc(len(observations))
+                log("observation_write_failed", error=type(exc).__name__, frames=len(observations))
+            else:
+                committed = sum(outcomes)
+                SAMPLES.labels("observation_committed").inc(committed)
+                SAMPLES.labels("observation_duplicate").inc(len(outcomes) - committed)
+
+    def _confirm(self, destination: str, raw: bytes) -> None:
+        if self.operations is None:
+            return
         try:
-            if channel.startswith(observation_topic("")):
-                observation = StationObservation.model_validate_json(raw)
-                if (
-                    observation.source != "synthetic_telemetry_reception"
-                    or observation_topic(observation.station_id) != channel
-                ):
-                    raise ValueError("observation source mismatch")
-                self.store.save_observation(observation)
-                return
-            if channel.startswith(PREFIX + "/"):
-                if channel.endswith("/notice") and self.operations:
-                    notice = SafetyNotice.model_validate_json(raw)
-                    if channel == f"{PREFIX}/{notice.device_id}/notice":
-                        self.operations.notice(notice)
-                        self.transport.publish(
-                            f"{PREFIX}/{notice.device_id}/settled",
-                            str(notice.event_id).encode(),
-                            qos=0,
-                        )
-                    return
-                result = Receipt.model_validate_json(raw)
-                if (
-                    self.operations
-                    and channel == f"{PREFIX}/{result.device_id}/receipt"
-                    and self.operations.confirm(result)
-                ):
+            if destination.endswith("/notice"):
+                notice = SafetyNotice.model_validate_json(raw)
+                if destination == channel(notice.device_id, "notice"):
+                    self.operations.notice(notice)
                     self.transport.publish(
-                        f"{PREFIX}/{result.device_id}/settled",
-                        str(result.request_id).encode(),
-                        qos=0,
+                        channel(notice.device_id, "settled"), str(notice.event_id).encode(), qos=0
                     )
                 return
-            event = decoder.validate_json(raw)
-            if channel != topic(event.device_id):
-                raise ValueError("topic identity mismatch")
-            inserted = self.store.save(event, received)
-            LATENCY.observe(max(0, (datetime.now(UTC) - received).total_seconds()))
-            SAMPLES.labels("committed" if inserted else "duplicate").inc()
-        except (ValidationError, ValueError):
+            result = Receipt.model_validate_json(raw)
+            if destination == channel(result.device_id, "receipt") and self.operations.confirm(
+                result
+            ):
+                self.transport.publish(
+                    channel(result.device_id, "settled"), str(result.request_id).encode(), qos=0
+                )
+        except ValueError:
             SAMPLES.labels("rejected").inc()
         except SQLAlchemyError as exc:
-            SAMPLES.labels("database_error").inc()
-            log("database_write_failed", error=type(exc).__name__)
+            SAMPLES.labels("confirmation_database_error").inc()
+            log("confirmation_write_failed", error=type(exc).__name__)
 
     def dispatcher(self):
         connection = self.connection
@@ -159,6 +209,6 @@ class Ingest:
         )
         try:
             while True:
-                await asyncio.to_thread(self.process_one)
+                await asyncio.to_thread(self.process_batch)
         finally:
             await asyncio.to_thread(self.transport.stop)

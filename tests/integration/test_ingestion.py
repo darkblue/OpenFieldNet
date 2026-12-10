@@ -39,15 +39,56 @@ def test_viewer_and_command_isolation(service):
 def test_topic_guard_and_bounded_queue(monkeypatch):
     monkeypatch.setattr(ingest, "MqttTransport", lambda _: Mock())
     db = Mock()
+    db.save_many.side_effect = lambda frames: [True] * len(frames)
     reader = ingest.Ingest(db)
     event = sample(0, 1, 1, uuid4(), datetime.now(UTC)).model_dump_json().encode()
     msg = Frame(topic("sim-02"), event, datetime.now(UTC))
     reader.message(msg)
-    reader.process_one()
-    db.save.assert_not_called()
+    reader.process_batch()
+    db.save_many.assert_not_called()
     msg = Frame(topic("sim-01"), event, datetime.now(UTC))
-    for _ in range(140):
+    for _ in range(ingest.TELEMETRY_CAPACITY + 12):
         reader.message(msg)
-    assert reader.queue.qsize() == 128
-    reader.process_one()
-    db.save.assert_called_once()
+    assert reader.queue.qsize() == ingest.TELEMETRY_CAPACITY
+    reader.process_batch()
+    db.save_many.assert_called_once()
+    assert len(db.save_many.call_args.args[0]) == ingest.TELEMETRY_BATCH_SIZE
+
+
+def test_confirmation_is_handled_before_backlogged_telemetry():
+    from ofn_protocol.operations import Patrol, Receipt, channel
+    from ofn_transport import MockTransport
+
+    order = []
+    store = Mock()
+    operations = Mock()
+    store.save_many.side_effect = lambda frames: order.append("telemetry") or [True] * len(frames)
+    operations.confirm.side_effect = lambda _: order.append("receipt") or True
+    transport = MockTransport()
+    transport.start([], lambda _: None, lambda _: None)
+    reader = ingest.Ingest(store, operations, transport)
+    now = datetime.now(UTC)
+    raw = sample(0, 1, 1, uuid4(), now).model_dump_json().encode()
+    for _ in range(ingest.TELEMETRY_CAPACITY):
+        reader.message(Frame(topic("sim-01"), raw, now))
+    reader.message(
+        Frame(
+            channel("sim-01", "receipt"),
+            Receipt(
+                request_id=uuid4(),
+                device_id="sim-01",
+                epoch=uuid4(),
+                at=now,
+                outcome="applied",
+                reason="confirmed",
+                state=Patrol(),
+            )
+            .model_dump_json()
+            .encode(),
+            now,
+        )
+    )
+    reader.process_batch()
+    assert order == ["receipt", "telemetry"]
+    assert transport.sent[0].topic == channel("sim-01", "settled")
+    assert reader.queue.qsize() == ingest.TELEMETRY_CAPACITY - ingest.TELEMETRY_BATCH_SIZE
