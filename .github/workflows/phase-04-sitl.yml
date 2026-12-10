@@ -1,0 +1,47 @@
+name: PX4 SIH integration
+on:
+  push:
+    paths:
+      - .github/workflows/phase-04-sitl.yml
+      - 'apps/sitl/**'
+      - 'packages/mavlink/**'
+      - 'scripts/*sitl*'
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  px4-sih:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: PX4/PX4-Autopilot
+          ref: 6ea3539157ca358c70a515878b77077af7d4611d
+          submodules: recursive
+          path: external/px4
+          persist-credentials: false
+      - name: Build the CPU-only SIH backend
+        working-directory: external/px4
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxml2-utils ninja-build
+          python -m pip install -r Tools/setup/requirements.txt
+          make -j4 px4_sitl_default
+          test -x build/px4_sitl_default/bin/px4
+      - name: Start PX4 SIH
+        working-directory: external/px4/build/px4_sitl_default/rootfs
+        run: |
+          result=0
+          PX4_SIMULATOR=sihsim PX4_SIM_MODEL=sihsim_quadx timeout 12s ../bin/px4 -d > /tmp/px4-sih.log 2>&1 || result=$?
+          cat /tmp/px4-sih.log
+          test "$result" -eq 124
+          grep -Ei 'simulator_sih|SIH.*simulator|simulator.*SIH' /tmp/px4-sih.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: px4-sih-log
+          path: /tmp/px4-sih.log
+          if-no-files-found: ignore
