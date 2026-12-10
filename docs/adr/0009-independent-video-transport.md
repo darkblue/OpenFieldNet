@@ -1,0 +1,5 @@
+# ADR 0009 · Independent media lifecycle
+
+Use MediaMTX behind an opt-in media profile. FFmpeg supplies a deterministic synthetic H.264 camera at the lab's fixed device identity. The media server grants separate path-scoped publisher and reader credentials. The center exchanges small authenticated WHEP signaling requests. WebRTC carries the media directly to the browser. MQTT remains the default telemetry path and carries no video bytes. The media profile keeps RTSP and control HTTP internal. Only loopback WebRTC ICE is mapped by default.
+
+Separate source identity, media session, transport observations and receive/presentation clocks. Unavailable capture timestamps stay unknown. Browser receiver counters describe the actual stream. Preserve the HTTP test clip and its historical annotation workflow. Evaluate stream availability, authenticated read access, H.264 playback, RTSP interoperability, and continued telemetry through a media outage. Cloud previews that forward HTTP alone need a separate ICE route or an approved TURN deployment.
