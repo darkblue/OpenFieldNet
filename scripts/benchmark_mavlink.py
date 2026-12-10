@@ -111,7 +111,7 @@ def declared_overhead(mode: Mode, size: int, qos: QoS) -> int | None:
         # MAVLink is self-delimiting in the TCP stream. UDP has an 8-byte header.
         return 8 if mode == "udp" else 0
     # Fixed header, variable-length remaining length, 2-byte topic length,
-    # topic bytes, and one MQTT v5 property-length byte. QoS 0, no properties.
+    # topic bytes, and one byte for the MQTT v5 property length. QoS 1/2 add a packet ID.
     if mode.startswith("zenoh"):
         return None
     packet_id = 2 if qos else 0

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenFieldNet protocol benchmark archive",
+  "type": "object",
+  "required": ["source", "python", "platform", "offered_seconds", "offered_hz", "results"],
+  "properties": {
+    "source": {"type": "string"},
+    "python": {"type": "string"},
+    "platform": {"type": "string"},
+    "offered_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "offered_hz": {"type": "integer", "minimum": 1},
+    "results": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["mode", "parameter_profile", "elapsed_s", "sample_count", "sent_payload_bytes", "aoi_ms", "metrics"],
+        "properties": {
+          "mode": {"enum": ["udp", "tcp", "mqtt-binary", "mqtt-structured", "zenoh-binary", "zenoh-structured"]},
+          "parameter_profile": {"type": "object", "description": "Seeded simulated impairment inputs"},
+          "elapsed_s": {"type": "number", "exclusiveMinimum": 0},
+          "sample_count": {"type": "integer", "minimum": 0},
+          "sent_payload_bytes": {"type": "integer", "minimum": 0},
+          "application_framing_or_udp_header_bytes": {"type": ["integer", "null"], "minimum": 0},
+          "aoi_ms": {"$ref": "#/$defs/quantiles"},
+          "metrics": {
+            "type": "object",
+            "required": ["one_way_clock", "received_unique", "offered_original", "delay_ms"],
+            "properties": {
+              "one_way_clock": {"const": "shared_monotonic_clock"},
+              "received_unique": {"type": "integer", "minimum": 0},
+              "offered_original": {"type": "integer", "minimum": 0},
+              "delay_ms": {"$ref": "#/$defs/quantiles"},
+              "rtt_ms": {"type": ["number", "null"]},
+              "connection_availability": {"type": ["number", "null"]}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "quantiles": {
+      "type": "object",
+      "required": ["p50", "p95", "p99"],
+      "properties": {
+        "p50": {"type": ["number", "null"], "minimum": 0},
+        "p95": {"type": ["number", "null"], "minimum": 0},
+        "p99": {"type": ["number", "null"], "minimum": 0}
+      }
+    }
+  }
+}

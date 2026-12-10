@@ -45,6 +45,9 @@ class MediaMetadata(BaseModel):
 
 class VideoSource(Protocol):
     def status(self) -> MediaMetadata: ...
+
+
+class MediaSignaling(Protocol):
     def offer(self, payload: bytes) -> tuple[UUID, bytes]: ...
     def close(self, session: UUID) -> None: ...
 
@@ -95,7 +98,7 @@ class MediaMTX:
         self._request(f"{PATH}/whep/{session}", 8889, "DELETE")
 
 
-def configured_source() -> VideoSource | None:
+def configured_source() -> MediaMTX | None:
     host = os.getenv("OFN_MEDIA_HOST")
     if not host:
         return None
@@ -129,7 +132,7 @@ def routes(require: Callable[[Request], None]) -> APIRouter:
     @router.get("/source")
     async def status(request: Request):
         require(request)
-        source = request.app.state.media
+        source: VideoSource | None = request.app.state.media
         if source is None:
             return MediaMetadata(stream_status="disabled")
         try:
@@ -141,7 +144,7 @@ def routes(require: Callable[[Request], None]) -> APIRouter:
     async def offer(request: Request):
         require(request)
         check_origin(request)
-        source = request.app.state.media
+        source: MediaSignaling | None = request.app.state.media
         if source is None:
             raise HTTPException(503, "Media profile disabled")
         if request.headers.get("content-type") != "application/sdp":
@@ -167,7 +170,7 @@ def routes(require: Callable[[Request], None]) -> APIRouter:
         check_origin(request)
         if not hmac.compare_digest(token, owner(request, session)):
             raise HTTPException(404)
-        source = request.app.state.media
+        source: MediaSignaling | None = request.app.state.media
         if source is not None:
             await call(request, source.close, session)
         return Response(status_code=204)

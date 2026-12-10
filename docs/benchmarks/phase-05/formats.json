@@ -1,0 +1,58 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "protobuf": "7.37.0",
+  "source": "same synthetic ATTITUDE observations",
+  "timing": "per-sample monotonic codec measurements, excludes transport",
+  "combined_process_peak_rss_kib": 35500,
+  "results": [
+    {
+      "format": "mavlink-wire",
+      "samples": 5000,
+      "bytes": 140000,
+      "encode_us": {
+        "p50": 3.395,
+        "p95": 3.876,
+        "p99": 7.771
+      },
+      "decode_us": {
+        "p50": 9.975,
+        "p95": 12.549,
+        "p99": 36.254
+      },
+      "exact_normalized_values": true
+    },
+    {
+      "format": "json",
+      "samples": 5000,
+      "bytes": 1823890,
+      "encode_us": {
+        "p50": 3.926,
+        "p95": 4.787,
+        "p99": 20.22
+      },
+      "decode_us": {
+        "p50": 3.636,
+        "p95": 4.137,
+        "p99": 21.172
+      },
+      "exact_normalized_values": true
+    },
+    {
+      "format": "protobuf-typed",
+      "samples": 5000,
+      "bytes": 509870,
+      "encode_us": {
+        "p50": 1.302,
+        "p95": 1.662,
+        "p99": 2.343
+      },
+      "decode_us": {
+        "p50": 1.813,
+        "p95": 1.933,
+        "p99": 3.255
+      },
+      "exact_normalized_values": true
+    }
+  ]
+}

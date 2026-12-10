@@ -46,6 +46,9 @@ def test_topic_guard_and_bounded_queue(monkeypatch):
     reader.message(msg)
     reader.process_batch()
     db.save_many.assert_not_called()
+    replay = Frame(topic("sim-01"), event, datetime.now(UTC), replayed=True)
+    reader.message(replay)
+    assert reader.queue.empty()
     msg = Frame(topic("sim-01"), event, datetime.now(UTC))
     for _ in range(ingest.TELEMETRY_CAPACITY + 12):
         reader.message(msg)

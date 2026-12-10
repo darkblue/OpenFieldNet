@@ -52,3 +52,9 @@ make sitl
 ```
 
 Open the private 3000 preview and log in as a viewer. The default Python demo remains available through `make demo`. Follow the architecture guide for POSIX prerequisites, where to attach a GCS on the isolated network, and how to export PX4 flight logs. [SITL architecture](docs/architecture/sitl.md) · [Measured protocol comparison](docs/reviews/phase-04-protocol-performance.md)
+
+## Phase 05 · Heterogeneous telemetry and independent media
+
+Run `make media` for the optional MediaMTX/FFmpeg profile. Sign in as a viewer and open **Live Video** in a browser with access to the configured ICE candidate. **Protocol Lab** displays archived real transport measurements. Default telemetry remains MQTT. Zenoh, native reference transports and measured software impairments run in the separate lab.
+
+[Media deployment](docs/architecture/media.md) · [Transport and Zenoh lab](docs/architecture/transport.md) · [Measured results](docs/benchmarks/phase-05/README.md)

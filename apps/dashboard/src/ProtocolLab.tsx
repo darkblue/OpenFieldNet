@@ -38,6 +38,16 @@ type MediaEvidence = {
   telemetry_with_video: { observationAgeMs: number }[];
 };
 
+type Formats = {
+  results: {
+    format: string;
+    samples: number;
+    bytes: number;
+    encode_us: Quantiles;
+    decode_us: Quantiles;
+  }[];
+};
+
 function number(value: number | null | undefined, digits = 2) {
   return value === null || value === undefined ? "未知" : value.toFixed(digits);
 }
@@ -45,6 +55,7 @@ function number(value: number | null | undefined, digits = 2) {
 export function ProtocolLab() {
   const [reports, setReports] = useState<Record<string, Report>>({});
   const [media, setMedia] = useState<MediaEvidence>();
+  const [formats, setFormats] = useState<Formats>();
   const [workload, setWorkload] = useState("loopback");
   const [impaired, setImpaired] = useState(false);
   const [error, setError] = useState(false);
@@ -55,7 +66,9 @@ export function ProtocolLab() {
         if (!response.ok) throw Error();
         const { reports } = await response.json();
         setMedia(reports["media-competition"]);
+        setFormats(reports.formats);
         delete reports["media-competition"];
+        delete reports.formats;
         setReports(reports);
       })
       .catch(() => {
@@ -155,6 +168,33 @@ export function ProtocolLab() {
           <p>同一主机时钟；CPU 与内存覆盖测试端点。实验在命令行运行并归档。</p>
         </>
       )}
+      {formats && (
+        <section aria-label="数据格式实测">
+          <h3>同一组姿态的编码开销</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>格式</th>
+                <th>样本</th>
+                <th>字节 / 帧</th>
+                <th>编码 P95 (µs)</th>
+                <th>解码 P95 (µs)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {formats.results.map((row) => (
+                <tr key={row.format}>
+                  <td>{row.format}</td>
+                  <td>{row.samples}</td>
+                  <td>{number(row.bytes / row.samples, 1)}</td>
+                  <td>{number(row.encode_us.p95, 3)}</td>
+                  <td>{number(row.decode_us.p95, 3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
       {media && (
         <section aria-label="遥测与视频并发实验">
           <h3>遥测与视频并发实验</h3>
@@ -182,6 +222,44 @@ export function NetworkTopology({
   snapshot: Snapshot;
   now: number;
 }) {
+  const [optional, setOptional] = useState({ sitl: "未知", media: "未知" });
+  useEffect(() => {
+    const abort = new AbortController();
+    const read = (path: string) =>
+      fetch("/api/v1/" + path, { signal: abort.signal })
+        .then((response) => (response.ok ? response.json() : undefined))
+        .catch(() => undefined);
+    let timer = 0;
+    async function update() {
+      const [sitl, media] = await Promise.all([
+        read("mavlink/live"),
+        read("media/source"),
+      ]);
+      if (abort.signal.aborted) return;
+      setOptional({
+        sitl: !sitl
+          ? "未知"
+          : sitl.enabled
+            ? sitl.online
+              ? "近期收到 SITL 遥测"
+              : "采集陈旧"
+            : "未启用",
+        media: !media
+          ? "未知"
+          : ({
+              ready: "来源可用",
+              unavailable: "来源不可用",
+              disabled: "未启用",
+            }[String(media.stream_status)] ?? "未知"),
+      });
+      timer = window.setTimeout(update, 5000);
+    }
+    void update();
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+    };
+  }, []);
   return (
     <section className="panel research" aria-label="网络拓扑">
       <div className="section-title">
@@ -226,6 +304,9 @@ export function NetworkTopology({
           })}
         </tbody>
       </table>
+      <p>
+        SITL · {optional.sitl}　媒体 · {optional.media}
+      </p>
       <p>
         Zenoh 使用独立实验网络。已验证的 Zenoh 链路和负载见 Protocol Lab 归档。
       </p>

@@ -11,3 +11,6 @@
 - PX4 SIH exposes process health, flight logs and passive telemetry. The deterministic lab's pause, step and Ground Truth evaluation remain specific to the Python backend. SIH-specific station fusion, ULog parsing and a common scene with terrain/video evidence are pending.
 - SITL accepts one fixed System 1 / Component 1 stream. Clock offsets and MAVLink signatures have no independent validation. The 10,000-frame archive and the 500 ms duplicate window are intended for short experiments. ULog volume retention still requires an explicit quota policy.
 - The GCS link is a send-only stream. Features that require bidirectional parameter or mission exchange are outside the compatibility scope.
+
+- Zenoh is an isolated research transport. Persistent query storage, production routing and expanded multi-node Zenoh deployments remain pending.
+- Cloud HTTP-only previews need a separate ICE path. Capture-to-display delay, QGroundControl RTSP video, Mission Planner, SRT/HLS playback and ARM64 media performance remain unverified. RTSP H.264 has an internal FFprobe acceptance test.

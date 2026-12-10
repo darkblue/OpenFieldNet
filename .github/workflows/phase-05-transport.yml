@@ -10,6 +10,8 @@ on:
       - "compose.zenoh.yaml"
       - "scripts/*zenoh*.py"
       - "scripts/benchmark_mavlink.py"
+      - "scripts/benchmark_formats.py"
+      - "packages/protocol/pyproject.toml"
 permissions: {contents: read, actions: read}
 jobs:
   protocol:
@@ -24,7 +26,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends mosquitto
-          uv sync --locked --all-packages --extra zenoh
+          uv sync --locked --all-packages --extra zenoh --extra format-benchmark
       - name: Run the authenticated isolated router and three stations
         run: |
           python3 scripts/bootstrap.py --zenoh
@@ -52,6 +54,7 @@ jobs:
         run: |
           .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 \
             --profiles configs/transport/phase-05-network.json --output /tmp/ofn-impairment-matrix.json
+      - run: .venv/bin/python scripts/benchmark_formats.py --output /tmp/ofn-formats.json
       - name: Record compact measured evidence
         run: |
           jq -c '.results |= map(del(.metrics.delivery_sample,.metrics.windows))' /tmp/ofn-historical-transports.json | sed 's/^/HISTORICAL_REPORT /'
@@ -64,6 +67,7 @@ jobs:
             /tmp/ofn-historical-transports.json
             /tmp/ofn-mqtt-qos-*.json
             /tmp/ofn-impairment-matrix.json
+            /tmp/ofn-formats.json
       - if: failure()
         run: docker compose -f compose.zenoh.yaml --profile zenoh logs --tail 40
   arm64-zenoh:

@@ -254,7 +254,7 @@ def create_app() -> FastAPI:
         require(request)
         directory = Path("docs/benchmarks/phase-05")
         reports = {}
-        for filename in ("loopback", "media-competition", "historical"):
+        for filename in ("loopback", "media-competition", "historical", "formats"):
             file = directory / f"{filename}.json"
             if file.is_file():
                 reports[filename] = json.loads(file.read_text())

@@ -11,3 +11,5 @@
 第三阶段交付了种子化世界、隔离评价、12 个标准实验、可恢复归档、视频帧标注与候选路线证据。下阶段优先做 PostGIS 的容量与浏览器刷新测试，验证 100 节点写入、队列降载和独立时钟测量。随后扩展长实验资源配额、录制媒体目录、地理栅格和物理仿真后端的独立原型。[实施报告](../reviews/phase-03-implementation.md) · [已知问题](../../KNOWN_ISSUES.md)
 
 第四阶段的独立 PX4 SIH 遥测链路包含 GCS 只读网关、协议 Inspector 和实际软件网络对比。后续扩展多 SITL 实例身份、独立站点观测、ULog 解析、统一仿真生命周期和本地时间/空间配准，先验证每项的数据边界，再接可选 Gazebo、3D 与虚拟摄像头。[架构](../architecture/sitl.md) · [第三阶段代码审计](../reviews/phase-03-audit.md)
+
+第五阶段保持 MQTT 默认并交付隔离 Zenoh、协议评估和独立视频。第六阶段优先验证真实 ARM Linux 部署的 mTLS、断电与离线恢复、只读硬件输入，补充 ARM 媒体性能、SRT/HLS、QGroundControl RTSP 与持久化证据，再评估多设备合成容量。[ARM64 就绪度](../deployment/arm64-readiness.md)
