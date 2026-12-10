@@ -24,3 +24,22 @@ flowchart LR
 模拟操作入口已实现角色与目标校验、短时请求、模拟器回执及持久化审计，详见 [操作协议](../protocol/simulation.md)。导航完整性、视频时间关联、人工观察、DEM 安全评估和确认后历史回传是独立管道。它们的职责、误差及停止条件见根目录 CODEX_PROMPT.md。
 
 Simulation Controller runs separately behind the center's authenticated lab API. Station evidence and navigation risk history are separate from telemetry projections. The dashboard fetches the synthetic video as a static HTTP resource. The terrain endpoint reads an independent synthetic provider and has no operation output. [ADR 0005](../adr/0005-research-evidence.md)
+
+## Phase 03 仿真及评价边界
+
+```mermaid
+flowchart LR
+    W[Python Simulation World / virtual clock] --> S[Sensor reports]
+    W --> T[Ground Truth and scenario labels]
+    S --> Q[Seeded packet impairment]
+    Q --> I[Navigation assessment]
+    O[Independent station evidence] --> I
+    I --> E[Experiment evaluator]
+    T --> E
+    Q --> M[Packet metrics and AoI]
+    E --> X[(Experiment archive)]
+    M --> X
+    X --> L[Authorized experiment detail]
+```
+
+真值与场景标签只进入评价侧。中心实时遥测、历史回放及操作路径沿用现有协议。视频地标与站点观察分别入库。参见 [ADR 0006](../adr/0006-experiment-boundary.md)。

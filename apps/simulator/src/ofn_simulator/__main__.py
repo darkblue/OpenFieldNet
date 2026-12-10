@@ -1,5 +1,4 @@
 import json
-import math
 import os
 from datetime import UTC, datetime
 from functools import partial
@@ -11,6 +10,7 @@ from ofn_protocol import DEVICES, Telemetry
 from .control import VirtualPatrol
 from .node import NodeConfig, load_config, next_generation, ticks
 from .patrol import Ledger
+from .world import aircraft_pose
 
 
 def sample(
@@ -24,8 +24,7 @@ def sample(
 ) -> Telemetry:
     origin_lat = config.latitude_deg if config else 0.0015 * (index - 1)
     origin_lon = config.longitude_deg if config else 0.002 * (index - 1)
-    phase = ((seq if tick is None else tick) % 240) * math.tau / 240 + index * math.tau / 3
-    # Fictional offshore coordinate grid. Values describe an animation.
+    pose = aircraft_pose(index, seq if tick is None else tick, origin_lat, origin_lon, seq)
     return Telemetry.model_validate(
         {
             "schema_version": 1,
@@ -39,17 +38,12 @@ def sample(
             "captured_at": now,
             "clock_quality": "simulated",
             "position_valid": True,
-            "position": {
-                "latitude_deg": 0.0020 * math.sin(phase) + origin_lat,
-                "longitude_deg": 0.0040 * math.cos(phase) + origin_lon,
-                "height_agl_m": 68 + index * 8 + 3 * math.sin(phase),
-                "accuracy_m": 1.2,
-            },
-            "battery_pct": 96 - (index % 3) * 7 - (seq % 600) / 100,
-            "heading_deg": math.degrees(math.atan2(-2 * math.sin(phase), math.cos(phase))) % 360,
-            "roll_deg": 2 * math.cos(phase),
-            "pitch_deg": 1.5,
-            "speed_mps": math.hypot(2 * math.sin(phase), math.cos(phase)) * 5.82,
+            "position": pose.position() | {"accuracy_m": 1.2},
+            "battery_pct": pose.battery_pct,
+            "heading_deg": pose.heading_deg,
+            "roll_deg": pose.roll_deg,
+            "pitch_deg": pose.pitch_deg,
+            "speed_mps": pose.speed_mps,
             "mode": "survey",
             "navigation": {"fix": "3d", "receiver_health": "normal", "sensor_health": "normal"},
             "link_path": "sim-local" if index % 3 == 2 else "sim-public",

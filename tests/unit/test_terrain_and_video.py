@@ -44,3 +44,24 @@ def test_file_dem_preserves_datum_and_no_data(tmp_path):
     assert dem.elevation(0, 0) == 42
     assert dem.elevation(10, 0) is None
     assert dem.elevation(-0.1, 0) is None
+
+
+def test_route_comparison_rejects_datum_and_checks_continuous_area_intersection():
+    from ofn_center.terrain_constraints import Area, Candidate, compare
+
+    dem = SyntheticTerrain()
+    route = [Waypoint(x_m=x, y_m=100, altitude_m=140) for x in (100, 400)]
+    candidate = Candidate(
+        name="synthetic",
+        horizontal_crs=dem.metadata.horizontal_crs,
+        vertical_datum="mismatch",
+        position_quality="known_simulated",
+        route=route,
+    )
+    assert compare(dem, candidate, ())["state"] == "UNKNOWN"
+    area = Area(
+        label="narrow-restriction", kind="restricted", min_x=250.2, max_x=250.3, min_y=99, max_y=101
+    )
+    fixed = candidate.model_copy(update={"vertical_datum": dem.metadata.vertical_datum})
+    result = compare(dem, fixed, (area,))
+    assert result["state"] == "CONFLICT" and "restricted:narrow-restriction" in result["reasons"]

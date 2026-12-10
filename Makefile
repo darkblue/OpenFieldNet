@@ -1,5 +1,6 @@
 UV ?= uv
 COMPOSE ?= docker compose
+export OFN_GIT_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 .PHONY: bootstrap dev demo test lint build viewer prepare
 prepare:
 	python3 scripts/bootstrap.py

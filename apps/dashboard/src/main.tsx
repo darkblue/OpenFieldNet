@@ -281,7 +281,12 @@ function App() {
           </aside>
         </div>
         {page === "Operations" && current?.kind === "aircraft" && (
-          <VideoPanel key={current.device_id} device={current} now={now} />
+          <VideoPanel
+            key={current.device_id}
+            device={current}
+            now={now}
+            operator={!!snapshot?.operator?.devices.includes(current.device_id)}
+          />
         )}
         <footer>
           OpenFieldNet <span>虚拟巡视 · 合成数据</span>

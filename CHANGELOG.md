@@ -11,3 +11,7 @@ Added six synthetic MQTT identities, independent station journals, durable cloud
 ## 0.1 development · distributed research workspace
 
 Independent robot containers, typed transport adapters, seeded packet impairment and a separate scenario controller. Added station evidence, passive navigation risk events, a synthetic video fixture and terrain profiles, with research tabs in the dashboard. Included measured MQTT ingestion workloads at 1, 10, 50 and 100 nodes.
+
+## 0.1 development · reproducible experiment evaluation
+
+Added a seedable Python simulation world, label-blind navigation scoring, packet identity metrics, twelve standard scenarios and the Experiment Lab archive. Added live receipt-rate windows, video landmarks and synthetic route comparisons with axis-aligned restrictions and obstacle evidence.

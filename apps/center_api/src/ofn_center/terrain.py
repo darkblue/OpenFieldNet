@@ -16,6 +16,9 @@ class TerrainMetadata:
     vertical_datum: str
     resolution_m: float
     horizontal_crs: str
+    updated_at: str | None = None
+    quality: str = "synthetic_or_recorded_fixture"
+    nodata: str = "null"
 
 
 class TerrainProvider(Protocol):
@@ -43,7 +46,8 @@ class GridFile(BaseModel):
     version: str = Field(min_length=1, max_length=40)
     vertical_datum: str = Field(min_length=1, max_length=64)
     horizontal_crs: str = Field(min_length=1, max_length=64)
-    resolution_m: float = Field(gt=0)
+    resolution_m: float = Field(gt=0, ge=0.1)
+    updated_at: str | None = None
     elevations_m: list[list[float | None]] = Field(min_length=1, max_length=512)
 
 
@@ -58,7 +62,12 @@ class DemFileProvider:
         if not 1 <= width <= 512 or any(len(row) != width for row in grid.elevations_m):
             raise ValueError("DEM grid must be rectangular and at most 512 columns wide")
         self.metadata = TerrainMetadata(
-            grid.source, grid.version, grid.vertical_datum, grid.resolution_m, grid.horizontal_crs
+            grid.source,
+            grid.version,
+            grid.vertical_datum,
+            grid.resolution_m,
+            grid.horizontal_crs,
+            grid.updated_at,
         )
         self.grid = grid.elevations_m
 
@@ -79,11 +88,15 @@ class Waypoint(BaseModel):
 def evaluate(
     provider: TerrainProvider, route: list[Waypoint], minimum_clearance_m: float = 20
 ) -> dict:
-    points = []
+    if not route:
+        raise ValueError("route is empty")
+    points: list[tuple[float, float, float]] = []
     for start, end in itertools.pairwise(route):
         dx = end.x_m - start.x_m
         dy = end.y_m - start.y_m
         count = max(1, int((dx * dx + dy * dy) ** 0.5 / (provider.metadata.resolution_m / 2)) + 1)
+        if len(points) + count > 25000:
+            raise ValueError("terrain profile exceeds 25000 samples")
         for step in range(count):
             fraction = step / count
             points.append(

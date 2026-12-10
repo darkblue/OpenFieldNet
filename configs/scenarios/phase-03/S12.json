@@ -1,0 +1,60 @@
+{
+  "scenario_id": "S12",
+  "name": "传感器异常、缺测和网络异常并存",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310,
+        "loss": 0.12,
+        "duplicate": 0.18,
+        "jitter_ms": 100
+      }
+    },
+    {
+      "node_id": "fixed-one",
+      "device_id": "station-fixed-01",
+      "kind": "fixed_station",
+      "hz": 1,
+      "longitude_deg": -0.003
+    },
+    {
+      "node_id": "mobile-one",
+      "device_id": "station-mobile-01",
+      "kind": "mobile_station",
+      "hz": 1,
+      "latitude_deg": 0.002
+    }
+  ],
+  "faults": [
+    {
+      "node_id": "aircraft-one",
+      "start_s": 2,
+      "end_s": 4,
+      "kind": "missing"
+    },
+    {
+      "node_id": "aircraft-one",
+      "start_s": 4,
+      "end_s": 6,
+      "kind": "clock"
+    },
+    {
+      "node_id": "aircraft-one",
+      "start_s": 6,
+      "end_s": 8,
+      "kind": "sensor"
+    },
+    {
+      "node_id": "aircraft-one",
+      "start_s": 8,
+      "end_s": 10,
+      "kind": "jump"
+    }
+  ]
+}

@@ -55,3 +55,13 @@ uv run --locked --all-packages python -m ofn_simulator.scenario configs/scenario
 ```
 
 [第一阶段代码审计](docs/reviews/phase-01-review.md) · [第二阶段交付与实测](docs/reviews/phase-02-progress.md)
+
+## 第三阶段实验管理
+
+在 Simulation Lab 载入标准场景、启动并推进逻辑时钟。实验历史支持复制、比较、JSON 和 CSV 导出。Network Lab 使用同一虚拟时钟统计通信质量。Navigation Lab 在实验详情中显示真实值、设备上报和独立站点证据。中心的实时 Operations 只使用观测。
+
+```sh
+uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output /tmp/openfieldnet-scenarios.json
+```
+
+[实施报告和云端启动](docs/reviews/phase-03-implementation.md) · [已知问题](KNOWN_ISSUES.md) · [S01–S12 场景](configs/scenarios/phase-03/README.md)

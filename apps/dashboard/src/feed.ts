@@ -18,6 +18,9 @@ export type Device = {
   link_path: string;
   battery_pct?: number;
   speed_mps?: number;
+  heading_deg?: number;
+  pitch_deg?: number;
+  roll_deg?: number;
   position: null | {
     longitude_deg: number;
     latitude_deg: number;

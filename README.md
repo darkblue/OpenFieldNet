@@ -36,3 +36,9 @@ The default Compose stack starts one robot agent per aircraft and one process pe
 The Dashboard includes Network, Simulation Lab, Terrain and Event Replay. The lab advances a deterministic experiment separately from live telemetry. Run an offline experiment with `uv run --locked --all-packages python -m ofn_simulator.scenario configs/scenarios/intermittent-link.json --output /tmp/openfieldnet-scenario.json`.
 
 [Phase 2 delivery and measured limits](docs/reviews/phase-02-progress.md)
+
+## Phase 03 experiments
+
+Simulation Lab runs portable seeded scenarios and archives outcomes. Compare runs and export JSON or CSV. The experiment detail shows the virtual clock, synthetic ground truth, reported positions, station evidence and measured virtual link statistics. Operations continues to use telemetry observations only.
+
+[Implementation and reproduction](docs/reviews/phase-03-implementation.md) · [Known issues](KNOWN_ISSUES.md) · [Scenario fixtures](configs/scenarios/phase-03/README.md)

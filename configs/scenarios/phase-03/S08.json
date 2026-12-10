@@ -1,0 +1,39 @@
+{
+  "scenario_id": "S08",
+  "name": "报告位置与多站证据矛盾",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310
+      }
+    },
+    {
+      "node_id": "fixed-one",
+      "device_id": "station-fixed-01",
+      "kind": "fixed_station",
+      "hz": 1,
+      "longitude_deg": -0.003
+    },
+    {
+      "node_id": "mobile-one",
+      "device_id": "station-mobile-01",
+      "kind": "mobile_station",
+      "hz": 1,
+      "latitude_deg": 0.002
+    }
+  ],
+  "faults": [
+    {
+      "node_id": "aircraft-one",
+      "start_s": 3,
+      "end_s": 12,
+      "kind": "contradiction"
+    }
+  ]
+}

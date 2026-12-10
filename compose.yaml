@@ -96,11 +96,14 @@ services:
       - ./.local/certs/sim-03:/certs/sim-03:ro
   simulation-controller:
     image: openfieldnet-runtime:dev
+    environment:
+      OFN_GIT_COMMIT: ${OFN_GIT_COMMIT:-unknown}
     depends_on:
       api: {condition: service_started}
     command: ["python", "-m", "ofn_simulator.lab"]
     volumes:
       - ./configs/scenarios/intermittent-link.json:/scenario.json:ro
+      - ./configs/scenarios/phase-03:/fixtures:ro
       - scenario-data:/state
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/healthz',timeout=2)"]

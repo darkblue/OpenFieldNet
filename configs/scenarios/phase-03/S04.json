@@ -1,0 +1,31 @@
+{
+  "scenario_id": "S04",
+  "name": "局部节点断网",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310,
+        "outages": [
+          {
+            "start_s": 3,
+            "duration_s": 3
+          }
+        ]
+      }
+    },
+    {
+      "node_id": "fixed-one",
+      "device_id": "station-fixed-01",
+      "kind": "fixed_station",
+      "hz": 1,
+      "longitude_deg": -0.003
+    }
+  ],
+  "faults": []
+}

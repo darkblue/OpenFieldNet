@@ -1,0 +1,4964 @@
+{
+  "run_at": "2026-12-10T01:28:47.078687+00:00",
+  "scope": "SIMULATION",
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "software_version": "0.1.0",
+    "git_commit": "35634cdbf5546241d87cda5357a467c04a69d4e9a99c29e0a6cad34a2ab78749"
+  },
+  "scenarios": [
+    {
+      "scenario_id": "S01",
+      "name": "正常遥测通信",
+      "config": {
+        "name": "正常遥测通信",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S01",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S02",
+      "name": "时延和抖动",
+      "config": {
+        "name": "时延和抖动",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 150,
+              "random_delay_ms": 350,
+              "jitter_ms": 80,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S02",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 23,
+        "received_unique": 23,
+        "pending_copies": 1,
+        "not_received_fraction": 0.04167,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 500.0,
+          "p95": 500.0,
+          "p99": 1000.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 45.4545,
+        "goodput_bytes_per_s": 1475.0,
+        "message_rate_hz": 1.9167,
+        "aoi_s": 1.0,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 1000.0,
+              "p99": 1000.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.5,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 1.0,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.5,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 2.0,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.5,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 3.0,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.5,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 4.0,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.5,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 5.0,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.5,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 6.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.5,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 7.0,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.5,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 8.0,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.5,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 9.0,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.5,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 10.0,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.5,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 11.0,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.5,
+            "size": 765
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0.5,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:00.500000Z",
+              "evidence": {
+                "latest_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "previous_message_id": "aa0f4436-6477-50ad-97f4-a9a88b850243",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 2.09,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S03",
+      "name": "重复和乱序",
+      "config": {
+        "name": "重复和乱序",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.45,
+              "reorder": 0.5,
+              "reorder_hold_ms": 1600,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S03",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 33,
+        "received_unique": 23,
+        "pending_copies": 2,
+        "not_received_fraction": 0.04167,
+        "duplicate_rate": 0.30303,
+        "out_of_order_rate": 0.34783,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 2000.0,
+          "p99": 2000.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 875.0,
+        "goodput_bytes_per_s": 1476.25,
+        "message_rate_hz": 2.75,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 1.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 4.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 4.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 4.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 3.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 1.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": 2000.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 1.0,
+            "aoi_s": 2.5,
+            "delay_ms": {
+              "p50": 2000.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 5.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 2000.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 6.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 2000.0,
+              "p99": 2000.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 2.0,
+            "size": 707
+          },
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 2.0,
+            "size": 707
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 5.0,
+            "size": 766
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 5.0,
+            "size": 766
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 6.0,
+            "size": 765
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 8.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 9.0,
+            "size": 765
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 10.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 10.5,
+            "size": 781
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 10.5,
+            "size": 781
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 11.0,
+            "size": 766
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 11.5,
+            "size": 780
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 11.5,
+            "size": 780
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S04",
+      "name": "局部节点断网",
+      "config": {
+        "name": "局部节点断网",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [
+                {
+                  "start_s": 3.0,
+                  "duration_s": 3.0
+                }
+              ],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "fixed-one",
+            "device_id": "station-fixed-01",
+            "kind": "fixed_station",
+            "hz": 1.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": -0.003,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S04",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 18,
+        "received_unique": 18,
+        "pending_copies": 0,
+        "not_received_fraction": 0.25,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1154.0833,
+        "message_rate_hz": 1.5,
+        "aoi_s": 0.5,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 6.0,
+            "first_delivery_after_resume_s": 0.0
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 0.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 0.0,
+            "aoi_s": 2.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 0.0,
+            "aoi_s": 3.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [
+                  "3791a47e-4881-5c8d-a000-c00e9e200f2b"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S05",
+      "name": "中心暂时不可用（全部上行中断）",
+      "config": {
+        "name": "中心暂时不可用（全部上行中断）",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [
+                {
+                  "start_s": 3.0,
+                  "duration_s": 6.0
+                }
+              ],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "fixed-one",
+            "device_id": "station-fixed-01",
+            "kind": "fixed_station",
+            "hz": 1.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": -0.003,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [
+                {
+                  "start_s": 3.0,
+                  "duration_s": 6.0
+                }
+              ],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S05",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 12,
+        "received_unique": 12,
+        "pending_copies": 0,
+        "not_received_fraction": 0.5,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 767.6667,
+        "message_rate_hz": 1.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [
+          {
+            "scheduled_resume_s": 9.0,
+            "first_delivery_after_resume_s": 0.0
+          }
+        ],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 0.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 0.0,
+            "aoi_s": 2.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 0.0,
+            "aoi_s": 3.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 0.0,
+            "aoi_s": 4.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 0.0,
+            "aoi_s": 5.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 0.0,
+            "aoi_s": 6.5,
+            "delay_ms": {
+              "p50": null,
+              "p95": null,
+              "p99": null
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 2,
+        "tn": 20,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": null,
+        "false_alarm_rate": 0.09090909090909091,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [
+                  "3791a47e-4881-5c8d-a000-c00e9e200f2b"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 8.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "UNKNOWN",
+              "findings": [
+                {
+                  "category": "communication",
+                  "code": "telemetry_stale",
+                  "state": "UNKNOWN"
+                },
+                {
+                  "category": "clock",
+                  "code": "capture_delayed",
+                  "state": "UNKNOWN"
+                }
+              ],
+              "received_age_s": 5.5,
+              "capture_age_s": 5.5,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:02.500000Z",
+              "evidence": {
+                "latest_message_id": "54b77f8e-ab4f-5c57-bdee-64124c4304a0",
+                "previous_message_id": "ac130bf3-dfdc-5bed-81cd-f6251172a4c2",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 2.41,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 9.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:09Z",
+              "evidence": {
+                "latest_message_id": "3cf0380f-610a-5808-b974-3697b95e0ff5",
+                "previous_message_id": "54b77f8e-ab4f-5c57-bdee-64124c4304a0",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 38.75,
+                "station_observation_ids": [
+                  "d9dd9fd5-c0c1-536c-8700-0f1558faf38b"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S06",
+      "name": "多站独立观测",
+      "config": {
+        "name": "多站独立观测",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "fixed-one",
+            "device_id": "station-fixed-01",
+            "kind": "fixed_station",
+            "hz": 1.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": -0.003,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "mobile-one",
+            "device_id": "station-mobile-01",
+            "kind": "mobile_station",
+            "hz": 1.0,
+            "latitude_deg": 0.002,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S06",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [
+                  "3791a47e-4881-5c8d-a000-c00e9e200f2b",
+                  "91481e53-7edc-5fc8-acb4-c96c3eeb3ecb"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {
+        "station_ids": [
+          "station-fixed-01",
+          "station-mobile-01"
+        ],
+        "observations": [
+          {
+            "schema_version": 1,
+            "observation_id": "a5c363d3-25f4-5855-a072-8803309b4080",
+            "station_id": "station-fixed-01",
+            "observed_device_id": "sim-01",
+            "observed_at": "2026-01-01T00:00:11.500000Z",
+            "station_position": {
+              "latitude_deg": 1.5071745184764923e-06,
+              "longitude_deg": -0.0030014585478871938,
+              "height_agl_m": 0.0,
+              "accuracy_m": 2.0
+            },
+            "position_uncertainty_m": 2.0,
+            "source": "synthetic_sensor",
+            "quality": "reported",
+            "telemetry_message_id": null,
+            "station_session_id": null,
+            "link_path": null,
+            "observer": null,
+            "note": null,
+            "receive_timestamp": "2026-01-01T00:00:11.500000Z",
+            "observation_type": "position",
+            "clock_quality": "simulated",
+            "observer_position_quality": "reported",
+            "observed_position": {
+              "latitude_deg": 0.0005930831499511419,
+              "longitude_deg": 0.003811322551962537,
+              "height_agl_m": 68.88962472492672,
+              "accuracy_m": 3.0
+            },
+            "confidence": null,
+            "validity": "valid",
+            "metadata": {
+              "frame": "synthetic-local/WGS84"
+            }
+          },
+          {
+            "schema_version": 1,
+            "observation_id": "6a1c7ec4-4e0b-5c1b-876c-3a1ec105021c",
+            "station_id": "station-mobile-01",
+            "observed_device_id": "sim-01",
+            "observed_at": "2026-01-01T00:00:11.500000Z",
+            "station_position": {
+              "latitude_deg": 0.0019962089097336853,
+              "longitude_deg": 0.0006821941331431483,
+              "height_agl_m": 0.0,
+              "accuracy_m": 2.0
+            },
+            "position_uncertainty_m": 2.0,
+            "source": "synthetic_sensor",
+            "quality": "reported",
+            "telemetry_message_id": null,
+            "station_session_id": null,
+            "link_path": null,
+            "observer": null,
+            "note": null,
+            "receive_timestamp": "2026-01-01T00:00:11.500000Z",
+            "observation_type": "position",
+            "clock_quality": "simulated",
+            "observer_position_quality": "reported",
+            "observed_position": {
+              "latitude_deg": 0.0005930831499511419,
+              "longitude_deg": 0.0038164933073264293,
+              "height_agl_m": 68.88962472492672,
+              "accuracy_m": 3.0
+            },
+            "confidence": null,
+            "validity": "valid",
+            "metadata": {
+              "frame": "synthetic-local/WGS84"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "scenario_id": "S07",
+      "name": "导航质量下降",
+      "config": {
+        "name": "导航质量下降",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S07",
+        "seed": 310,
+        "faults": [
+          {
+            "node_id": "aircraft-one",
+            "start_s": 3.0,
+            "end_s": 12.0,
+            "kind": "degraded"
+          }
+        ]
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1544.5,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 769
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 780
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 768
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 783
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 768
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 781
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 770
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 783
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 768
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 781
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 769
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 784
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 769
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 783
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 768
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 785
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 768
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 783
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 18,
+        "fp": 0,
+        "tn": 4,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 1,
+        "detected_episodes": 1,
+        "detection_delay_s": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 3.0,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "DEGRADED",
+              "findings": [
+                {
+                  "category": "position",
+                  "code": "horizontal_accuracy_degraded",
+                  "state": "DEGRADED"
+                },
+                {
+                  "category": "navigation",
+                  "code": "receiver_fix_degraded",
+                  "state": "DEGRADED"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:03Z",
+              "evidence": {
+                "latest_message_id": "dba879e0-aa32-55f3-a07c-c62b8ae89502",
+                "previous_message_id": "54b77f8e-ab4f-5c57-bdee-64124c4304a0",
+                "horizontal_accuracy_m": 24.0,
+                "displacement_m": 3.09,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S08",
+      "name": "报告位置与多站证据矛盾",
+      "config": {
+        "name": "报告位置与多站证据矛盾",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "fixed-one",
+            "device_id": "station-fixed-01",
+            "kind": "fixed_station",
+            "hz": 1.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": -0.003,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "mobile-one",
+            "device_id": "station-mobile-01",
+            "kind": "mobile_station",
+            "hz": 1.0,
+            "latitude_deg": 0.002,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S08",
+        "seed": 310,
+        "faults": [
+          {
+            "node_id": "aircraft-one",
+            "start_s": 3.0,
+            "end_s": 12.0,
+            "kind": "contradiction"
+          }
+        ]
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 18,
+        "fp": 0,
+        "tn": 4,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 1,
+        "detected_episodes": 1,
+        "detection_delay_s": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [
+                  "3791a47e-4881-5c8d-a000-c00e9e200f2b",
+                  "91481e53-7edc-5fc8-acb4-c96c3eeb3ecb"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 3.0,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "UNTRUSTED",
+              "findings": [
+                {
+                  "category": "observation",
+                  "code": "independent_observation_conflict",
+                  "state": "UNTRUSTED"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:03Z",
+              "evidence": {
+                "latest_message_id": "dba879e0-aa32-55f3-a07c-c62b8ae89502",
+                "previous_message_id": "54b77f8e-ab4f-5c57-bdee-64124c4304a0",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 3.09,
+                "station_observation_ids": [
+                  "c2323aff-23eb-5fc0-bd16-4c996109a351",
+                  "c6314ef5-da95-5306-ba30-b25197ecbd46"
+                ],
+                "conflicting_observation_ids": [
+                  "c6314ef5-da95-5306-ba30-b25197ecbd46"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    },
+    {
+      "scenario_id": "S09",
+      "name": "视频与遥测时间不一致",
+      "config": {
+        "name": "视频与遥测时间不一致",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S09",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {
+        "video_state": "MISALIGNED",
+        "offset_s": 2.0
+      }
+    },
+    {
+      "scenario_id": "S10",
+      "name": "地形数据缺失",
+      "config": {
+        "name": "地形数据缺失",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S10",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {
+        "terrain_state": "UNKNOWN",
+        "contains_nodata": true
+      }
+    },
+    {
+      "scenario_id": "S11",
+      "name": "候选路线存在地形冲突",
+      "config": {
+        "name": "候选路线存在地形冲突",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S11",
+        "seed": 310,
+        "faults": []
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 24,
+        "received_unique": 24,
+        "pending_copies": 0,
+        "not_received_fraction": 0.0,
+        "duplicate_rate": 0.0,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 0.0,
+        "goodput_bytes_per_s": 1540.0,
+        "message_rate_hz": 2.0,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 1.5,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.0,
+            "size": 766
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 779
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 766
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 3.5,
+            "size": 777
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 765
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 4.5,
+            "size": 780
+          },
+          {
+            "sequence": 10,
+            "sent_s": 5.0,
+            "received_s": 5.0,
+            "size": 765
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 5.5,
+            "size": 778
+          },
+          {
+            "sequence": 12,
+            "sent_s": 6.0,
+            "received_s": 6.0,
+            "size": 767
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 6.5,
+            "size": 780
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.0,
+            "size": 765
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 7.5,
+            "size": 778
+          },
+          {
+            "sequence": 16,
+            "sent_s": 8.0,
+            "received_s": 8.0,
+            "size": 766
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 8.5,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 19,
+            "sent_s": 9.5,
+            "received_s": 9.5,
+            "size": 780
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 10.5,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.0,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "false_alarm_rate": 0.0,
+        "positive_episodes": 0,
+        "detected_episodes": 0,
+        "detection_delay_s": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {
+        "terrain_state": "CONFLICT",
+        "contains_nodata": true
+      }
+    },
+    {
+      "scenario_id": "S12",
+      "name": "传感器异常、缺测和网络异常并存",
+      "config": {
+        "name": "传感器异常、缺测和网络异常并存",
+        "nodes": [
+          {
+            "node_id": "aircraft-one",
+            "device_id": "sim-01",
+            "kind": "aircraft",
+            "hz": 2.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 310,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 100,
+              "loss": 0.12,
+              "duplicate": 0.18,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "fixed-one",
+            "device_id": "station-fixed-01",
+            "kind": "fixed_station",
+            "hz": 1.0,
+            "latitude_deg": 0.0,
+            "longitude_deg": -0.003,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          },
+          {
+            "node_id": "mobile-one",
+            "device_id": "station-mobile-01",
+            "kind": "mobile_station",
+            "hz": 1.0,
+            "latitude_deg": 0.002,
+            "longitude_deg": 0.0,
+            "phase_index": 0,
+            "network": {
+              "seed": 0,
+              "fixed_delay_ms": 0,
+              "random_delay_ms": 0,
+              "jitter_ms": 0,
+              "loss": 0.0,
+              "duplicate": 0.0,
+              "reorder": 0.0,
+              "reorder_hold_ms": 1000,
+              "outages": [],
+              "capacity": 256
+            },
+            "generation_floor": 1
+          }
+        ],
+        "duration_s": 12.0,
+        "scenario_id": "S12",
+        "seed": 310,
+        "faults": [
+          {
+            "node_id": "aircraft-one",
+            "start_s": 2.0,
+            "end_s": 4.0,
+            "kind": "missing"
+          },
+          {
+            "node_id": "aircraft-one",
+            "start_s": 4.0,
+            "end_s": 6.0,
+            "kind": "clock"
+          },
+          {
+            "node_id": "aircraft-one",
+            "start_s": 6.0,
+            "end_s": 8.0,
+            "kind": "sensor"
+          },
+          {
+            "node_id": "aircraft-one",
+            "start_s": 8.0,
+            "end_s": 10.0,
+            "kind": "jump"
+          }
+        ]
+      },
+      "passed": true,
+      "communication": {
+        "provenance": "measured_in_simulation",
+        "one_way_clock": "shared_virtual_clock",
+        "offered_original": 24,
+        "received": 22,
+        "received_unique": 20,
+        "pending_copies": 0,
+        "not_received_fraction": 0.16667,
+        "duplicate_rate": 0.09091,
+        "out_of_order_rate": 0.0,
+        "delay_ms": {
+          "p50": 500.0,
+          "p95": 500.0,
+          "p99": 500.0
+        },
+        "jitter_mean_absolute_delay_change_ms": 190.4762,
+        "goodput_bytes_per_s": 1244.8333,
+        "message_rate_hz": 1.8333,
+        "aoi_s": 0.5,
+        "simulated_recovery": [],
+        "rtt_ms": null,
+        "operation_response_ms": null,
+        "connection_availability": null,
+        "windows": [
+          {
+            "end_s": 1,
+            "message_rate_hz": 2.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 2,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 3,
+            "message_rate_hz": 4.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 4,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 5,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 6,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 7,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 8,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 9,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.5,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 10,
+            "message_rate_hz": 2.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          },
+          {
+            "end_s": 11,
+            "message_rate_hz": 1.0,
+            "aoi_s": 1.0,
+            "delay_ms": {
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            }
+          },
+          {
+            "end_s": 12,
+            "message_rate_hz": 3.0,
+            "aoi_s": 0.5,
+            "delay_ms": {
+              "p50": 500.0,
+              "p95": 500.0,
+              "p99": 500.0
+            }
+          }
+        ],
+        "delivery_sample": [
+          {
+            "sequence": 0,
+            "sent_s": 0.0,
+            "received_s": 0.0,
+            "size": 707
+          },
+          {
+            "sequence": 1,
+            "sent_s": 0.5,
+            "received_s": 0.5,
+            "size": 778
+          },
+          {
+            "sequence": 2,
+            "sent_s": 1.0,
+            "received_s": 1.0,
+            "size": 767
+          },
+          {
+            "sequence": 3,
+            "sent_s": 1.5,
+            "received_s": 2.0,
+            "size": 777
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.5,
+            "size": 647
+          },
+          {
+            "sequence": 4,
+            "sent_s": 2.0,
+            "received_s": 2.5,
+            "size": 647
+          },
+          {
+            "sequence": 5,
+            "sent_s": 2.5,
+            "received_s": 2.5,
+            "size": 659
+          },
+          {
+            "sequence": 6,
+            "sent_s": 3.0,
+            "received_s": 3.0,
+            "size": 646
+          },
+          {
+            "sequence": 7,
+            "sent_s": 3.5,
+            "received_s": 4.0,
+            "size": 660
+          },
+          {
+            "sequence": 8,
+            "sent_s": 4.0,
+            "received_s": 4.0,
+            "size": 763
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 5.0,
+            "size": 778
+          },
+          {
+            "sequence": 9,
+            "sent_s": 4.5,
+            "received_s": 5.0,
+            "size": 778
+          },
+          {
+            "sequence": 11,
+            "sent_s": 5.5,
+            "received_s": 6.0,
+            "size": 776
+          },
+          {
+            "sequence": 13,
+            "sent_s": 6.5,
+            "received_s": 7.0,
+            "size": 786
+          },
+          {
+            "sequence": 14,
+            "sent_s": 7.0,
+            "received_s": 7.5,
+            "size": 771
+          },
+          {
+            "sequence": 15,
+            "sent_s": 7.5,
+            "received_s": 8.0,
+            "size": 784
+          },
+          {
+            "sequence": 17,
+            "sent_s": 8.5,
+            "received_s": 9.0,
+            "size": 781
+          },
+          {
+            "sequence": 18,
+            "sent_s": 9.0,
+            "received_s": 9.0,
+            "size": 766
+          },
+          {
+            "sequence": 20,
+            "sent_s": 10.0,
+            "received_s": 10.0,
+            "size": 765
+          },
+          {
+            "sequence": 21,
+            "sent_s": 10.5,
+            "received_s": 11.0,
+            "size": 782
+          },
+          {
+            "sequence": 22,
+            "sent_s": 11.0,
+            "received_s": 11.5,
+            "size": 765
+          },
+          {
+            "sequence": 23,
+            "sent_s": 11.5,
+            "received_s": 11.5,
+            "size": 780
+          }
+        ]
+      },
+      "navigation": {
+        "tp": 15,
+        "fp": 2,
+        "tn": 4,
+        "fn": 1,
+        "precision": 0.8823529411764706,
+        "recall": 0.9375,
+        "false_alarm_rate": 0.3333333333333333,
+        "positive_episodes": 1,
+        "detected_episodes": 1,
+        "detection_delay_s": {
+          "p50": 0.5,
+          "p95": 0.5,
+          "p99": 0.5
+        },
+        "events": [
+          {
+            "at_s": 1.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:01Z",
+              "evidence": {
+                "latest_message_id": "f6c81420-2825-5edc-8b8e-bee0ae9456a6",
+                "previous_message_id": "d3868fb6-6222-5b53-931c-5f88b6ab6a12",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 4.07,
+                "station_observation_ids": [
+                  "3791a47e-4881-5c8d-a000-c00e9e200f2b",
+                  "91481e53-7edc-5fc8-acb4-c96c3eeb3ecb"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 2.5,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "UNKNOWN",
+              "findings": [
+                {
+                  "category": "position",
+                  "code": "position_missing",
+                  "state": "UNKNOWN"
+                },
+                {
+                  "category": "navigation",
+                  "code": "receiver_no_fix",
+                  "state": "UNKNOWN"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:02.500000Z",
+              "evidence": {
+                "latest_message_id": "54b77f8e-ab4f-5c57-bdee-64124c4304a0",
+                "previous_message_id": null,
+                "horizontal_accuracy_m": null,
+                "displacement_m": null,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 4.0,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "UNKNOWN",
+              "findings": [
+                {
+                  "category": "clock",
+                  "code": "capture_time_uncertain",
+                  "state": "UNKNOWN"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": null,
+              "source": "simulator",
+              "observed_at": "2025-12-31T23:58:34Z",
+              "evidence": {
+                "latest_message_id": "1a5f796f-d27e-57c5-9359-ed0925042772",
+                "previous_message_id": null,
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": null,
+                "station_observation_ids": [],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 7.0,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "UNTRUSTED",
+              "findings": [
+                {
+                  "category": "sensor",
+                  "code": "sensor_summary_inconsistent",
+                  "state": "UNTRUSTED"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0.5,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:06.500000Z",
+              "evidence": {
+                "latest_message_id": "a4014f1b-0552-5d83-8a84-2561ef11d945",
+                "previous_message_id": null,
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": null,
+                "station_observation_ids": [
+                  "14d9fd96-ba8c-5f89-8234-47cbc6126536",
+                  "26bf5fc9-bdbb-5624-a16d-73debb06f899"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 9.0,
+            "expected_anomaly": true,
+            "assessment": {
+              "state": "UNTRUSTED",
+              "findings": [
+                {
+                  "category": "observation",
+                  "code": "independent_observation_conflict",
+                  "state": "UNTRUSTED"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:09Z",
+              "evidence": {
+                "latest_message_id": "3cf0380f-610a-5808-b974-3697b95e0ff5",
+                "previous_message_id": "a5c69ca2-b32a-5f5c-8708-fe9e60d5fbe7",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 2.85,
+                "station_observation_ids": [
+                  "d9dd9fd5-c0c1-536c-8700-0f1558faf38b",
+                  "34b741d7-7b1b-5e5a-abaf-7eb1c771d4a9"
+                ],
+                "conflicting_observation_ids": [
+                  "d9dd9fd5-c0c1-536c-8700-0f1558faf38b",
+                  "34b741d7-7b1b-5e5a-abaf-7eb1c771d4a9"
+                ]
+              }
+            }
+          },
+          {
+            "at_s": 10.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "UNTRUSTED",
+              "findings": [
+                {
+                  "category": "position",
+                  "code": "displacement_inconsistent",
+                  "state": "UNTRUSTED"
+                }
+              ],
+              "received_age_s": 0,
+              "capture_age_s": 0,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:10Z",
+              "evidence": {
+                "latest_message_id": "9eab6adf-13f3-54a4-9f17-05ada84f1406",
+                "previous_message_id": "3cf0380f-610a-5808-b974-3697b95e0ff5",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 1115.42,
+                "station_observation_ids": [
+                  "482260fb-bbf9-54de-9fe6-09b37815315d",
+                  "f0a94b7e-6c77-56c6-9ae0-a3e6218b5782"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          },
+          {
+            "at_s": 11.0,
+            "expected_anomaly": false,
+            "assessment": {
+              "state": "NORMAL",
+              "findings": [],
+              "received_age_s": 0,
+              "capture_age_s": 0.5,
+              "source": "simulator",
+              "observed_at": "2026-01-01T00:00:10.500000Z",
+              "evidence": {
+                "latest_message_id": "a261beeb-742e-5c25-91c8-4adf2b816d18",
+                "previous_message_id": "9eab6adf-13f3-54a4-9f17-05ada84f1406",
+                "horizontal_accuracy_m": 2.0,
+                "displacement_m": 3.16,
+                "station_observation_ids": [
+                  "e6a66661-1167-58cb-8113-cdec56beca2e",
+                  "f0beeed2-bd33-5084-b2b8-bcb5db0d00ee"
+                ],
+                "conflicting_observation_ids": []
+              }
+            }
+          }
+        ]
+      },
+      "evidence": {}
+    }
+  ]
+}

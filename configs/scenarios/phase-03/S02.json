@@ -1,0 +1,21 @@
+{
+  "scenario_id": "S02",
+  "name": "时延和抖动",
+  "seed": 310,
+  "duration_s": 12,
+  "nodes": [
+    {
+      "node_id": "aircraft-one",
+      "device_id": "sim-01",
+      "kind": "aircraft",
+      "hz": 2,
+      "network": {
+        "seed": 310,
+        "fixed_delay_ms": 150,
+        "random_delay_ms": 350,
+        "jitter_ms": 80
+      }
+    }
+  ],
+  "faults": []
+}

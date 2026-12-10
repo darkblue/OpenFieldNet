@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ExperimentArchive } from "./ExperimentArchive";
 import { age, type Device, type Snapshot } from "./feed";
 
 export function NetworkPanel({
@@ -9,6 +10,33 @@ export function NetworkPanel({
   now: number;
 }) {
   const [metrics, setMetrics] = useState("");
+  const [node, selectNode] = useState("");
+  const [trend, setTrend] = useState<{
+    time_since_reception_s: number | null;
+    windows: {
+      start_at: string;
+      stored_message_rate_hz: number;
+      complete: boolean;
+    }[];
+  } | null>(null);
+  useEffect(() => {
+    if (!node) return;
+    const abort = new AbortController();
+    const read = async () => {
+      try {
+        const r = await fetch("/api/v1/network/" + encodeURIComponent(node), {
+          signal: abort.signal,
+        });
+        if (r.ok) setTrend(await r.json());
+      } catch {}
+    };
+    void read();
+    const t = setInterval(read, 5000);
+    return () => {
+      abort.abort();
+      clearInterval(t);
+    };
+  }, [node]);
   useEffect(() => {
     let valid = true;
     const read = async () => {
@@ -48,7 +76,7 @@ export function NetworkPanel({
             <th>节点</th>
             <th>模拟路径</th>
             <th>遥测龄</th>
-            <th>最近传输延迟</th>
+            <th>发送至接收时差（时钟未验证）</th>
           </tr>
         </thead>
         <tbody>
@@ -68,6 +96,32 @@ export function NetworkPanel({
           ))}
         </tbody>
       </table>
+      <label>
+        查看节点入库速率{" "}
+        <select
+          value={node}
+          onChange={(e) => {
+            setTrend(null);
+            selectNode(e.target.value);
+          }}
+        >
+          <option value="">请选择节点</option>
+          {snapshot.devices.map((d) => (
+            <option key={d.device_id}>{d.device_id}</option>
+          ))}
+        </select>
+      </label>
+      {trend && (
+        <ul>
+          {trend.windows.map((w) => (
+            <li key={w.start_at}>
+              {w.start_at.slice(11, 19)} UTC ·{" "}
+              {w.stored_message_rate_hz.toFixed(1)} 条/s
+              {w.complete ? "" : " · 窗口覆盖不完整"}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -75,6 +129,7 @@ export function NetworkPanel({
 type TerrainReport = {
   state: string;
   contains_nodata: boolean;
+  reasons?: string[];
   minimum_clearance_m: number;
   terrain: {
     source: string;
@@ -136,6 +191,7 @@ export function TerrainPanel() {
             {result.terrain.source} / v{result.terrain.version} ·{" "}
             {result.terrain.resolution_m} m · {result.terrain.vertical_datum}
             {result.contains_nodata ? " · 含缺失栅格" : ""}
+            {result.reasons?.length ? " · " + result.reasons.join(" / ") : ""}
           </p>
           <p>
             合成高程与模拟路线使用同一基准。建筑、电线和临时障碍物需要独立数据。
@@ -188,6 +244,8 @@ export function TerrainPanel() {
 
 type LabState = {
   state: string;
+  experiment_id: string;
+  recorded_at: string;
   simulation_time_s: number;
   config: {
     name: string;
@@ -200,6 +258,18 @@ export function LabPanel({ operator }: { operator: boolean }) {
   const [result, setResult] = useState<LabState | null>(null),
     [draft, setDraft] = useState(""),
     [message, setMessage] = useState("");
+  const [fixtures, setFixtures] = useState<
+    ({ scenario_id: string; name: string } & Record<string, unknown>)[]
+  >([]);
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch("/api/v1/lab/fixtures", { signal: abort.signal })
+      .then(async (r) => {
+        if (r.ok) setFixtures((await r.json()).fixtures);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, []);
   async function request(action?: string, payload: unknown = {}) {
     try {
       const r = await fetch(
@@ -217,7 +287,7 @@ export function LabPanel({ operator }: { operator: boolean }) {
       const data = await r.json();
       setResult(data);
       setMessage("");
-      if (!action || action === "load")
+      if (!action || action === "load" || action === "duplicate")
         setDraft(JSON.stringify(data.config, null, 2));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "场景服务不可用");
@@ -237,78 +307,106 @@ export function LabPanel({ operator }: { operator: boolean }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="panel research">
-      <h2>仿真实验室</h2>
-      <p>
-        独立的合成数据包实验 · {result?.state ?? "等待控制器"} · 模拟时间{" "}
-        {result?.simulation_time_s ?? 0} s
-      </p>
-      {message && <p role="alert">{message}</p>}
-      {operator && result && (
-        <div className="research-actions">
-          {Object.entries({
-            start: "启动 / 恢复",
-            pause: "暂停",
-            reset: "重置",
-            end: "结束",
-          }).map(([action, label]) => (
-            <button key={action} onClick={() => void request(action)}>
-              {label}
-            </button>
-          ))}
-          <button
-            disabled={result.state !== "running"}
-            onClick={() =>
-              void request("advance", {
-                target_s: Math.min(
-                  result.simulation_time_s + 1,
-                  result.config.duration_s,
-                ),
-              })
-            }
-          >
-            推进 1 秒
-          </button>
-          <button
-            disabled={result.state !== "running"}
-            onClick={() =>
-              void request("advance", { target_s: result.config.duration_s })
-            }
-          >
-            推进至结束
-          </button>
-        </div>
-      )}
-      {result && (
-        <>
-          <button onClick={save}>导出实验结果</button>
-          <details>
-            <summary>场景配置与节点</summary>
-            <textarea
-              aria-label="场景 JSON"
-              rows={11}
-              value={draft}
-              readOnly={!operator}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            {operator && (
-              <button
-                onClick={() => {
-                  try {
-                    void request("load", JSON.parse(draft));
-                  } catch {
-                    setMessage("JSON 格式无效");
-                  }
-                }}
-              >
-                加载场景
+    <>
+      <section className="panel research">
+        <h2>仿真实验室</h2>
+        <p>
+          独立的合成数据包实验 · {result?.state ?? "等待控制器"} · 模拟时间{" "}
+          {result?.simulation_time_s ?? 0} s
+        </p>
+        {message && <p role="alert">{message}</p>}
+        {operator && fixtures.length > 0 && (
+          <label>
+            标准场景{" "}
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const selected = fixtures.find(
+                  (f) => f.scenario_id === e.target.value,
+                );
+                if (selected) setDraft(JSON.stringify(selected, null, 2));
+              }}
+            >
+              <option value="">选择后确认加载</option>
+              {fixtures.map((f) => (
+                <option key={f.scenario_id} value={f.scenario_id}>
+                  {f.scenario_id} · {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {operator && result && (
+          <div className="research-actions">
+            {Object.entries({
+              start: "启动 / 恢复",
+              pause: "暂停",
+              reset: "重置",
+              end: "结束",
+            }).map(([action, label]) => (
+              <button key={action} onClick={() => void request(action)}>
+                {label}
               </button>
-            )}
-          </details>
-          <pre>{JSON.stringify(result.nodes, null, 2)}</pre>
-        </>
-      )}
-    </section>
+            ))}
+            <button
+              disabled={result.state !== "running"}
+              onClick={() =>
+                void request("advance", {
+                  target_s: Math.min(
+                    result.simulation_time_s + 1,
+                    result.config.duration_s,
+                  ),
+                })
+              }
+            >
+              推进 1 秒
+            </button>
+            <button
+              disabled={result.state !== "running"}
+              onClick={() =>
+                void request("advance", { target_s: result.config.duration_s })
+              }
+            >
+              推进至结束
+            </button>
+          </div>
+        )}
+        {result && (
+          <>
+            <button onClick={save}>导出实验结果</button>
+            <details>
+              <summary>场景配置与节点</summary>
+              <textarea
+                aria-label="场景 JSON"
+                rows={11}
+                value={draft}
+                readOnly={!operator}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              {operator && (
+                <button
+                  onClick={() => {
+                    try {
+                      void request("load", JSON.parse(draft));
+                    } catch {
+                      setMessage("JSON 格式无效");
+                    }
+                  }}
+                >
+                  加载场景
+                </button>
+              )}
+            </details>
+            <pre>{JSON.stringify(result.nodes, null, 2)}</pre>
+          </>
+        )}
+      </section>
+      <ExperimentArchive
+        revision={result?.recorded_at ?? ""}
+        operator={operator}
+        onDuplicate={(id) => void request("duplicate", { experiment_id: id })}
+      />
+    </>
   );
 }
 type Risk = {
@@ -390,8 +488,57 @@ export function ReplayPanel() {
   );
 }
 
-export function VideoPanel({ device, now }: { device: Device; now: number }) {
+export function VideoPanel({
+  device,
+  now,
+  operator,
+}: {
+  device: Device;
+  now: number;
+  operator: boolean;
+}) {
   const [seconds, setSeconds] = useState(0);
+  const [note, setNote] = useState("");
+  const [status, setStatus] = useState<"loading" | "ready" | "interrupted">(
+    "loading",
+  );
+  const [marks, setMarks] = useState<
+    { annotation_id: string; frame_at: string; note: string }[]
+  >([]);
+  async function markFrame() {
+    const r = await fetch("/api/v1/video/landmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        device_id: device.device_id,
+        source_id: "synthetic-test-pattern",
+        frame_at: new Date(frameAt).toISOString(),
+        seconds_in_clip: seconds,
+        note,
+      }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      setError("地标记录未保存");
+      return;
+    }
+    const mark = await r.json();
+    setMarks((old) => [mark, ...old]);
+    setNote("");
+    setError("");
+  }
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch(
+      "/api/v1/video/landmarks?device_id=" +
+        encodeURIComponent(device.device_id),
+      { signal: abort.signal },
+    )
+      .then(async (r) => {
+        if (r.ok) setMarks(await r.json());
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [device.device_id]);
   const [clips, setClips] = useState<Device[]>([]);
   const [playback, setPlayback] = useState(0);
   const [error, setError] = useState("");
@@ -437,6 +584,9 @@ export function VideoPanel({ device, now }: { device: Device; now: number }) {
         key={playback}
         controls
         preload="metadata"
+        onCanPlay={() => setStatus("ready")}
+        onWaiting={() => setStatus("interrupted")}
+        onError={() => setStatus("interrupted")}
         src="/fixtures/synthetic-video.webm"
         onTimeUpdate={(e) => setSeconds(e.currentTarget.currentTime)}
       />
@@ -457,6 +607,49 @@ export function VideoPanel({ device, now }: { device: Device; now: number }) {
             : "采样时间相近"}{" "}
         · 偏差 {skew.toFixed(2)} s
       </p>
+      <p>
+        视频通道 HTTP · SIMULATION ·{" "}
+        {status === "ready"
+          ? "可播放"
+          : status === "loading"
+            ? "等待媒体"
+            : "视频中断或缓冲"}
+      </p>
+      {reference.heading_deg !== undefined && (
+        <p>
+          遥测姿态 · 航向 {reference.heading_deg.toFixed(1)}° · 俯仰{" "}
+          {reference.pitch_deg?.toFixed(1)}° · 横滚{" "}
+          {reference.roll_deg?.toFixed(1)}°
+        </p>
+      )}
+      {operator && (
+        <div className="research-actions">
+          <input
+            value={note}
+            aria-label="画面地标备注"
+            maxLength={240}
+            onChange={(ev) => setNote(ev.target.value)}
+          />
+          <button
+            onClick={() => void markFrame()}
+            disabled={!note.trim() || status !== "ready"}
+          >
+            标注当前画面
+          </button>
+        </div>
+      )}
+      {marks.length > 0 && (
+        <details>
+          <summary>人工视频观察</summary>
+          <ul>
+            {marks.map((mark) => (
+              <li key={mark.annotation_id}>
+                {mark.frame_at} · {mark.note}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
