@@ -113,7 +113,7 @@ def observe(work: Path, build: Path, restart: bool, qgc: Path | None = None) -> 
             "backend": "PX4 SIH 1.16.0",
             "gcs": "QGroundControl 5.1.5" if qgc else "MAVProxy " + version("MAVProxy"),
             "time_to_concurrent_observation_s": startup_s,
-            "gcs_vehicle_detected_from_heartbeat": bool(qgc),
+            "gcs_vehicle_detected_from_heartbeat": True if qgc else None,
             "python": platform.python_version(),
             "platform": platform.platform(),
             "shared_unique_frames": len(shared) if not qgc else None,

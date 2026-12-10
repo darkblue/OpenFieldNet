@@ -9,8 +9,10 @@
 | 客户端 | 版本 | 兼容性 |
 | --- | --- | --- |
 | MAVProxy | 1.8.75，Linux 无头 | 实际收到心跳、姿态、GPS、局部位置和供电状态。比较的完整报文与中心档案字节一致。 |
-| QGroundControl | 5.1.5，Linux x86_64 | 已接入可选 CI 实验。以实际从网关发现 PX4 System 1 / Component 1 为验证条件。 |
+| QGroundControl | 5.1.5，Linux x86_64 | 实际通过网关识别 PX4 System 1 / Component 1。中心同时收到心跳、姿态和 WGS84 位置；两侧同时确认用时 2.932 秒。 |
 | Mission Planner | Windows | 预留隔离 UDP 观察方式，当前没有实测结果。 |
+
+QGroundControl 的发现由实际客户端日志验证。MAVProxy 的字节一致性另由原始日志验证。执行器测得 PX4 构建输出 385 MiB、QGroundControl AppImage 187 MiB，三次短运行的 ULog 为 370,605 至 602,977 字节。[QGroundControl CI](https://github.com/darkblue/OpenFieldNet/actions/runs/48477008502) · [验收记录](../results/phase-04-sitl-qgc.json)
 
 GCS 可接收只读消息。客户端通常会回发心跳并请求参数或任务信息。网关不接收 UDP 回包，依赖双向会话的功能可能呈现等待超时或不完整状态。仅在隔离仿真网络中运行。没有设置用于发布的公网 UDP/TCP 端口。
 

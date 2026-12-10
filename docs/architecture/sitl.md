@@ -18,9 +18,7 @@ flowchart LR
 普通 `make demo` 仍使用 Python Mock 设备和实验室。可选 SIH 需要能构建 C++ 的 Linux Docker 主机，建议预留至少 12 GiB 可用磁盘、4 GiB 内存和 2 个 CPU 核作为起始预算。该预算为部署计划，镜像峰值和构建缓存仍待测。无需 GPU。
 
 ```sh
-make prepare
-python3 scripts/bootstrap.py --sitl
-docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl up --build -d
+make sitl
 make viewer
 ```
 

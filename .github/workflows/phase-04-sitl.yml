@@ -8,6 +8,7 @@ on:
       - 'scripts/*sitl*'
       - 'scripts/benchmark_mavlink.py'
       - 'compose.sitl.yaml'
+      - 'Makefile'
       - 'configs/mosquitto-sitl.*'
       - 'deployments/sitl.Dockerfile'
       - 'apps/center_api/src/ofn_center/mavlink.py'
@@ -66,7 +67,7 @@ jobs:
             --output /tmp/ofn-qgc.AppImage
           printf '%s\n' '9a47e4cf269d9e4f897f582f6b19aa7ebf1e9e67c9d68a532a45b541354bc344  /tmp/ofn-qgc.AppImage' | sha256sum --check
           chmod +x /tmp/ofn-qgc.AppImage
-          (cd /tmp && ./ofn-qgc.AppImage --appimage-extract)
+          (cd /tmp && ./ofn-qgc.AppImage --appimage-extract >/dev/null)
           sudo unshare --net -- bash -ec '
             ip link set lo up
             exec runuser -u "$1" -- "$2/.venv/bin/python" "$2/scripts/check_sitl.py" \
@@ -101,12 +102,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Provision simulation-only credentials
-        run: |
-          make prepare
-          python3 scripts/bootstrap.py --sitl
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
       - name: Build and start the optional profile
-        run: docker compose -f compose.yaml -f compose.sitl.yaml --profile sitl up --build -d --wait --wait-timeout 150
+        run: make sitl
       - name: Check browser API entry point and SIM network isolation
         run: |
           python3 scripts/check_sitl_compose.py
@@ -115,12 +114,9 @@ jobs:
             test -n "$id"
             test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" -eq 0
           done
-      - uses: actions/setup-node@v4
-        with: {node-version: '22'}
       - name: Verify received telemetry in Chromium
         working-directory: apps/dashboard
         run: |
-          npm ci
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.sitl.config.ts
       - name: Report image sizes
