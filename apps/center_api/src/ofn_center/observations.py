@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+from collections.abc import Sequence
+from datetime import datetime
 
 from ofn_protocol.observation import StationObservation
 from sqlalchemy import JSON, Column, String, Table, select
@@ -15,17 +16,36 @@ observations = Table(
 )
 
 
-def insert_observation(store, observation: StationObservation) -> bool:
-    observation = observation.model_copy(update={"receive_timestamp": datetime.now(UTC)})
-    stmt = store.upsert(observations).values(
-        id=str(observation.observation_id),
-        observed_at=observation.observed_at.isoformat(),
-        device_id=observation.observed_device_id,
-        payload=observation.model_dump(mode="json"),
+def insert_observations(
+    store, samples: Sequence[tuple[StationObservation, datetime]]
+) -> list[bool]:
+    if not samples:
+        return []
+    rows = [
+        {
+            "id": str(observation.observation_id),
+            "observed_at": observation.observed_at.isoformat(),
+            "device_id": observation.observed_device_id,
+            "payload": observation.model_copy(update={"receive_timestamp": received}).model_dump(
+                mode="json"
+            ),
+        }
+        for observation, received in samples
+    ]
+    stmt = (
+        store.upsert(observations)
+        .values(rows)
+        .on_conflict_do_nothing()
+        .returning(observations.c.id)
     )
     with store.engine.begin() as db:
-        result = db.execute(stmt.on_conflict_do_nothing().returning(observations.c.id))
-        return result.scalar_one_or_none() is not None
+        inserted = set(db.scalars(stmt))
+    outcomes = []
+    for row in rows:
+        key = row["id"]
+        outcomes.append(key in inserted)
+        inserted.discard(key)
+    return outcomes
 
 
 def history(store, device: str | None = None) -> list[dict]:

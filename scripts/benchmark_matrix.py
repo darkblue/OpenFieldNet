@@ -10,6 +10,7 @@ import socket
 import subprocess
 import threading
 import time
+from collections.abc import Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -18,7 +19,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from ofn_center.ingest import SAMPLES, Ingest
-from ofn_center.store import Store, events, metadata
+from ofn_center.store import SampleArrival, Store, events, metadata
 from ofn_simulator.__main__ import sample
 from ofn_transport import topic
 from ofn_transport.mqtt import MqttTransport
@@ -157,9 +158,25 @@ def quantile(values: list[float], probability: float) -> float | None:
     return round(values[max(0, math.ceil(len(values) * probability) - 1)], 3)
 
 
+class MeasuredStore(Store):
+    def __init__(self, url: str):
+        super().__init__(url)
+        self.commit_ms: list[float] = []
+
+    def save_many(self, samples: Sequence[SampleArrival]) -> list[bool]:
+        outcomes = super().save_many(samples)
+        committed_at = datetime.now(UTC)
+        self.commit_ms.extend(
+            max(0, (committed_at - received).total_seconds() * 1000)
+            for (_, received), inserted in zip(samples, outcomes, strict=True)
+            if inserted
+        )
+        return outcomes
+
+
 def trial(root: Path, identities: list[str], rate: float, seconds: float, name: str) -> dict:
     output = root / f"{len(identities)}.db"
-    store = Store("sqlite:///" + str(output))
+    store = MeasuredStore("sqlite:///" + str(output))
     metadata.create_all(store.engine)
     before = output.stat().st_size
 
@@ -178,7 +195,7 @@ def trial(root: Path, identities: list[str], rate: float, seconds: float, name: 
 
     def drain():
         while not done.is_set() or not reader.queue.empty():
-            reader.process_one()
+            reader.process_batch()
 
     worker = threading.Thread(target=drain)
     worker.start()
@@ -248,6 +265,7 @@ def trial(root: Path, identities: list[str], rate: float, seconds: float, name: 
         * 1000
         for row in rows
     )
+    commit_delays = sorted(store.commit_ms)
     size = output.stat().st_size - before
     latest = {d["device_id"]: d["sequence"] for d in store.snapshot()}
     store.engine.dispose()
@@ -277,6 +295,11 @@ def trial(root: Path, identities: list[str], rate: float, seconds: float, name: 
             "p95": quantile(delays, 0.95),
             "p99": quantile(delays, 0.99),
         },
+        "center_receive_to_commit_ms": {
+            "p50": quantile(commit_delays, 0.5),
+            "p95": quantile(commit_delays, 0.95),
+            "p99": quantile(commit_delays, 0.99),
+        },
         "cpu_percent_center_and_generators": round(cpu_percent, 2),
         "max_rss_kib_process": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         "broker_sample_after_trial": json.loads(broker_usage),
@@ -291,10 +314,13 @@ def main():
     parser.add_argument("--rate", type=float, default=2)
     parser.add_argument("--seconds", type=float, default=5)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--nodes", type=int, choices=[1, 10, 50, 100], nargs="+", default=[1, 10, 50, 100]
+    )
     args = parser.parse_args()
     if not (0.5 <= args.rate <= 20 and 4 <= args.seconds * args.rate <= 1800):
         parser.error("Require .5–20 Hz and 4–1800 samples per identity")
-    sizes = [1, 10, 50, 100]
+    sizes = sorted(set(args.nodes))
     nodes = [f"sim-{1000 + i}" for i in range(max(sizes))]
     work = Path(".local").resolve()
     work.mkdir(mode=0o700, exist_ok=True)

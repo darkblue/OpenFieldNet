@@ -14,25 +14,20 @@ risks = Table(
 )
 
 
-def record_transition(db, product: dict, identity: str, message_id: str, recorded_at: str) -> None:
+def transition_values(
+    product: dict, identity: str, message_id: str, recorded_at: str, previous: str | None
+) -> dict | None:
     codes = ",".join(sorted(row["code"] for row in product["findings"]))
     signature = f"{product['state']}:{codes}"
-    previous = db.execute(
-        select(risks.c.signature)
-        .where(risks.c.device_id == identity)
-        .order_by(risks.c.id.desc())
-        .limit(1)
-    ).scalar_one_or_none()
-    if signature != previous and (previous is not None or product["state"] != "NORMAL"):
-        db.execute(
-            risks.insert().values(
-                device_id=identity,
-                message_id=message_id,
-                recorded_at=recorded_at,
-                signature=signature,
-                assessment=product,
-            )
-        )
+    if signature == previous or (previous is None and product["state"] == "NORMAL"):
+        return None
+    return {
+        "device_id": identity,
+        "message_id": message_id,
+        "recorded_at": recorded_at,
+        "signature": signature,
+        "assessment": product,
+    }
 
 
 def history(store, device: str | None) -> list[dict]:
