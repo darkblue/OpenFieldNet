@@ -7,6 +7,7 @@ on:
       - 'compose.ardupilot.yaml'
       - 'deployments/ardupilot.Dockerfile'
       - 'packages/mavlink/**'
+      - 'packages/edge/**'
       - 'apps/center_api/**'
       - 'scripts/check_sitl_stations.py'
       - 'scripts/check_dynamic_stations.py'
@@ -93,8 +94,12 @@ jobs:
       - run: python3 scripts/check_sitl_compose.py --source arducopter
       - shell: bash
         run: python3 scripts/check_sitl_stations.py | tee /tmp/phase-51-stations.txt
+      - name: Build the independent station image
+        run: docker build -f deployments/edge.Dockerfile --build-arg EDGE_PACKAGE=ofn-mavlink -t openfieldnet-edge-station:dev .
       - name: Verify dynamic station membership with ArduCopter still running
         shell: bash
+        env:
+          OFN_STATION_RUNTIME_IMAGE: openfieldnet-edge-station:dev
         run: python3 scripts/check_dynamic_stations.py | tee /tmp/phase-52-dynamic.json
       - name: Collect one steady-state resource sample
         run: |

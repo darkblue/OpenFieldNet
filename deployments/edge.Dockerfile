@@ -2,9 +2,11 @@ FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS build
 WORKDIR /app
 ARG EDGE_PACKAGE=ofn-edge
+ARG EDGE_EXTRA=
 RUN --mount=type=bind,source=.,target=/src,readonly --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
     cp -R /src/pyproject.toml /src/uv.lock /src/apps /src/packages . && \
-    uv sync --package "$EDGE_PACKAGE" --locked --no-dev --no-cache --no-editable
+    set --; if [ -n "$EDGE_EXTRA" ]; then set -- --extra "$EDGE_EXTRA"; fi; \
+    uv sync --package "$EDGE_PACKAGE" --locked --no-dev --no-cache --no-editable "$@"
 
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 COPY --from=build /app/.venv /app/.venv

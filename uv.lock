@@ -423,6 +423,21 @@ name = "ofn-edge"
 version = "0.1.0"
 source = { editable = "packages/edge" }
 
+[package.optional-dependencies]
+integrity = [
+    { name = "ofn-protocol" },
+]
+network = [
+    { name = "ofn-transport" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ofn-protocol", marker = "extra == 'integrity'", editable = "packages/protocol" },
+    { name = "ofn-transport", marker = "extra == 'network'", editable = "packages/transport" },
+]
+provides-extras = ["network", "integrity"]
+
 [[package]]
 name = "ofn-mavlink"
 version = "0.1.0"

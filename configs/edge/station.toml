@@ -21,3 +21,5 @@ port = 0
 
 [media]
 provider = "none"
+
+# Optional diagnostics configuration is described in docs/deployment/edge-linux.md.

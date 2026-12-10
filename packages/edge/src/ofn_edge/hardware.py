@@ -1,6 +1,7 @@
 """Read-only discovery and observation providers."""
 
 import fcntl
+import ipaddress
 import json
 import os
 import platform
@@ -68,6 +69,7 @@ class MockProvider:
             "camera": [{"name": "mock-camera"}],
             "temperature_c": 31.5,
             "power": {"status": "mock-powered"},
+            "cpu_pressure": "normal",
         }
         if self.path:
             patch = json_input(self.path)
@@ -117,6 +119,11 @@ class SerialInput:
 
 def network_interfaces(root: Path) -> list[dict[str, Any]]:
     rows = []
+    ipv6: dict[str, list[str]] = {}
+    for line in (read_text(Path("/proc/net/if_inet6")) or "").splitlines():
+        parts = line.split()
+        if len(parts) == 6:
+            ipv6.setdefault(parts[-1], []).append(str(ipaddress.IPv6Address(int(parts[0], 16))))
     for entry in sorted(root.glob("class/net/*"))[:128]:
         kind = "Virtual"
         if (entry / "wireless").exists() or (entry / "phy80211").exists():
@@ -144,7 +151,8 @@ def network_interfaces(root: Path) -> list[dict[str, Any]]:
                 "carrier": number(entry / "carrier"),
                 "operstate": read_text(entry / "operstate"),
                 "ipv4": ipv4,
-                "ip_observed": bool(ipv4),
+                "ipv6": ipv6.get(entry.name, []),
+                "ip_observed": bool(ipv4 or ipv6.get(entry.name)),
                 "rx_bytes": number(entry / "statistics/rx_bytes"),
                 "tx_bytes": number(entry / "statistics/tx_bytes"),
             }
@@ -221,6 +229,7 @@ def resources(state: Path) -> dict[str, Any]:
     total = re.search(r"^MemTotal:\s+(\d+)\s+kB", memory, re.MULTILINE)
     disk = shutil.disk_usage(state)
     return {
+        "source": "LINUX_PROCESS",
         "architecture": platform.machine(),
         "os": platform.platform(),
         "memory_capacity_bytes": int(total.group(1)) * 1024 if total else None,

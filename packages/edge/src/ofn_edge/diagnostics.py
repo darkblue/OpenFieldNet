@@ -21,6 +21,16 @@ def serve(runtime: Runtime, host: str, port: int, key: bytes) -> tuple[HTTPServe
                 self.reply(200 if runtime.view else 503, runtime.view)
             elif self.path == "/v1/events":
                 self.reply(200, {"records": runtime.recent})
+            elif self.path == "/v1/logs":
+                try:
+                    with (runtime.config.state / "runtime.log").open("rb") as stream:
+                        end = stream.seek(0, 2)
+                        stream.seek(max(0, end - 8192))
+                        tail = stream.read(8192).decode(errors="replace")
+                except OSError:
+                    self.reply(503, {"error": "logs_unavailable"})
+                else:
+                    self.reply(200, {"log_tail": tail})
             else:
                 self.reply(404, {"error": "not_found"})
 

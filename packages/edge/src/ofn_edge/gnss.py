@@ -54,3 +54,23 @@ def recorded(path: Path) -> dict[str, Any]:
         "quality": quality,
         "raw_observation": raw,
     }
+
+
+def assess_recorded(report: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Map archival GNSS evidence to the original passive integrity assessment."""
+    try:
+        from ofn_protocol.integrity import assess
+    except ImportError:
+        return {"state": "UNKNOWN", "reason": "ofn-edge integrity extra unavailable"}
+    recorded_at = report["captured_at"]
+    sample = {
+        "message_id": f"recorded:{recorded_at}",
+        "received_at": now.isoformat(),
+        "captured_at": recorded_at,
+        "source": "REPLAY",
+        "clock_quality": "unknown",
+        "position": report["position"],
+        "position_valid": report["validity"] == "valid",
+        "navigation": {"fix": report["fix"], "sensor_health": "unknown"},
+    }
+    return assess(sample, None, now, connected=True)

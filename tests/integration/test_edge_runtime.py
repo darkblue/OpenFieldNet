@@ -20,7 +20,7 @@ def config(tmp_path: Path, extra="") -> Path:
     path = tmp_path / "edge.toml"
     path.write_text(
         'version=1\n[node]\nid="robot-lab"\nprofile="robot-edge"\n'
-        '[runtime]\nsample_interval=0.1\n[storage]\ndirectory="state"\n' + extra
+        '[runtime]\nsample_interval=0.1\n[storage]\ndirectory="state"\nmin_free_bytes=0\n' + extra
     )
     return path
 
@@ -113,7 +113,7 @@ def test_local_runtime_without_cloud_and_validating_configuration(tmp_path):
 
 def test_low_disk_preserves_service(tmp_path):
     path = config(tmp_path)
-    path.write_text(path.read_text() + "\nmin_free_bytes=1099511627776\n")
+    path.write_text(path.read_text().replace("min_free_bytes=0", "min_free_bytes=1099511627776"))
     status = run(path, "run", "--samples", "1")
     assert status.returncode == 0, status.stderr
     assert json.loads(status.stdout)["storage"] == "LOW_DISK"
@@ -165,3 +165,24 @@ def test_diagnostics_auth_offline_crash_recovery(tmp_path):
     assert restored.returncode == 0, restored.stderr
     assert json.loads(restored.stdout)["session_id"] != view["session_id"]
     assert json.loads(run(path, "check-store").stdout)["sqlite_check"] == ["ok"]
+
+
+def test_recorded_gnss_quality_keeps_archival_provenance():
+    from datetime import UTC, datetime
+
+    from ofn_edge.gnss import assess_recorded, recorded
+
+    sample = recorded(Path("configs/edge/gnss-recorded.json"))
+    assert sample["source"] == "REPLAY" and sample["satellites"] == 9
+    assert sample["vertical_datum"] == "WGS84_ELLIPSOID"
+    assert assess_recorded(sample, datetime.now(UTC))["state"] == "UNKNOWN"
+
+
+def test_media_failure_does_not_stop_observation_or_journal(tmp_path):
+    path = config(tmp_path, '[media]\nprovider="recorded"\nsource="does-not-exist.mp4"\n')
+    completed = run(path, "run", "--samples", "1")
+    assert completed.returncode == 0, completed.stderr
+    status = json.loads(completed.stdout)
+    assert status["media"]["state"] == "NOT_AVAILABLE"
+    assert status["events_written"] >= 3
+    assert status["hardware"]["serial"]["state"] == "AVAILABLE"

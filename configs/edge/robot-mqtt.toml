@@ -1,0 +1,27 @@
+version = 1
+
+[node]
+id = "edge-robot-lab"
+profile = "robot-edge"
+
+[hardware]
+provider = "mock"
+
+[storage]
+directory = "/state"
+max_records = 2000
+min_free_bytes = 16777216
+
+[runtime]
+sample_interval = 1
+log_bytes = 262144
+
+[diagnostics]
+port = 0
+
+[media]
+provider = "none"
+
+[communication]
+mqtt_host = "broker"
+mqtt_certs = "/certs"

@@ -31,11 +31,15 @@ class Config:
     gnss_replay: Path | None
     media: str
     media_input: str | None
+    media_backend: str
     center: str | None
     listen: str
     port: int
     token: Path | None
     log_bytes: int
+    mqtt_host: str | None
+    mqtt_port: int
+    mqtt_certs: Path | None
 
 
 def choice(table: dict[str, Any], key: str, values: set[str], default: str) -> str:
@@ -70,8 +74,8 @@ def load(path: Path) -> Config:
         "hardware": {"provider", "scenario", "serial", "gnss_replay"},
         "runtime": {"sample_interval", "log_bytes"},
         "diagnostics": {"listen", "port", "token_file"},
-        "communication": {"center_https"},
-        "media": {"provider", "source"},
+        "communication": {"center_https", "mqtt_host", "mqtt_port", "mqtt_certs"},
+        "media": {"provider", "source", "backend"},
     }
     version = raw.pop("version", None)
     if type(version) is not int or version != 1:
@@ -131,6 +135,12 @@ def load(path: Path) -> Config:
             raise ConfigurationError(
                 "center_https: expected an HTTPS health URL without credentials"
             )
+    mqtt_host = optional_text(link, "mqtt_host")
+    mqtt_certs = location(link, "mqtt_certs")
+    if bool(mqtt_host) != bool(mqtt_certs) or (
+        mqtt_host is not None and re.fullmatch(r"[A-Za-z0-9.-]+", mqtt_host) is None
+    ):
+        raise ConfigurationError("MQTT requires a broker hostname and mTLS certificate directory")
     media_provider = choice(media, "provider", {"none", "synthetic", "recorded", "rtsp"}, "none")
     source = optional_text(media, "source")
     if media_provider == "recorded":
@@ -161,9 +171,13 @@ def load(path: Path) -> Config:
         gnss,
         media_provider,
         source,
+        choice(media, "backend", {"ffprobe", "gstreamer"}, "ffprobe"),
         center,
         listen,
         port,
         token,
         integer(runtime, "log_bytes", 1024, 2**30, 262144),
+        mqtt_host,
+        integer(link, "mqtt_port", 1, 65535, 8883),
+        mqtt_certs,
     )

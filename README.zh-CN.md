@@ -93,3 +93,7 @@ make sitl
 ### 5.2 阶段 · 动态地面站
 
 执行 `make ardupilot` 后，可用 `python3 scripts/station_lab.py join station-lab-road --kind vehicle` 在仿真运行时加入站点。在 **Dynamic Topology** 查看实时状态、证据来源、最后已知位置与生命周期历史。实验 CLI 支持模拟中断与本地缓存检查。[启动方式和协议](docs/architecture/dynamic-stations.md)
+
+### 第六阶段 · 独立 Linux 边缘运行时
+
+使用 docker compose -f compose.edge.yaml up --build 启动离线 Mock 边缘机器人，也可安装独立 ofn-edge wheel。站点镜像复用既有 MQTT 成员管理与共享 SQLite 日志。[Linux 安装与升级](docs/deployment/edge-linux.md) · [站点配置](docs/deployment/station-profiles.md)

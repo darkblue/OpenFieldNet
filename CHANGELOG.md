@@ -35,3 +35,7 @@ Added an independent passive ArduCopter SITL profile alongside PX4, a backend se
 ## 0.1 development · dynamic SITL station membership
 
 Added certificate-scoped enrollment, separate observation and backhaul sessions, MQTT wills, lease-based status, bounded local journals and durable topology history. Added a host lab CLI, browser topology and optional Zenoh Liveliness verification.
+
+## 0.1 development · standalone Linux edge
+
+Added an independent edge wheel, robot and station images, a shared WAL for local observations and station receipts, authenticated diagnostics, read-only Linux discovery, mocked inputs and an optional MQTT history archive. A user installer validates wheel digests and configuration before activation.

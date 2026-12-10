@@ -6,20 +6,13 @@ import os
 import sqlite3
 import sys
 from contextlib import closing
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from . import package_version
 from .config import STATIONS, ConfigurationError, load
 from .diagnostics import serve
 from .lifecycle import signal_stop
 from .runtime import Runtime
-
-
-def package_version() -> str:
-    try:
-        return version("ofn-edge")
-    except PackageNotFoundError:
-        return "0.1.0"
 
 
 def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:

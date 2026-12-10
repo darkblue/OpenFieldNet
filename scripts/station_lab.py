@@ -143,7 +143,7 @@ def start(identity: str, args) -> None:
         "OFN_STATION_STATE=/state",
         "-e",
         "OFN_STATION_SPLIT_LINKS=1",
-        "openfieldnet-runtime:dev",
+        os.getenv("OFN_STATION_RUNTIME_IMAGE", "openfieldnet-runtime:dev"),
         "python",
         "-m",
         "ofn_mavlink.station",

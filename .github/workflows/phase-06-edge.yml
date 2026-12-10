@@ -48,9 +48,28 @@ jobs:
             exit 1
           fi
           "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" check-store
+          for profile in robot station; do
+            python3 scripts/edge_resources.py "$dest/install/current/bin/ofn-edge" "configs/edge/$profile.toml" | tee "$dest/$profile-resources.json"
+          done
+          cp -a packages/edge "$dest/upgrade-source"
+          sed -i 's/version = "0.1.0"/version = "0.1.1"/' "$dest/upgrade-source/pyproject.toml"
+          uv build --no-sources --wheel "$dest/upgrade-source" --out-dir "$dest/upgrade-wheel"
+          upgrade=$(find "$dest/upgrade-wheel" -type f -name '*.whl' -print -quit)
+          upgrade_digest=$(sha256sum "$upgrade" | cut -d' ' -f1)
+          python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$upgrade" --sha256 "$upgrade_digest"
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.1
+          python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" rollback
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.0
           python3 scripts/edge_install.py --prefix "$dest/install" uninstall
           test ! -e "$dest/install/current"
           test -s "$dest/state/robot/edge.db"
+      - name: Verify offline MQTT recovery and application confirmation
+        if: matrix.platform == 'amd64'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv run --locked --all-packages python scripts/edge_history_lab.py | tee "$RUNNER_TEMP/ofn-edge/mqtt-history.json"
       - name: Build and run both thin deployment images
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
@@ -67,4 +86,6 @@ jobs:
           path: |
             ${{ runner.temp }}/ofn-edge/wheels/*.whl
             ${{ runner.temp }}/ofn-edge/images.txt
+            ${{ runner.temp }}/ofn-edge/mqtt-history.json
             ${{ runner.temp }}/ofn-edge/robot.json
+            ${{ runner.temp }}/ofn-edge/*-resources.json
