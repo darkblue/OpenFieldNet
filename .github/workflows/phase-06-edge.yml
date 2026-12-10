@@ -1,0 +1,116 @@
+name: Phase 06 standalone Linux edge runtime
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase-06-edge.yml'
+      - 'packages/edge/**'
+      - 'packages/mavlink/**'
+      - 'deployments/edge.Dockerfile'
+      - 'configs/edge/**'
+      - 'scripts/edge_*'
+      - 'deployments/systemd/ofn-edge*.service'
+      - 'tests/integration/test_edge*'
+      - 'uv.lock'
+permissions: {contents: read}
+jobs:
+  edge:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, cpu: x86_64, platform: amd64 }
+          - { runner: ubuntu-24.04-arm, cpu: aarch64, platform: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - name: Test edge and existing station behavior
+        run: |
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          uv sync --locked --all-packages
+          uv run --locked --all-packages pytest -q
+      - name: Install, run offline, reject a damaged upgrade and uninstall
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          uv build --package ofn-edge --wheel --out-dir "$dest/wheels"
+          wheel=$(find "$dest/wheels" -name 'ofn_edge-*.whl' -type f -print -quit)
+          digest=$(sha256sum "$wheel" | cut -d' ' -f1)
+          cp configs/edge/robot.toml "$dest/edge.toml"
+          python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$wheel" --sha256 "$digest"
+          "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" run --samples 3 > "$dest/robot.json"
+          test "$(jq -r .source "$dest/robot.json")" = MOCK
+          test "$(jq -r .resources.architecture "$dest/robot.json")" = "${{ matrix.cpu }}"
+          if python3 scripts/edge_install.py --prefix "$dest/install" install --wheel "$wheel" --sha256 "$(printf '%064d' 0)"; then
+            exit 1
+          fi
+          "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" check-store
+          for profile in robot station; do
+            python3 scripts/edge_resources.py "$dest/install/current/bin/ofn-edge" "configs/edge/$profile.toml" | tee "$dest/$profile-resources.json"
+          done
+          cp -a packages/edge "$dest/upgrade-source"
+          sed -i 's/version = "0.1.0"/version = "0.1.1"/' "$dest/upgrade-source/pyproject.toml"
+          uv build --no-sources --wheel "$dest/upgrade-source" --out-dir "$dest/upgrade-wheel"
+          upgrade=$(find "$dest/upgrade-wheel" -type f -name '*.whl' -print -quit)
+          upgrade_digest=$(sha256sum "$upgrade" | cut -d' ' -f1)
+          python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$upgrade" --sha256 "$upgrade_digest"
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.1
+          python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" rollback
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.0
+          python3 scripts/edge_install.py --prefix "$dest/install" uninstall
+          test ! -e "$dest/install/current"
+          test -s "$dest/state/robot/edge.db"
+      - name: Verify offline MQTT recovery and application confirmation
+        if: matrix.platform == 'amd64'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv run --locked --all-packages python scripts/edge_history_lab.py | tee "$RUNNER_TEMP/ofn-edge/mqtt-history.json"
+      - name: Validate the Raspberry Pi presets and monitoring smoke
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          for pair in "lite fixed-station" "standard vehicle-station" "extended vessel-station" "lite robot-edge"; do
+            set -- $pair
+            config="$dest/pi-$1-$2.toml"
+            python3 scripts/edge_pi_config.py --preset "$1" --role "$2" --id node-example --state "$dest/state" --output "$config"
+            uv run --locked --package ofn-edge ofn-edge --config "$config" validate
+          done
+          python3 scripts/edge_pi_bench.py --reference 3B --pid shell=$$ \
+            --storage "$dest" --output "$dest/sampler-smoke.jsonl" --interval 0.25 --smoke-seconds 1
+          tail -1 "$dest/sampler-smoke.jsonl" | jq -e '.reference_test_complete == false'
+      - name: Package and install the offline ARM64 wheelhouse
+        if: matrix.platform == 'arm64'
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          sh scripts/edge_bundle.sh "$dest/pi-arm64"
+          (cd "$dest/pi-arm64" && sha256sum -c SHA256SUMS)
+          python3 -m venv "$dest/offline"
+          "$dest/offline/bin/pip" install --no-index --find-links "$dest/pi-arm64" "ofn-edge[network,integrity]" ofn-mavlink "ofn-transport[zenoh]"
+          "$dest/offline/bin/python" -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
+          "$dest/offline/bin/ofn-edge" --version
+      - name: Build and run both thin deployment images
+        run: |
+          docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
+          docker build --platform linux/${{ matrix.platform }} --build-arg EDGE_PACKAGE=ofn-mavlink -f deployments/edge.Dockerfile -t openfieldnet-edge-station:dev .
+          check=$(docker run --rm --network none --read-only --tmpfs /state:uid=10001,gid=10001,mode=0700 openfieldnet-edge:dev ofn-edge --config /etc/openfieldnet/edge.toml run --samples 2)
+          echo "$check" | jq -e --arg cpu "${{ matrix.cpu }}" '.source=="MOCK" and .resources.architecture==$cpu'
+          docker run --rm --network none --read-only openfieldnet-edge-station:dev python -c 'import ofn_mavlink.station; import pymavlink; import sqlite3; print(sqlite3.sqlite_version)'
+          for image in openfieldnet-edge:dev openfieldnet-edge-station:dev; do
+            docker image inspect --format '{{.RepoTags}} {{.Architecture}} {{.Size}}' "$image"
+          done | tee "$RUNNER_TEMP/ofn-edge/images.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ofn-edge-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/ofn-edge/wheels/*.whl
+            ${{ runner.temp }}/ofn-edge/images.txt
+            ${{ runner.temp }}/ofn-edge/mqtt-history.json
+            ${{ runner.temp }}/ofn-edge/robot.json
+            ${{ runner.temp }}/ofn-edge/*-resources.json
+            ${{ runner.temp }}/ofn-edge/sampler-smoke.jsonl
+            ${{ runner.temp }}/ofn-edge/pi-arm64/

@@ -29,6 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .communications import network_view
+from .edge_history import EdgeArchive
 from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
 from .integrity import assess
@@ -94,6 +95,12 @@ def create_app() -> FastAPI:
         app.state.operations = Operations(store.engine)
         ingest = Ingest(store, app.state.operations)
         app.state.ingest = ingest
+        history = None
+        if os.getenv("OFN_EDGE_HISTORY") == "1":
+            history = EdgeArchive(store.engine, ingest.transport)
+            ingest.edge_history = history
+            history.start()
+        app.state.edge_archive = history
 
         def capture_for(source: SITLSource, env: str) -> Capture:
             host = os.getenv(f"OFN_{env}_BROKER")
@@ -140,6 +147,8 @@ def create_app() -> FastAPI:
             for capture in captures.values():
                 await asyncio.to_thread(capture.stop)
             await asyncio.to_thread(archive.stop)
+            if history:
+                await asyncio.to_thread(history.stop)
             store.engine.dispose()
 
     app = FastAPI(
@@ -289,6 +298,17 @@ def create_app() -> FastAPI:
             "frames": rows,
             "next_before": rows[-1]["id"] if len(rows) == limit else None,
         }
+
+    @app.get("/api/v1/edge-history")
+    def edge_history(
+        request: Request,
+        node_id: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")],
+        limit: Annotated[int, Query(ge=1, le=100)] = 40,
+    ):
+        require(request)
+        if not app.state.edge_archive:
+            raise HTTPException(404, "edge_history_disabled")
+        return {"mode": "REPLAY", "records": app.state.edge_archive.summary(node_id, limit)}
 
     @app.get("/api/v1/sitl-stations")
     def station_receptions(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40):

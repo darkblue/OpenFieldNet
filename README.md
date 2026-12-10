@@ -68,3 +68,9 @@ Run `make ardupilot` on AMD64 Linux to start the pinned ArduCopter simulator wit
 ### Phase 5.2 · Dynamic station membership
 
 After `make ardupilot`, use `python3 scripts/station_lab.py join station-lab-road --kind vehicle` to add an independent station while SITL is running. Open **Dynamic Topology** to view live state, last known positions and lifecycle history. The lab command also manages simulated interruptions and local cache inspection. [Development protocol and startup](docs/architecture/dynamic-stations.md)
+
+### Phase 06 · standalone Linux edge
+
+Run docker compose -f compose.edge.yaml up --build for an offline mock robot, or install the standalone ofn-edge wheel. The station image shares the edge journal and retains the existing MQTT membership path. [Linux installation and deployment](docs/deployment/edge-linux.md) · [Station profiles](docs/deployment/station-profiles.md)
+
+Raspberry Pi 3B, 4B and their interchangeable roles share the native ARM64 wheelhouse. [Reference profiles and long-run bench procedure](docs/deployment/raspberry-pi.md)

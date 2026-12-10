@@ -172,3 +172,44 @@ References
 - Treat Last Will and Liveliness as reachability evidence. If a station cannot report, mark its internal health, observations, storage and clock quality unknown. Label last known positions and the origin of each topology edge.
 - Keep reachable observation paths operational during injected backhaul outages. Persist original time and station identity locally, then acknowledge after idempotent delivery. Use actual receipts as observation evidence.
 - Keep lab lifecycle automation scoped to simulation nodes. The web API must not hold a container socket, CA signing keys or flight-control permissions.
+
+## Edge Runtime Architecture Rules
+
+* Cloud services and edge runtimes must remain independently deployable.
+* Edge services must not require heavyweight simulation or development dependencies.
+* Robot and station runtimes should share reusable core components.
+* Hardware-specific functionality must be implemented through explicit provider interfaces.
+* All hardware providers must support mock implementations for cloud-based testing.
+
+## Hardware Integration Rules
+
+* Discovering a hardware device does not grant permission to control it.
+* Hardware interfaces are read-only by default during Phase 06.
+* Keep real hardware interfaces isolated from simulation interfaces.
+* Explicitly report unsupported or unavailable hardware capabilities.
+* Do not infer actual RF interference or spoofing solely from communication or positioning anomalies.
+
+## Embedded Linux Rules
+
+* Support AMD64 and ARM64 architectures.
+* Prefer minimal runtime dependencies.
+* Use least-privilege service accounts.
+* Provide reproducible installation and uninstallation procedures.
+* Preserve persistent data during software installation and upgrades.
+* Keep device-specific capabilities optional.
+
+## Offline Runtime Rules
+
+* Local observation and diagnostic services must not require continuous cloud connectivity.
+* Maintain original timestamps and data provenance.
+* Historical synchronization must not overwrite newer live state.
+* Expired operations must never be replayed.
+* Unknown remote device states must not be presented as confirmed healthy states.
+
+## Validation Rules
+
+* Distinguish cross-compilation, architecture emulation, and real hardware validation.
+* Never claim real hardware compatibility or performance based solely on simulated results.
+* Record actual resource consumption and testing conditions.
+* Preserve existing SITL and transport regression tests.
+* Report incomplete tests and environmental limitations explicitly.

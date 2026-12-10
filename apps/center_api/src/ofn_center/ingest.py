@@ -5,14 +5,16 @@ from queue import Empty, Full, Queue
 from threading import Event
 from uuid import uuid4
 
+from ofn_edge.history import topic as edge_topic
 from ofn_protocol import decoder
 from ofn_protocol.observation import StationObservation, observation_topic
 from ofn_protocol.operations import PREFIX, Command, Receipt, SafetyNotice, Status, channel
-from ofn_transport import Frame, Transport, topic
+from ofn_transport import Frame, QoS, Transport, topic
 from ofn_transport.mqtt import MqttTransport
 from prometheus_client import Counter, Gauge, Histogram
 from sqlalchemy.exc import SQLAlchemyError
 
+from .edge_history import EdgeArchive, is_history
 from .operations import Operations
 from .store import EventStore, ObservationArrival, SampleArrival
 
@@ -48,6 +50,7 @@ class Ingest:
         self.pending = Event()
         self.confirmations: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=64)
         self.ready = False
+        self.edge_history: EdgeArchive | None = None
         self.transport = transport if transport is not None else MqttTransport("center")
 
     def connection_changed(self, ready: bool) -> None:
@@ -59,6 +62,9 @@ class Ingest:
         log("broker_subscription", ready=ready)
 
     def message(self, msg: Frame) -> None:
+        if self.edge_history and is_history(msg.topic):
+            self.edge_history.offer(msg)
+            return
         if msg.retained or msg.replayed or len(msg.payload) > 8192:
             SAMPLES.labels("rejected").inc()
             return
@@ -196,17 +202,16 @@ class Ingest:
         return publish
 
     async def run(self) -> None:
-        self.transport.start(
-            [
-                (topic("+"), 0),
-                (observation_topic("+"), 0),
-                (channel("+", "status"), 0),
-                (channel("+", "receipt"), 1),
-                (channel("+", "notice"), 1),
-            ],
-            self.message,
-            self.connection_changed,
-        )
+        subscriptions: list[tuple[str, QoS]] = [
+            (topic("+"), 0),
+            (observation_topic("+"), 0),
+            (channel("+", "status"), 0),
+            (channel("+", "receipt"), 1),
+            (channel("+", "notice"), 1),
+        ]
+        if self.edge_history:
+            subscriptions.append((edge_topic("+", "record"), 1))
+        self.transport.start(subscriptions, self.message, self.connection_changed)
         try:
             while True:
                 await asyncio.to_thread(self.process_batch)

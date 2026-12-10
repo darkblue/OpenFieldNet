@@ -1,0 +1,122 @@
+"""Store disconnected edge observations without touching realtime state."""
+
+import json
+import logging
+from datetime import UTC, datetime
+from queue import Empty, Full, Queue
+from threading import Event, Thread
+from uuid import UUID
+
+from ofn_edge.history import MAX_WIRE_BYTES, PREFIX, topic
+from ofn_transport import Frame, Transport
+from sqlalchemy import JSON, Column, String, Table, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+
+from .op_tables import metadata
+
+LOG = logging.getLogger(__name__)
+records = Table(
+    "edge_history",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("node_id", String(63), nullable=False, index=True),
+    Column("observed_at", String(40), nullable=False),
+    Column("payload", JSON, nullable=False),
+)
+
+
+class EdgeArchive:
+    def __init__(self, engine: Engine, transport: Transport):
+        self.db = engine
+        self.transport = transport
+        self.stop_signal = Event()
+        self.inbox: Queue[Frame] = Queue(maxsize=128)
+        self.worker = Thread(target=self.run, daemon=True, name="edge-history")
+        self.insert = sqlite_insert if engine.dialect.name == "sqlite" else pg_insert
+
+    def offer(self, frame: Frame) -> None:
+        if frame.retained or frame.replayed or len(frame.payload) > MAX_WIRE_BYTES:
+            return
+        try:
+            self.inbox.put_nowait(frame)
+        except Full:
+            LOG.warning("edge_history_queue_full")
+
+    def start(self) -> None:
+        self.worker.start()
+
+    def stop(self) -> None:
+        self.stop_signal.set()
+        self.worker.join()
+
+    def persist(self, frame: Frame) -> tuple[str, str]:
+        payload = json.loads(frame.payload)
+        if not isinstance(payload, dict):
+            raise TypeError("Expected a history record")
+        node = payload["node_id"]
+        if (
+            not isinstance(node, str)
+            or not 1 <= len(node) <= 63
+            or frame.topic != topic(node, "record")
+        ):
+            raise ValueError("History topic mismatch")
+        key = str(UUID(payload["id"]))
+        UUID(payload["session_id"])
+        at = datetime.fromisoformat(payload["at"])
+        if at.tzinfo is None or payload["source"] not in ("MOCK", "LINUX"):
+            raise ValueError("Invalid history provenance")
+        if payload["kind"] not in (
+            "observation",
+            "session_started",
+            "session_stopped",
+            "backhaul_state",
+            "hardware_or_network_change",
+        ) or not isinstance(payload["data"], dict):
+            raise ValueError("Unsupported edge event")
+        # Reject non-standard values before they reach PostgreSQL JSON.
+        json.dumps(payload, allow_nan=False)
+        with self.db.begin() as db:
+            db.execute(
+                self.insert(records)
+                .values(
+                    id=key,
+                    node_id=node,
+                    observed_at=at.astimezone(UTC).isoformat(),
+                    payload=payload,
+                )
+                .on_conflict_do_nothing()
+            )
+            existing = db.scalar(select(records.c.payload).where(records.c.id == key))
+            if existing != payload:
+                raise ValueError("Conflicting edge history ID")
+        return node, key
+
+    def summary(self, node_id: str, limit: int) -> list[dict]:
+        query = (
+            select(records.c.payload)
+            .where(records.c.node_id == node_id)
+            .order_by(records.c.observed_at.desc(), records.c.id.desc())
+            .limit(limit)
+        )
+        with self.db.connect() as db:
+            return list(db.scalars(query))
+
+    def run(self) -> None:
+        while not self.stop_signal.is_set():
+            try:
+                frame = self.inbox.get(timeout=0.25)
+            except Empty:
+                continue
+            try:
+                node, key = self.persist(frame)
+            except (ValueError, TypeError, KeyError, AttributeError, SQLAlchemyError):
+                LOG.warning("edge_history_rejected")
+                continue
+            self.transport.publish(topic(node, "ack"), key.encode(), qos=1)
+
+
+def is_history(destination: str) -> bool:
+    return destination.startswith(PREFIX + "/") and destination.endswith("/record")

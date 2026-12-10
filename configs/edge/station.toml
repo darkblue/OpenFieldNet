@@ -1,0 +1,25 @@
+version = 1
+
+[node]
+id = "station-lab-edge"
+profile = "fixed-station"
+
+[hardware]
+provider = "mock"
+
+[storage]
+directory = "state/station"
+max_records = 2000
+min_free_bytes = 16777216
+
+[runtime]
+sample_interval = 1
+log_bytes = 262144
+
+[diagnostics]
+port = 0
+
+[media]
+provider = "none"
+
+# Optional diagnostics configuration is described in docs/deployment/edge-linux.md.

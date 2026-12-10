@@ -214,6 +214,7 @@ def main() -> None:
         [
             "health",
             "center",
+            "edge-robot-lab",
             "sim-01",
             "sim-02",
             "sim-03",

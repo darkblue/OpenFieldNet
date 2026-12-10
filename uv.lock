@@ -5,6 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "ofn-center",
+    "ofn-edge",
     "ofn-mavlink",
     "ofn-protocol",
     "ofn-simulator",
@@ -418,10 +419,31 @@ requires-dist = [
 provides-extras = ["review"]
 
 [[package]]
+name = "ofn-edge"
+version = "0.1.0"
+source = { editable = "packages/edge" }
+
+[package.optional-dependencies]
+integrity = [
+    { name = "ofn-protocol" },
+]
+network = [
+    { name = "ofn-transport" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ofn-protocol", marker = "extra == 'integrity'", editable = "packages/protocol" },
+    { name = "ofn-transport", marker = "extra == 'network'", editable = "packages/transport" },
+]
+provides-extras = ["network", "integrity"]
+
+[[package]]
 name = "ofn-mavlink"
 version = "0.1.0"
 source = { editable = "packages/mavlink" }
 dependencies = [
+    { name = "ofn-edge" },
     { name = "ofn-transport" },
     { name = "pydantic" },
     { name = "pymavlink" },
@@ -429,6 +451,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "ofn-edge", editable = "packages/edge" },
     { name = "ofn-transport", editable = "packages/transport" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pymavlink", specifier = "==2.4.50" },

@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenFieldNet read-only edge runtime
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStartPre=%h/.local/share/openfieldnet-edge/current/bin/ofn-edge --config %h/.config/openfieldnet/edge.toml validate
+ExecStart=%h/.local/share/openfieldnet-edge/current/bin/ofn-edge --config %h/.config/openfieldnet/edge.toml run
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+MemoryAccounting=yes
+CPUAccounting=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=12
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,23 @@
+services:
+  api:
+    environment:
+      OFN_EDGE_HISTORY: '1'
+  edge-history-lab:
+    profiles: [edge-history]
+    build:
+      context: .
+      dockerfile: deployments/edge.Dockerfile
+      args:
+        EDGE_EXTRA: network
+    image: openfieldnet-edge-network:dev
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["ofn-edge","--config","/config/edge.toml","run"]
+    volumes:
+      - ./configs/edge/robot-mqtt.toml:/config/edge.toml:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/certs/edge-robot-lab:/certs/edge-robot-lab:ro
+      - edge-history-lab-data:/state
+volumes:
+  edge-history-lab-data:

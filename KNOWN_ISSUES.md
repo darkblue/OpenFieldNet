@@ -22,3 +22,7 @@
 - Phase 5.2 controls run through the trusted development host CLI. The Dashboard reads current and historical topology. Independent observation and backhaul sessions can share the same private broker. Separate physical paths and long station workloads still need evaluation.
 - Zenoh Liveliness has a separate experimental namespace. ArduCopter enrollment, topology projection and durable recovery use MQTT. Production credential rotation and multi-instance membership writes remain open.
 - A station that lost its local identity database needs a new identity or explicit recovery. Older generations can be rejected to prevent stale state rollback.
+
+- Phase 06 evidence covers native cloud Linux runners, mock devices and a pseudo-terminal. Physical board behavior, drivers, power draw, hardware codecs and RF behavior remain unverified.
+- MQTT history requires a certificate and the optional archive profile. Zenoh remains available to the transport lab. Mission Planner Windows remains on the manual acceptance path.
+- Recorded/RTSP probes require optional external media tools. Cross-source capture clocks and camera workload tests remain open. Signed release distribution and fleet rollout are follow-up items.

@@ -1,0 +1,23 @@
+version = 1
+
+[node]
+id = "pi-edge"
+profile = "fixed-station"
+
+[hardware]
+provider = "linux"
+
+[storage]
+directory = "state"
+max_records = 12000
+min_free_bytes = 268435456
+
+[runtime]
+sample_interval = 10
+log_bytes = 65536
+
+[diagnostics]
+port = 0
+
+[media]
+provider = "none"

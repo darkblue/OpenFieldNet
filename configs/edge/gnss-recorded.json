@@ -1,0 +1,12 @@
+{
+  "captured_at": "2026-01-05T12:00:00+00:00",
+  "fix": "3d",
+  "satellites": 9,
+  "vertical_datum": "WGS84_ELLIPSOID",
+  "position": {
+    "latitude_deg": 0,
+    "longitude_deg": 0,
+    "altitude_m": 13,
+    "accuracy_m": 1.5
+  }
+}

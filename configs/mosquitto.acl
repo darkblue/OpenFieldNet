@@ -1,4 +1,6 @@
 user center
+topic read ofn/v1/edge-history/+/record
+topic write ofn/v1/edge-history/+/ack
 topic read ofn/v1/observation/+
 topic write ofn/v1/simulation/sim-01/request
 topic write ofn/v1/simulation/sim-01/lease
@@ -64,3 +66,7 @@ user station-mobile-01
 topic read ofn/v1/sim/+/telemetry
 topic write ofn/v1/observation/station-mobile-01
 topic write ofn/v1/sim/station-mobile-01/telemetry
+
+user edge-robot-lab
+topic write ofn/v1/edge-history/edge-robot-lab/record
+topic read ofn/v1/edge-history/edge-robot-lab/ack
