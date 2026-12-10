@@ -47,6 +47,17 @@ jobs:
         run: |
           capture=$(find /tmp/ofn-px4 -name 'mavproxy.tlog.raw' -print -quit)
           test -n "$capture"
+          .venv/bin/python - "$capture" <<'PYCODE'
+          import base64, hashlib, sys
+          from pathlib import Path
+          from ofn_mavlink.frames import decode_datagram
+          frames, _ = decode_datagram(Path(sys.argv[1]).read_bytes())
+          unique = list(dict.fromkeys(frame.raw for frame in frames if frame.allowed))[:60]
+          assert len(unique) >= 40
+          sample = b"".join(unique)
+          print("HISTORICAL_SAMPLE " + base64.b64encode(sample).decode())
+          print("HISTORICAL_SAMPLE_SHA256 " + hashlib.sha256(sample).hexdigest())
+          PYCODE
           .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture "$capture" --output /tmp/ofn-historical-transports.json
       - name: Compare MQTT QoS settings using identical synthetic samples
         run: |
