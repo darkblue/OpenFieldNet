@@ -59,7 +59,7 @@ class Ingest:
         log("broker_subscription", ready=ready)
 
     def message(self, msg: Frame) -> None:
-        if msg.retained or len(msg.payload) > 8192:
+        if msg.retained or msg.replayed or len(msg.payload) > 8192:
             SAMPLES.labels("rejected").inc()
             return
         if msg.topic.startswith(PREFIX + "/") and msg.topic.endswith("/status"):

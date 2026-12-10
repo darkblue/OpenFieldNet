@@ -83,4 +83,6 @@ def test_replay_only_delivers_telemetry():
     observation = Frame("ofn/v1/sim/sim-01/telemetry", b"{}", NOW)
     command = Frame("ofn/v1/simulation/sim-01/request", b"{}", NOW)
     assert replay.replay([observation, command]) == 1
-    assert received == [observation]
+    assert len(received) == 1 and received[0].replayed
+    assert received[0].payload == observation.payload
+    assert received[0].received_at == observation.received_at

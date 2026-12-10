@@ -157,7 +157,7 @@ def run_ingress(transport: Transport, px4_root: Path, stop: threading.Event) -> 
 
 
 def outbound(frame: Frame, send: socket.socket) -> bool:
-    if frame.topic != RAW_TOPIC or frame.retained:
+    if frame.topic != RAW_TOPIC or frame.retained or frame.replayed:
         return False
     try:
         decoded = decode_frame(frame.payload)

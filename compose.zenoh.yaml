@@ -1,0 +1,31 @@
+name: openfieldnet-zenoh
+services:
+  zenoh-router:
+    profiles: [zenoh]
+    image: eclipse/zenoh:1.10.2@sha256:1885c59e7df9f38f73cc3ec0ba5b8efccb566b059a9ae3dd9c3095dcf760b86f
+    command: ["-c", "/router.json"]
+    networks: [lab]
+    volumes:
+      - ./configs/zenoh-router.json:/router.json:ro
+      - ./.local/zenoh-certs/ca.crt:/certs/ca.crt:ro
+      - ./.local/zenoh-certs/zenoh-router:/certs/zenoh-router:ro
+  zenoh-probe:
+    profiles: [zenoh]
+    build:
+      context: .
+      dockerfile: deployments/python.Dockerfile
+      args: {OFN_ZENOH: "1"}
+    depends_on: [zenoh-router]
+    networks: [lab]
+    volumes:
+      - ./scripts:/checks:ro
+      - ./.local/zenoh-certs/ca.crt:/client-certs/ca.crt:ro
+      - ./.local/zenoh-certs/bench-pub:/client-certs/bench-pub:ro
+      - ./.local/zenoh-certs/bench-sub:/client-certs/bench-sub:ro
+      - ./.local/zenoh-certs/station-fixed-01:/client-certs/station-fixed-01:ro
+      - ./.local/zenoh-certs/station-fixed-02:/client-certs/station-fixed-02:ro
+      - ./.local/zenoh-certs/station-mobile-01:/client-certs/station-mobile-01:ro
+    command: ["python", "/checks/check_zenoh.py", "--endpoint", "tls/zenoh-router:7447", "--certs", "/client-certs"]
+networks:
+  lab:
+    internal: true

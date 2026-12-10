@@ -1,0 +1,69 @@
+name: Phase 05 transport evaluation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/phase-05-transport.yml"
+      - "packages/transport/**"
+      - "configs/zenoh-router.json"
+      - "compose.zenoh.yaml"
+      - "scripts/*zenoh*.py"
+      - "scripts/benchmark_mavlink.py"
+permissions: {contents: read, actions: read}
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto
+          uv sync --locked --all-packages --extra zenoh
+      - name: Run the authenticated isolated router and three stations
+        run: |
+          python3 scripts/bootstrap.py --zenoh
+          docker compose -f compose.zenoh.yaml --profile zenoh up -d zenoh-router
+          docker compose -f compose.zenoh.yaml --profile zenoh run --rm --build zenoh-probe > /tmp/ofn-zenoh-proof.json
+          cat /tmp/ofn-zenoh-proof.json
+      - name: Reuse the actual Phase 04 MAVProxy capture
+        uses: actions/download-artifact@v4
+        with:
+          name: px4-sih-evidence
+          run-id: '48477783217'
+          github-token: ${{ github.token }}
+          path: /tmp/ofn-px4
+      - name: Compare raw historical SITL bytes and structured observations
+        run: |
+          capture=$(find /tmp/ofn-px4 -name 'mavproxy.tlog.raw' -print -quit)
+          test -n "$capture"
+          .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture "$capture" --output /tmp/ofn-historical-transports.json
+      - name: Compare MQTT QoS settings using identical synthetic samples
+        run: |
+          for qos in 0 1 2; do
+            .venv/bin/python scripts/benchmark_mavlink.py --mqtt-qos "$qos" --seconds 1 --hz 100 --output "/tmp/ofn-mqtt-qos-$qos.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-05-transports
+          path: |
+            /tmp/ofn-zenoh-proof.json
+            /tmp/ofn-historical-transports.json
+            /tmp/ofn-mqtt-qos-*.json
+      - if: failure()
+        run: docker compose -f compose.zenoh.yaml --profile zenoh logs --tail 40
+  arm64-zenoh:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - run: uv sync --locked --all-packages --extra zenoh
+      - run: .venv/bin/python scripts/check_zenoh.py

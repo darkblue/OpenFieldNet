@@ -30,6 +30,7 @@ class Observer:
             station = self.reference
         if (
             frame.retained
+            or frame.replayed
             or len(frame.payload) > 8192
             or station is None
             or station.position is None

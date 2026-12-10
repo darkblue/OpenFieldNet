@@ -1,10 +1,10 @@
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal, Protocol
 
 PREFIX = "ofn/v1/sim"
-QoS = Literal[0, 1]
+QoS = Literal[0, 1, 2]
 
 
 def topic(identity: str) -> str:
@@ -12,12 +12,25 @@ def topic(identity: str) -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class Capabilities:
+    protocol: str
+    version: str
+    model: str
+    authentication: str
+    binary: bool = True
+    query: bool = False
+    mqtt_qos: tuple[QoS, ...] = ()
+    durable_ack: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Frame:
     topic: str
     payload: bytes
     received_at: datetime
-    qos: int = 0
+    qos: int | None = 0
     retained: bool = False
+    replayed: bool = False
 
     @property
     def source(self) -> str:
@@ -29,6 +42,8 @@ ConnectionListener = Callable[[bool], None]
 
 
 class Transport(Protocol):
+    @property
+    def capabilities(self) -> Capabilities: ...
     @property
     def connected(self) -> bool: ...
     def start(
@@ -43,6 +58,8 @@ class Transport(Protocol):
 
 class MockTransport:
     """Deterministic transport for fixture injection and policy tests."""
+
+    capabilities = Capabilities("mock", "1", "fixture callbacks", "none")
 
     def __init__(self) -> None:
         self.connected = False
@@ -71,6 +88,8 @@ class MockTransport:
 class ReplayTransport(MockTransport):
     """Explicitly advance archived telemetry through normal receive callbacks."""
 
+    capabilities = Capabilities("replay", "1", "archived local frames", "none")
+
     def replay(self, frames: Iterable[Frame]) -> int:
         count = 0
         for frame in frames:
@@ -79,6 +98,6 @@ class ReplayTransport(MockTransport):
                 and frame.topic.startswith(PREFIX + "/")
                 and frame.topic.endswith("/telemetry")
             ):
-                self.inject(frame)
+                self.inject(replace(frame, replayed=True))
                 count += 1
         return count

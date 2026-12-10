@@ -92,8 +92,16 @@ def provision(target: Path, server: str, clients: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sitl", action="store_true")
+    parser.add_argument("--zenoh", action="store_true")
     args = parser.parse_args()
     state = ROOT / ".local"
+    if args.zenoh:
+        provision(
+            state / "zenoh-certs",
+            "zenoh-router",
+            ["bench-pub", "bench-sub", "station-fixed-01", "station-fixed-02", "station-mobile-01"],
+        )
+        return
     if args.sitl:
         provision(
             state / "sitl-certs",

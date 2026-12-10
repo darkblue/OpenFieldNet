@@ -5,80 +5,85 @@ import json
 import os
 import platform
 import resource
-import socket
 import subprocess
 import tempfile
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from importlib.metadata import version
 from pathlib import Path
 from queue import Empty, SimpleQueue
-from threading import Event, Thread
+from threading import Event
 from typing import Literal
 
-from ofn_mavlink.frames import decode_frame, normalize
+from ofn_mavlink.frames import decode_datagram, decode_frame, normalize
 from ofn_simulator.network import NetworkProfile, NetworkSimulation, Outage
 from ofn_simulator.quality import CommunicationQuality, Delivery, percentiles
+from ofn_transport import QoS
 from ofn_transport.mqtt import MqttTransport
+from ofn_transport.native import LoopbackReference
 from pymavlink.dialects.v20 import common
 from sitl_support import loopback_broker
 
-Mode = Literal["udp", "tcp", "mqtt-binary", "mqtt-structured"]
+Mode = Literal["udp", "tcp", "mqtt-binary", "mqtt-structured", "zenoh-binary", "zenoh-structured"]
 TOPIC = "ofn/lab/mavlink"
 Receive = Callable[[bytes], None]
 Publish = Callable[[bytes], bool]
 
 
 @contextmanager
-def native(mode: Mode, receive: Receive) -> Iterator[Publish]:
-    stream = mode == "tcp"
-    kind = socket.SOCK_STREAM if stream else socket.SOCK_DGRAM
-    with (
-        socket.socket(socket.AF_INET, kind) as listener,
-        socket.socket(socket.AF_INET, kind) as sender,
-    ):
-        listener.bind(("127.0.0.1", 0))
-        if stream:
-            listener.listen(1)
-            sender.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        sender.connect(listener.getsockname())
-        receiver = listener.accept()[0] if stream else listener
-        receiver.settimeout(0.1)
-        parser = common.MAVLink(None)
-        stop = Event()
+def native(mode: Literal["udp", "tcp"], receive: Receive) -> Iterator[Publish]:
+    parser = common.MAVLink(None)
 
-        def read():
-            while not stop.is_set():
-                try:
-                    data = receiver.recv(65536)
-                except TimeoutError:
-                    continue
-                if not data:
-                    break
-                if stream:
-                    for frame in parser.parse_buffer(data) or []:
-                        receive(bytes(frame.get_msgbuf()))
-                else:
-                    receive(data)
+    def deframe(chunk: bytes):
+        for frame in parser.parse_buffer(chunk) or []:
+            if frame.get_type() != "BAD_DATA":
+                yield bytes(frame.get_msgbuf())
 
-        task = Thread(target=read, daemon=True)
-        task.start()
-
-        def publish(payload: bytes) -> bool:
-            sender.sendall(payload)
-            return True
-
-        try:
-            yield publish
-        finally:
-            stop.set()
-            task.join()
-            receiver.close()
+    ref = LoopbackReference(mode, TOPIC, deframe if mode == "tcp" else None)
+    ref.start([(TOPIC, 0)], lambda frame: receive(frame.payload), lambda _: None)
+    try:
+        yield lambda payload: ref.publish(TOPIC, payload)
+    finally:
+        ref.stop()
 
 
 @contextmanager
-def mqtt(certs: str, port: int, receive: Receive) -> Iterator[Publish]:
+def zenoh_link(address: tuple[str, Path], receive: Receive) -> Iterator[Publish]:
+    from ofn_transport.zenoh import PREFIX, ZenohTransport
+
+    endpoint, certs = address
+    pub = ZenohTransport("bench-pub", endpoint, certs)
+    sub = ZenohTransport("bench-sub", endpoint, certs)
+    topic = PREFIX + "benchmark"
+    received_probe = Event()
+    ready = Event()
+
+    def frame(message):
+        if message.payload == b"ofn-probe":
+            received_probe.set()
+        else:
+            receive(message.payload)
+
+    sub.start([(topic, 0)], frame, lambda live: ready.set() if live else ready.clear())
+    try:
+        pub.start([], lambda _: None, lambda _: None)
+        if not ready.wait(3) or not pub.connected:
+            raise TimeoutError("Zenoh was unavailable")
+        for _ in range(6):
+            pub.publish(topic, b"ofn-probe")
+            if received_probe.wait(0.1):
+                break
+        else:
+            raise TimeoutError("Zenoh subscriber did not receive the startup probe")
+        yield lambda payload: pub.publish(topic, payload)
+    finally:
+        pub.stop()
+        sub.stop()
+
+
+@contextmanager
+def mqtt(certs: str, port: int, receive: Receive, qos: QoS) -> Iterator[Publish]:
     pub = MqttTransport("bench-pub", host="localhost", port=port, certs=certs)
     sub = MqttTransport("bench-sub", host="localhost", port=port, certs=certs)
     pub_ready, sub_ready = Event(), Event()
@@ -95,23 +100,36 @@ def mqtt(certs: str, port: int, receive: Receive) -> Iterator[Publish]:
     try:
         if not (sub_ready.wait(5) and pub_ready.wait(5)):
             raise TimeoutError("benchmark MQTT subscriptions unavailable")
-        yield lambda payload: pub.publish(TOPIC, payload)
+        yield lambda payload: pub.publish(TOPIC, payload, qos=qos)
     finally:
         pub.stop()
         sub.stop()
 
 
-def declared_overhead(mode: Mode, size: int) -> int:
+def declared_overhead(mode: Mode, size: int, qos: QoS) -> int | None:
     if mode in ("udp", "tcp"):
         # MAVLink is self-delimiting in the TCP stream. UDP has an 8-byte header.
         return 8 if mode == "udp" else 0
     # Fixed header, variable-length remaining length, 2-byte topic length,
     # topic bytes, and one MQTT v5 property-length byte. QoS 0, no properties.
-    remaining = 2 + len(TOPIC.encode()) + 1 + size
+    if mode.startswith("zenoh"):
+        return None
+    packet_id = 2 if qos else 0
+    remaining = 2 + len(TOPIC.encode()) + 1 + size + packet_id
     return 1 + (remaining.bit_length() + 6) // 7 + remaining - size
 
 
-def capture(mode: Mode, profile: NetworkProfile, seconds: float, hz: int, certs: str, port: int):
+def capture(
+    mode: Mode,
+    profile: NetworkProfile,
+    seconds: float,
+    hz: int,
+    certs: str,
+    port: int,
+    qos: QoS,
+    zenoh_address: tuple[str, Path] | None,
+    recording: list[bytes] | None,
+):
     frames = {}
     queue: SimpleQueue[tuple[bytes, float]] = SimpleQueue()
     quality = CommunicationQuality()
@@ -119,13 +137,17 @@ def capture(mode: Mode, profile: NetworkProfile, seconds: float, hz: int, certs:
     sender = common.MAVLink(None, srcSystem=1, srcComponent=1)
     source_sizes = {}
     for sequence in range(int(seconds * hz)):
-        sender.seq = sequence % 256
-        packet = sender.attitude_encode(sequence, 0.12, 0.34, 0.56, 0.0, 0.0, 0.0).pack(sender)
-        payload = (
-            json.dumps(normalize(decode_frame(packet)), separators=(",", ":")).encode()
-            if mode == "mqtt-structured"
-            else packet
-        )
+        if recording is None:
+            sender.seq = sequence % 256
+            packet = sender.attitude_encode(sequence, 0.12, 0.34, 0.56, 0.0, 0.0, 0.0).pack(sender)
+        else:
+            packet = recording[sequence]
+        payload = packet
+        if mode.endswith("structured"):
+            envelope = normalize(decode_frame(packet))
+            if recording is not None:
+                envelope["trace_index"] = sequence
+            payload = json.dumps(envelope, separators=(",", ":")).encode()
         frames[payload] = (sequence, len(packet))
         source_sizes[sequence] = payload
     started_at: dict[int, float] = {}
@@ -154,7 +176,13 @@ def capture(mode: Mode, profile: NetworkProfile, seconds: float, hz: int, certs:
                     rss.append(int(line.split()[1]))
                     break
 
-    with native(mode, read) if mode in ("udp", "tcp") else mqtt(certs, port, read) as transmit:
+    if mode in ("udp", "tcp"):
+        connection = native(mode, read)
+    elif mode.startswith("zenoh") and zenoh_address is not None:
+        connection = zenoh_link(zenoh_address, read)
+    else:
+        connection = mqtt(certs, port, read, qos)
+    with connection as transmit:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
 
@@ -163,7 +191,7 @@ def capture(mode: Mode, profile: NetworkProfile, seconds: float, hz: int, certs:
             sent = transmit(payload)
             if sent:
                 packet_bytes += len(payload)
-                overhead_bytes += declared_overhead(mode, len(payload))
+                overhead_bytes += declared_overhead(mode, len(payload), qos) or 0
             return sent
 
         for seq, payload in source_sizes.items():
@@ -190,7 +218,11 @@ def capture(mode: Mode, profile: NetworkProfile, seconds: float, hz: int, certs:
         "elapsed_s": round(elapsed, 4),
         "offered_payload_bytes": sum(map(len, frames)),
         "sent_payload_bytes": packet_bytes,
-        "application_framing_or_udp_header_bytes": overhead_bytes,
+        "application_framing_or_udp_header_bytes": None
+        if mode.startswith("zenoh")
+        else overhead_bytes,
+        "mqtt_qos": qos if mode.startswith("mqtt") else None,
+        "sample_count": len(quality.deliveries),
         "cpu_s_harness": round(cpu, 4),
         "cpu_pct_harness": round(cpu / elapsed * 100, 2),
         "sampled_peak_rss_kib_harness": max(rss, default=None),
@@ -210,9 +242,22 @@ def main() -> None:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--seconds", type=float, default=3)
     parser.add_argument("--hz", type=int, default=200)
+    parser.add_argument("--zenoh", action="store_true")
+    parser.add_argument("--mqtt-qos", type=int, default=0, choices=(0, 1, 2))
+    parser.add_argument(
+        "--capture", type=Path, help="Historical MAVLink wire capture, e.g. MAVProxy .tlog.raw"
+    )
     args = parser.parse_args()
     if not 1 <= args.seconds <= 30 or not 1 <= args.hz <= 500:
         parser.error("seconds must be 1–30 and hz must be 1–500")
+    recording = None
+    if args.capture:
+        captured, _ = decode_datagram(args.capture.read_bytes())
+        recording = list(dict.fromkeys(frame.raw for frame in captured if frame.allowed))
+        if len(recording) < int(args.seconds * args.hz):
+            parser.error(
+                f"capture has only {len(recording)} unique, allowlisted frames at the requested rate"
+            )
     profiles = [
         NetworkProfile(seed=404),
         NetworkProfile(
@@ -228,12 +273,27 @@ def main() -> None:
     ]
     modes: tuple[Mode, ...] = ("udp", "tcp", "mqtt-binary", "mqtt-structured")
     acl = f"user bench-pub\ntopic write {TOPIC}\nuser bench-sub\ntopic read {TOPIC}\n"
-    with (
-        tempfile.TemporaryDirectory(prefix="ofn-protocol-") as work,
-        loopback_broker(Path(work), ["bench-pub", "bench-sub"], acl) as (certs, port),
-    ):
+    with ExitStack() as stack:
+        work = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="ofn-protocol-")))
+        certs, port = stack.enter_context(loopback_broker(work, ["bench-pub", "bench-sub"], acl))
+        zenoh_address = None
+        if args.zenoh:
+            from zenoh_lab import loopback_zenoh
+
+            zenoh_address = stack.enter_context(loopback_zenoh(work))
+            modes += ("zenoh-binary", "zenoh-structured")
         results = [
-            capture(mode, profile, args.seconds, args.hz, certs, port)
+            capture(
+                mode,
+                profile,
+                args.seconds,
+                args.hz,
+                certs,
+                port,
+                args.mqtt_qos,
+                zenoh_address,
+                recording,
+            )
             for profile in profiles
             for mode in modes
         ]
@@ -248,7 +308,10 @@ def main() -> None:
                 "mosquitto": subprocess.run(
                     ["mosquitto", "-h"], check=False, capture_output=True, text=True
                 ).stdout.splitlines()[0],
-                "source": "synthetic ATTITUDE, one Linux clock, loopback",
+                "source": "historical MAVLink wire recording, replayed on a loopback clock"
+                if recording is not None
+                else "synthetic ATTITUDE, one Linux clock, loopback",
+                "eclipse_zenoh": version("eclipse-zenoh") if args.zenoh else None,
                 "offered_seconds": args.seconds,
                 "offered_hz": args.hz,
                 "overhead_scope": "publish metadata on one MQTT leg or UDP header; excludes TCP/IP, TLS and control/session costs",

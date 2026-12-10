@@ -103,7 +103,7 @@ class Capture:
 
     def enqueue(self, frame: Frame) -> None:
         with self.lock:
-            if not self.ready or frame.retained:
+            if not self.ready or frame.retained or frame.replayed:
                 self.outcome("rejected")
                 return
             if frame.topic not in (RAW_TOPIC, STATUS_TOPIC) or len(frame.payload) > 4096:

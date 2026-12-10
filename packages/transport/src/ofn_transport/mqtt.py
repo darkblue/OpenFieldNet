@@ -6,10 +6,14 @@ from pathlib import Path
 
 import paho.mqtt.client as mqtt
 
-from . import ConnectionListener, Frame, QoS, Receiver
+from . import Capabilities, ConnectionListener, Frame, QoS, Receiver
 
 
 class MqttTransport:
+    capabilities = Capabilities(
+        "mqtt", "5", "brokered topic pub/sub", "mutual TLS", mqtt_qos=(0, 1, 2)
+    )
+
     def __init__(
         self,
         identity: str,
