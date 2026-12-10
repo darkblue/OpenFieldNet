@@ -1,0 +1,10 @@
+{
+  "node_id": "robot-edge-01",
+  "device_id": "sim-01",
+  "kind": "aircraft",
+  "hz": 1,
+  "latitude_deg": -0.0015,
+  "longitude_deg": -0.002,
+  "phase_index": 0,
+  "generation_floor": 1000000000
+}

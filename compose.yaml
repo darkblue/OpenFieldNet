@@ -68,12 +68,30 @@ services:
       retries: 12
   simulator:
     <<: *station
-    command: ["python","-m","ofn_simulator"]
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
-      - sim-data:/state
+      - sim-01-data:/state
+      - ./configs/nodes/sim-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-01:/certs/sim-01:ro
+  robot-b:
+    <<: *station
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
+    volumes:
+      - sim-02-data:/state
+      - ./configs/nodes/sim-02.json:/node.json:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-02:/certs/sim-02:ro
+  robot-c:
+    <<: *station
+    command: ["python", "-m", "ofn_simulator"]
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
+    volumes:
+      - sim-03-data:/state
+      - ./configs/nodes/sim-03.json:/node.json:ro
+      - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/sim-03:/certs/sim-03:ro
   web:
     build:
@@ -89,28 +107,33 @@ services:
       retries: 10
   fixed-a:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-fixed-01}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - fixed-a-data:/state
+      - ./configs/nodes/station-fixed-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-fixed-01:/certs/station-fixed-01:ro
   fixed-b:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-fixed-02}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - fixed-b-data:/state
+      - ./configs/nodes/station-fixed-02.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-fixed-02:/certs/station-fixed-02:ro
   mobile:
     <<: *station
-    environment: {<<: *edge, OFN_STATION_ID: station-mobile-01}
+    environment: {<<: *edge, OFN_NODE_CONFIG: /node.json}
     volumes:
       - mobile-data:/state
+      - ./configs/nodes/station-mobile-01.json:/node.json:ro
       - ./.local/certs/ca.crt:/certs/ca.crt:ro
       - ./.local/certs/station-mobile-01:/certs/station-mobile-01:ro
 volumes:
   db-data:
-  sim-data:
+  sim-01-data:
+  sim-02-data:
+  sim-03-data:
   fixed-a-data:
   fixed-b-data:
   mobile-data:
