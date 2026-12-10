@@ -186,7 +186,10 @@ function App() {
           </>
         )}
         {snapshot && page === "Simulation Lab" && (
-          <LabPanel operator={!!snapshot.operator} />
+          <>
+            <button onClick={() => setPage("Dynamic Topology")}>查看 SITL 动态站点</button>
+            <LabPanel operator={!!snapshot.operator} />
+          </>
         )}
         {snapshot && page === "Protocol Lab" && <ProtocolLab />}
         {snapshot && page === "Terrain" && <TerrainPanel />}

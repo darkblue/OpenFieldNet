@@ -92,9 +92,10 @@ export default function DynamicTopology() {
       </div>}
       {!nodes.length && <p>等待通过授权的站点加入。使用 station_lab.py 启动独立节点。</p>}
       {selected && <>
-        <label>站点 <select value={selected.station_id} onChange={event => setSelectedStation(event.target.value)}>
+        <label htmlFor="topology-station">站点</label>
+        <select id="topology-station" value={selected.station_id} onChange={event => setSelectedStation(event.target.value)}>
           {nodes.map((node) => <option key={node.station_id}>{node.station_id}</option>)}
-        </select></label>
+        </select>
         <p>{selected.station?.kind ?? "未知类型"} · {selected.session_id ?? "尚无会话"}</p>
         {selected.station && <p>{selected.position_status === "LAST_KNOWN" ? "最后已知位置" : "合成位置"} · ENU {selected.station.position_enu_m.map(n => n.toFixed(1)).join(", ")} m · {selected.position_at}</p>}
         <p>最近观测 {selected.last_observed_at ?? "未知"} · 待确认缓存 {selected.pending ?? "未知"}</p>
