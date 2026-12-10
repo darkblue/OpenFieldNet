@@ -14,6 +14,7 @@ from urllib.request import ProxyHandler, build_opener
 from urllib.request import Request as ServiceRequest
 from uuid import UUID, uuid4
 
+from anyio import CapacityLimiter
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
@@ -28,6 +29,8 @@ from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
 from .integrity import assess
 from .mavlink import Capture
+from .media import configured_source
+from .media import routes as media_routes
 from .observations import history as observation_history
 from .operations import Conflict, Operations
 from .risk_events import history as risk_history
@@ -76,6 +79,8 @@ def create_app() -> FastAPI:
         if len(secret) < 16:
             raise RuntimeError("Provide a viewer token of at least 16 characters")
         app.state.secret = secret
+        app.state.media = configured_source()
+        app.state.media_threads = CapacityLimiter(4)
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
         app.state.grants = load_grants(secret)
@@ -117,6 +122,8 @@ def create_app() -> FastAPI:
     def require(request: Request) -> None:
         if not authorized(request.cookies.get(COOKIE), app.state.secret):
             raise HTTPException(401, "Viewer session required")
+
+    app.include_router(media_routes(require))
 
     def grant_for(cookie: str | None) -> Grant | None:
         if not cookie:

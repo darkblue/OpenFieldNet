@@ -39,3 +39,8 @@ sitl: build
 	python3 scripts/bootstrap.py --sitl
 	$(COMPOSE) -f compose.yaml -f compose.sitl.yaml --profile sitl build sitl-ingress
 	$(COMPOSE) -f compose.yaml -f compose.sitl.yaml --profile sitl up -d --no-build --wait --wait-timeout 150
+
+.PHONY: media
+media: build
+	python3 scripts/bootstrap_media.py
+	$(COMPOSE) -f compose.yaml -f compose.media.yaml --profile media up -d --no-build --wait --wait-timeout 150

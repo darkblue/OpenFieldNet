@@ -1,0 +1,32 @@
+name: Phase 05 live media
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase-05-media.yml'
+      - 'compose.media.yaml'
+      - 'apps/center_api/src/ofn_center/media.py'
+      - 'apps/dashboard/src/LiveVideo.tsx'
+      - 'apps/dashboard/tests/media.live.ts'
+      - 'scripts/*media*.py'
+permissions: {contents: read}
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: make media
+      - name: Verify internal H.264 RTSP and streaming permissions
+        run: python3 scripts/check_media_rtsp.py
+      - name: Verify actual browser playback and independent telemetry
+        working-directory: apps/dashboard
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.media.config.ts
+      - name: Record media resource sample
+        run: docker stats --no-stream openfieldnet-media-source-1 openfieldnet-media-server-1 openfieldnet-api-1
+      - if: failure() && hashFiles('.env') != ''
+        run: docker compose -f compose.yaml -f compose.media.yaml --profile media logs --tail 30 media-server api

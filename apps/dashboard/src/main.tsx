@@ -8,6 +8,7 @@ import {
   VideoPanel,
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
+import { LiveVideo } from "./LiveVideo";
 import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
 import { age, Device, freshness, names, useFeed } from "./feed";
@@ -156,6 +157,7 @@ function App() {
               "Terrain",
               "Event Replay",
               "MAVLink Inspector",
+              "Live Video",
             ].map((name) => (
               <button
                 key={name}
@@ -176,6 +178,11 @@ function App() {
         {snapshot && page === "Terrain" && <TerrainPanel />}
         {snapshot && page === "Event Replay" && <ReplayPanel />}
         {snapshot && page === "MAVLink Inspector" && <MavlinkInspector />}
+        {snapshot && page === "Live Video" && (
+          <LiveVideo
+            telemetry={devices.find((device) => device.device_id === "sim-01")}
+          />
+        )}
         <div
           className="layout"
           hidden={page !== "Operations" && !!snapshot && state !== "login"}
