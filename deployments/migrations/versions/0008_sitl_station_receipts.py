@@ -18,7 +18,9 @@ def upgrade():
     op.create_table(
         "sitl_station_receipts",
         sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("event_id", sa.ForeignKey("sitl_telemetry_evidence.id"), nullable=False),
+        sa.Column(
+            "event_id", sa.String(36), sa.ForeignKey("sitl_telemetry_evidence.id"), nullable=False
+        ),
         sa.Column("station_id", sa.String(32), nullable=False),
         sa.Column("observed_at", sa.String(40), nullable=False),
         sa.Column("payload", sa.JSON(), nullable=False),
