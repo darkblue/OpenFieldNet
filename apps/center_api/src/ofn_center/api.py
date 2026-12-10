@@ -1,28 +1,44 @@
 import asyncio
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import time
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
+from typing import Literal
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from uuid import UUID
+from urllib.request import ProxyHandler, build_opener
+from urllib.request import Request as ServiceRequest
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
+from .integrity import assess
+from .observations import history as observation_history
 from .operations import Conflict, Operations
 from .store import Store
+from .terrain import DEMO_ROUTES, SyntheticTerrain, evaluate
+from .video import correlate
 
 OP_COOKIE = "ofn_sim_operator"
 COOKIE = "ofn_viewer"
+
+
+class ManualObservation(BaseModel):
+    station_id: str = Field(pattern=r"^station-(fixed|mobile)-[0-9]{2,8}$")
+    device_id: str = Field(pattern=r"^sim-[0-9]{2,8}$")
+    note: str = Field(min_length=1, max_length=240)
 
 
 class Login(BaseModel):
@@ -91,14 +107,24 @@ def create_app() -> FastAPI:
 
     def snapshot(operator_cookie: str | None = None):
         grant = grant_for(operator_cookie)
+        connected = app.state.ingest.ready
+        now = datetime.now(UTC)
+        devices = app.state.store.snapshot(include_previous=True)
+        for device in devices:
+            previous = device.pop("previous")
+            if device.get("kind", "aircraft") == "aircraft":
+                if previous and device.get("session_id") != previous.get("session_id"):
+                    previous = None
+                # SQLite test fixtures store naive receive time; Postgres uses timestamptz.
+                device["integrity"] = assess(device, previous, now, connected)
         return {
-            "devices": app.state.store.snapshot(),
+            "devices": devices,
             "simulation": app.state.operations.snapshot(),
             "operator": None
             if not grant
             else {"actor": grant.actor, "devices": sorted(grant.devices)},
-            "broker_connected": app.state.ingest.ready,
-            "server_time": datetime.now(UTC).isoformat(),
+            "broker_connected": connected,
+            "server_time": now.isoformat(),
             "stale_after_s": 5,
         }
 
@@ -173,6 +199,99 @@ def create_app() -> FastAPI:
     def state(request: Request):
         require(request)
         return snapshot(request.cookies.get(OP_COOKIE))
+
+    def lab_call(action: str, body: dict | None = None):
+        base = os.getenv("OFN_LAB_URL")
+        if not base:
+            raise HTTPException(503, "simulation_controller_unavailable")
+        payload = None if body is None else json.dumps(body).encode()
+        try:
+            with build_opener(ProxyHandler({})).open(
+                ServiceRequest(
+                    f"{base}/{action}", data=payload, headers={"Content-Type": "application/json"}
+                ),
+                timeout=4,
+            ) as result:
+                return json.load(result)
+        except HTTPError as exc:
+            raise HTTPException(exc.code, "invalid_scenario_or_transition") from exc
+        except (URLError, TimeoutError) as exc:
+            raise HTTPException(503, "simulation_controller_unavailable") from exc
+
+    @app.get("/api/v1/lab")
+    def lab_state(request: Request):
+        require(request)
+        return lab_call("state")
+
+    @app.post("/api/v1/lab/{action}")
+    def lab_action(
+        request: Request,
+        action: Literal["start", "pause", "end", "reset", "advance", "load"],
+        body: dict,
+    ):
+        require(request)
+        origin = request.headers.get("origin")
+        if (origin and urlsplit(origin).netloc != request.headers.get("host")) or not grant_for(
+            request.cookies.get(OP_COOKIE)
+        ):
+            raise HTTPException(403, "insufficient_grant")
+        return lab_call(action, body)
+
+    @app.get("/api/v1/terrain/{route}")
+    def terrain(route: str, request: Request):
+        require(request)
+        if route not in DEMO_ROUTES:
+            raise HTTPException(404, "unknown_synthetic_route")
+        return evaluate(SyntheticTerrain(), DEMO_ROUTES[route])
+
+    @app.get("/api/v1/video/alignment")
+    def alignment(request: Request, frame_at: AwareDatetime, telemetry_at: AwareDatetime):
+        require(request)
+        return correlate(frame_at, telemetry_at, datetime.now(UTC))
+
+    @app.get("/api/v1/observations")
+    def observations(request: Request, device_id: str | None = None):
+        require(request)
+        return observation_history(app.state.store, device_id)
+
+    @app.post("/api/v1/observations")
+    def add_observation(body: ManualObservation, request: Request):
+        require(request)
+        grant = grant_for(request.cookies.get(OP_COOKIE))
+        origin = request.headers.get("origin")
+        if (
+            not grant
+            or body.device_id not in grant.devices
+            or (origin and urlsplit(origin).netloc != request.headers.get("host"))
+        ):
+            raise HTTPException(403, "insufficient_grant")
+        station = next(
+            (item for item in app.state.store.snapshot() if item["device_id"] == body.station_id),
+            None,
+        )
+        if not station or not station["position_valid"] or not station["position"]:
+            raise HTTPException(409, "station_position_unavailable")
+        now = datetime.now(UTC)
+        received = datetime.fromisoformat(station["received_at"])
+        if (now - received.replace(tzinfo=received.tzinfo or UTC)).total_seconds() > 5:
+            raise HTTPException(409, "station_position_stale")
+        observation = StationObservation.model_validate(
+            {
+                "observation_id": uuid4(),
+                "station_id": body.station_id,
+                "observed_device_id": body.device_id,
+                "observed_at": now,
+                "station_position": station["position"],
+                "position_uncertainty_m": station["position"]["accuracy_m"],
+                "source": "manual",
+                "quality": "reported",
+                "station_session_id": station["session_id"],
+                "note": body.note,
+                "observer": grant.actor,
+            }
+        )
+        app.state.store.save_observation(observation)
+        return observation
 
     @app.get("/api/v1/events")
     def events(request: Request):

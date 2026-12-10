@@ -4,11 +4,9 @@ import os
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
-from typing import cast
 from uuid import UUID, uuid4, uuid5
 
 from ofn_protocol import DEVICES, Telemetry
-from ofn_protocol.operations import Aircraft
 
 from .control import VirtualPatrol
 from .node import NodeConfig, load_config, next_generation, ticks
@@ -47,13 +45,13 @@ def sample(
                 "height_agl_m": 68 + index * 8 + 3 * math.sin(phase),
                 "accuracy_m": 1.2,
             },
-            "battery_pct": 96 - index * 7 - (seq % 600) / 100,
+            "battery_pct": 96 - (index % 3) * 7 - (seq % 600) / 100,
             "heading_deg": math.degrees(math.atan2(-2 * math.sin(phase), math.cos(phase))) % 360,
             "roll_deg": 2 * math.cos(phase),
             "pitch_deg": 1.5,
             "speed_mps": math.hypot(2 * math.sin(phase), math.cos(phase)) * 5.82,
             "mode": "survey",
-            "link_path": "sim-local" if index == 2 else "sim-public",
+            "link_path": "sim-local" if index % 3 == 2 else "sim-public",
         }
     )
 
@@ -65,7 +63,7 @@ def main() -> None:
     if config:
         if config.kind != "aircraft":
             raise ValueError("Aircraft entry point requires aircraft kind")
-        identities = (cast(Aircraft, config.device_id),)
+        identities = (config.device_id,)
     generation = next_generation(directory, config.generation_floor if config else 1)
     ledger = Ledger(directory, identities)
     patrols = [

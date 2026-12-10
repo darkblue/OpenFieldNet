@@ -480,3 +480,71 @@ footer {
   color: #516557;
   font-size: 11px;
 }
+
+.layout[hidden] {
+  display: none;
+}
+.research-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0;
+}
+.research-tabs button,
+.research button,
+.research select {
+  border: 1px solid #bac9b4;
+  background: #fff;
+  color: #234638;
+  border-radius: 5px;
+  padding: 7px 11px;
+}
+.research-tabs button[aria-current="page"] {
+  background: #244b36;
+  color: #fff;
+}
+.research {
+  padding: 16px;
+  margin-top: 12px;
+}
+.research h2,
+.research h3 {
+  margin: 0 0 10px;
+}
+.research table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.research td,
+.research th {
+  text-align: left;
+  border-bottom: 1px solid #dce4d5;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.research-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.research .profile-chart {
+  display: block;
+  width: min(100%, 670px);
+}
+.research video {
+  display: block;
+  width: min(100%, 480px);
+  background: #182b24;
+}
+.research textarea {
+  display: block;
+  width: 100%;
+}
+.research pre {
+  overflow: auto;
+  max-height: 20rem;
+}
+.research li {
+  overflow-wrap: anywhere;
+}

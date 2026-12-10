@@ -33,7 +33,10 @@ class NodeConfig(BaseModel):
             "fixed_station": "station-fixed-",
             "mobile_station": "station-mobile-",
         }[self.kind]
-        if not self.device_id.startswith(prefix):
+        tail = self.device_id.removeprefix(prefix)
+        if not self.device_id.startswith(prefix) or not (
+            2 <= len(tail) <= 8 and tail.isascii() and tail.isdigit()
+        ):
             raise ValueError("synthetic identity does not match node kind")
         return self
 

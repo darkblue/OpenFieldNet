@@ -1,0 +1,168 @@
+{
+  "at_utc": "2026-12-10T00:05:01.591021+00:00",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_cpus": 3,
+  "python": "3.12.14",
+  "software": {
+    "paho-mqtt": "2.2.0",
+    "sqlalchemy": "2.0.59",
+    "broker": "eclipse-mosquitto:2.0@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9",
+    "docker": "29.9.2"
+  },
+  "scope": "Real MQTT 5 mTLS and center ingestion with SQLite, one logical publisher and certificate per identity. CPU/RSS combine harness and center. No browser or PostGIS in this matrix.",
+  "trials": [
+    {
+      "nodes": 1,
+      "rate_hz": 2.0,
+      "duration_s": 5.0,
+      "original_offers": 10,
+      "original_accepted_by_client": 10,
+      "stored_unique": 10,
+      "ingest_outcomes": {
+        "committed": 10,
+        "duplicate": 1
+      },
+      "stored_out_of_order": 1,
+      "storage_throughput_per_s": 2.0,
+      "missing_original_fraction": 0.0,
+      "duplicate_publish_attempts_accepted_by_client": 1,
+      "reordered_attempts_accepted_by_client": 1,
+      "receive_latency_ms": {
+        "p50": 1.525,
+        "p95": 504.21,
+        "p99": 504.21
+      },
+      "cpu_percent_center_and_generators": 1.32,
+      "max_rss_kib_process": 51288,
+      "broker_sample_after_trial": {
+        "BlockIO": "542MB / 248MB",
+        "CPUPerc": "20.96%",
+        "Container": "ofn-benchmark-3f02d19a6e",
+        "ID": "4c34f6513910",
+        "MemPerc": "11.96%",
+        "MemUsage": "980MiB / 8GiB",
+        "Name": "ofn-benchmark-3f02d19a6e",
+        "NetIO": "17.1kB / 18.3kB",
+        "PIDs": "242"
+      },
+      "database_growth_bytes": 12288,
+      "projection_reopen_matches": true,
+      "web_update_ms": null
+    },
+    {
+      "nodes": 10,
+      "rate_hz": 2.0,
+      "duration_s": 5.0,
+      "original_offers": 100,
+      "original_accepted_by_client": 100,
+      "stored_unique": 100,
+      "ingest_outcomes": {
+        "committed": 100,
+        "duplicate": 10
+      },
+      "stored_out_of_order": 10,
+      "storage_throughput_per_s": 19.999,
+      "missing_original_fraction": 0.0,
+      "duplicate_publish_attempts_accepted_by_client": 10,
+      "reordered_attempts_accepted_by_client": 10,
+      "receive_latency_ms": {
+        "p50": 3.532,
+        "p95": 504.305,
+        "p99": 504.448
+      },
+      "cpu_percent_center_and_generators": 5.54,
+      "max_rss_kib_process": 53592,
+      "broker_sample_after_trial": {
+        "BlockIO": "542MB / 256MB",
+        "CPUPerc": "22.31%",
+        "Container": "ofn-benchmark-3f02d19a6e",
+        "ID": "4c34f6513910",
+        "MemPerc": "12.25%",
+        "MemUsage": "1003MiB / 8GiB",
+        "Name": "ofn-benchmark-3f02d19a6e",
+        "NetIO": "148kB / 159kB",
+        "PIDs": "259"
+      },
+      "database_growth_bytes": 110592,
+      "projection_reopen_matches": true,
+      "web_update_ms": null
+    },
+    {
+      "nodes": 50,
+      "rate_hz": 2.0,
+      "duration_s": 5.0,
+      "original_offers": 500,
+      "original_accepted_by_client": 500,
+      "stored_unique": 500,
+      "ingest_outcomes": {
+        "committed": 500,
+        "duplicate": 50
+      },
+      "stored_out_of_order": 50,
+      "storage_throughput_per_s": 99.997,
+      "missing_original_fraction": 0.0,
+      "duplicate_publish_attempts_accepted_by_client": 50,
+      "reordered_attempts_accepted_by_client": 50,
+      "receive_latency_ms": {
+        "p50": 6.275,
+        "p95": 516.805,
+        "p99": 527.236
+      },
+      "cpu_percent_center_and_generators": 21.13,
+      "max_rss_kib_process": 62552,
+      "broker_sample_after_trial": {
+        "BlockIO": "542MB / 292MB",
+        "CPUPerc": "6.64%",
+        "Container": "ofn-benchmark-3f02d19a6e",
+        "ID": "4c34f6513910",
+        "MemPerc": "12.13%",
+        "MemUsage": "993.9MiB / 8GiB",
+        "Name": "ofn-benchmark-3f02d19a6e",
+        "NetIO": "782kB / 848kB",
+        "PIDs": "244"
+      },
+      "database_growth_bytes": 552960,
+      "projection_reopen_matches": true,
+      "web_update_ms": null
+    },
+    {
+      "nodes": 100,
+      "rate_hz": 2.0,
+      "duration_s": 5.0,
+      "original_offers": 1000,
+      "original_accepted_by_client": 1000,
+      "stored_unique": 909,
+      "ingest_outcomes": {
+        "committed": 909,
+        "duplicate": 61,
+        "queue_full": 130
+      },
+      "stored_out_of_order": 71,
+      "storage_throughput_per_s": 181.795,
+      "missing_original_fraction": 0.091,
+      "duplicate_publish_attempts_accepted_by_client": 100,
+      "reordered_attempts_accepted_by_client": 100,
+      "receive_latency_ms": {
+        "p50": 9.424,
+        "p95": 527.973,
+        "p99": 557.306
+      },
+      "cpu_percent_center_and_generators": 33.76,
+      "max_rss_kib_process": 74732,
+      "broker_sample_after_trial": {
+        "BlockIO": "542MB / 358MB",
+        "CPUPerc": "17.43%",
+        "Container": "ofn-benchmark-3f02d19a6e",
+        "ID": "4c34f6513910",
+        "MemPerc": "12.27%",
+        "MemUsage": "1006MiB / 8GiB",
+        "Name": "ofn-benchmark-3f02d19a6e",
+        "NetIO": "2.03MB / 2.22MB",
+        "PIDs": "243"
+      },
+      "database_growth_bytes": 995328,
+      "projection_reopen_matches": true,
+      "web_update_ms": null
+    }
+  ]
+}

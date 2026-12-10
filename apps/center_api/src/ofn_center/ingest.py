@@ -5,6 +5,7 @@ from queue import Empty, Full, Queue
 from uuid import uuid4
 
 from ofn_protocol import decoder
+from ofn_protocol.observation import StationObservation, observation_topic
 from ofn_protocol.operations import PREFIX, Command, Receipt, SafetyNotice, Status, channel
 from ofn_transport import Frame, Transport, topic
 from ofn_transport.mqtt import MqttTransport
@@ -77,6 +78,15 @@ class Ingest:
             return
         DEPTH.set(self.queue.qsize())
         try:
+            if channel.startswith(observation_topic("")):
+                observation = StationObservation.model_validate_json(raw)
+                if (
+                    observation.source != "synthetic_telemetry_reception"
+                    or observation_topic(observation.station_id) != channel
+                ):
+                    raise ValueError("observation source mismatch")
+                self.store.save_observation(observation)
+                return
             if channel.startswith(PREFIX + "/"):
                 if channel.endswith("/notice") and self.operations:
                     notice = SafetyNotice.model_validate_json(raw)
@@ -132,6 +142,7 @@ class Ingest:
         self.transport.start(
             [
                 (topic("+"), 0),
+                (observation_topic("+"), 0),
                 (channel("+", "status"), 0),
                 (channel("+", "receipt"), 1),
                 (channel("+", "notice"), 1),

@@ -13,6 +13,7 @@ from ofn_transport.mqtt import MqttTransport
 
 from .network import NetworkSimulation
 from .node import NodeConfig, load_config, next_generation, ticks
+from .observer import Observer
 
 
 def observation(
@@ -78,7 +79,8 @@ def main() -> None:
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("CREATE TABLE IF NOT EXISTS readings(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
     publisher = MqttTransport(identity)
-    publisher.start([], lambda _: None, lambda _: None)
+    observer = Observer(publisher, directory)
+    publisher.start([(topic("+"), 0)], observer.receive, lambda _: None)
     network = NetworkSimulation(config.network) if config else None
 
     def publish(payload: bytes) -> bool:
@@ -90,6 +92,7 @@ def main() -> None:
                 identity, seq, generation, session, datetime.now(UTC), config, seq * interval
             )
             record(db, event)
+            observer.at(event)
             sent = event.model_copy(update={"sent_at": datetime.now(UTC)})
             payload = sent.model_dump_json().encode()
             if network:

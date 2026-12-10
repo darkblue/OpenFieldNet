@@ -176,3 +176,56 @@ test("position and clock fixtures stop motion and expose uncertain telemetry", a
   await apply("end");
   await apply("start");
 });
+
+test("research interfaces preserve evidence and run a synthetic experiment", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(process.env.OFN_OPERATOR_TOKEN!);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await expect(page.getByLabel("导航完整性")).toBeVisible();
+  await expect(page.locator("video")).toHaveAttribute(
+    "src",
+    "/fixtures/synthetic-video.webm",
+  );
+
+  const nav = page.getByRole("navigation", { name: "工作区页面" });
+  await nav.getByRole("button", { name: "Terrain" }).click();
+  await expect(
+    page.getByRole("heading", { name: "合成地形与路线剖面" }),
+  ).toBeVisible();
+  await expect(page.getByText("地形净空不足", { exact: false })).toBeVisible();
+
+  await nav.getByRole("button", { name: "Event Replay" }).click();
+  await expect(
+    page.getByText("synthetic_telemetry_reception", { exact: false }).first(),
+  ).toBeVisible();
+  await nav.getByRole("button", { name: "Simulation Lab" }).click();
+  await page.getByRole("button", { name: "重置", exact: true }).click();
+  await page.getByRole("button", { name: "启动 / 恢复", exact: true }).click();
+  await page.getByRole("button", { name: "推进至结束", exact: true }).click();
+  await expect(page.getByText("模拟时间 20 s", { exact: false })).toBeVisible();
+
+  await request.post("/api/v1/session", {
+    data: { token: process.env.OFN_OPERATOR_TOKEN },
+  });
+  const r = await request.post("/api/v1/observations", {
+    data: {
+      station_id: "station-fixed-01",
+      device_id: "sim-01",
+      note: "Synthetic review fixture",
+    },
+  });
+  expect(r.ok()).toBeTruthy();
+  expect((await r.json()).source).toBe("manual");
+  const now = new Date();
+  const earlier = new Date(now.getTime() - 2000);
+  const video = await request.get("/api/v1/video/alignment", {
+    params: {
+      frame_at: now.toISOString(),
+      telemetry_at: earlier.toISOString(),
+    },
+  });
+  expect((await video.json()).state).toBe("MISALIGNED");
+});

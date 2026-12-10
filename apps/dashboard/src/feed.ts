@@ -8,6 +8,12 @@ export type Device = {
   captured_at: string;
   received_at: string;
   clock_quality: string;
+  node_id?: string;
+  sent_at?: string;
+  integrity?: {
+    state: string;
+    findings: { category: string; code: string; state: string }[];
+  };
   position_valid: boolean;
   link_path: string;
   battery_pct?: number;

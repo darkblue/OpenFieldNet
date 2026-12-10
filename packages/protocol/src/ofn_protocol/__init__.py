@@ -47,7 +47,7 @@ class Envelope(BaseModel):
 
 class Telemetry(Envelope):
     kind: Literal["aircraft"] = "aircraft"
-    device_id: Annotated[str, Field(pattern=r"^sim-[0-9]{2,8}$")]
+    device_id: Aircraft
     battery_pct: float = Field(ge=0, le=100)
     heading_deg: float = Field(ge=0, lt=360)
     pitch_deg: float = Field(ge=-90, le=90)

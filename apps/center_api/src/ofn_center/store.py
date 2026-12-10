@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Protocol
 
 from ofn_protocol import Sample
+from ofn_protocol.observation import StationObservation
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -17,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from .observations import insert_observation
 from .op_tables import metadata
 
 events = Table(
@@ -44,6 +46,7 @@ latest = Table(
 
 class EventStore(Protocol):
     def save(self, event: Sample, received: datetime) -> bool: ...
+    def save_observation(self, observation: StationObservation) -> bool: ...
     def snapshot(self) -> list[dict]: ...
 
 
@@ -83,14 +86,40 @@ class Store:
             )
         return True
 
-    def snapshot(self) -> list[dict]:
-        with self.engine.connect() as conn:
-            rows = conn.execute(
-                select(events.c.payload, events.c.received_at)
-                .select_from(latest.join(events))
-                .order_by(latest.c.device_id)
+    def snapshot(self, *, include_previous: bool = False) -> list[dict]:
+        previous = events.alias("prior")
+        statement = (
+            select(events.c.payload, events.c.received_at)
+            .select_from(latest.join(events))
+            .order_by(latest.c.device_id)
+        )
+        if include_previous:
+            prior = (
+                select(previous.c.payload)
+                .where(
+                    previous.c.device_id == latest.c.device_id,
+                    previous.c.generation == latest.c.generation,
+                    previous.c.session_id == latest.c.session_id,
+                    previous.c.sequence < latest.c.sequence,
+                )
+                .order_by(previous.c.sequence.desc())
+                .limit(1)
+                .correlate(latest)
+                .scalar_subquery()
             )
-            return [dict(**row.payload, received_at=row.received_at.isoformat()) for row in rows]
+            statement = statement.add_columns(prior.label("previous"))
+        with self.engine.connect() as conn:
+            return [
+                dict(
+                    **row.payload,
+                    received_at=row.received_at.isoformat(),
+                    **({"previous": row.previous} if include_previous else {}),
+                )
+                for row in conn.execute(statement)
+            ]
+
+    def save_observation(self, observation: StationObservation) -> bool:
+        return insert_observation(self, observation)
 
     def history(self) -> list[dict]:
         with self.engine.connect() as conn:
