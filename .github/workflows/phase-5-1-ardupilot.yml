@@ -10,6 +10,7 @@ on:
       - 'apps/center_api/**'
       - 'scripts/check_sitl_stations.py'
       - 'scripts/check_flight_logs.py'
+      - 'scripts/check_scene_registration.py'
       - 'deployments/migrations/**'
       - 'apps/dashboard/**'
       - 'compose.review.yaml'
@@ -36,6 +37,8 @@ jobs:
           printf '%s\n' '7862662092edc2861fc03da3d6fb2f0136d1670e563ca324eb52c1a324d1e14b  /tmp/ofn-ardu-firmware/arducopter' | sha256sum --check
           chmod +x /tmp/ofn-ardu-firmware/arducopter
           cp configs/arducopter-defaults.parm /tmp/ofn-ardu-firmware/defaults.parm
+      - name: Check coordinate round trip and datum refusal
+        run: .venv/bin/python scripts/check_scene_registration.py
       - name: Verify raw ArduCopter through MQTT and MAVProxy
         run: |
           sudo unshare --net -- bash -ec '
