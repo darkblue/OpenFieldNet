@@ -1,6 +1,6 @@
 # Known issues
 
-- The 100-node MQTT/SQLite matrix shows queue overflow under synchronized bursts. These short runs measure source-to-center reception and persisted throughput in a single cloud workspace. Repeat with controlled concurrency and PostgreSQL before setting capacity targets.
+- A bounded batching update cleared queue overflow in short 100-node MQTT/SQLite trials at 2 and 5 Hz per device. Persistent PostgreSQL load and long-duration saturation are still unmeasured. See the [throughput report](docs/reviews/telemetry-throughput.md).
 - Distributed wall clocks have no validated synchronization bound. Live network view reports center-local reception age and labels source capture age as an estimate. Live RTT, one-way delay and true packet-loss rate require active probes and independent sender counters.
 - Experiment history retains the last 40 runs. The controller has one active experiment and runs on demand. It does not run multiple background experiments, allocate resources per user or cancel long virtual missions. Its exported packet trace is a bounded sample rather than a full capture.
 - Optical evidence uses an HTTP test clip and authorized manual frame annotations. Recorded media catalogues, arbitrary uploads, WebRTC and control from video data are outside the current implementation.
