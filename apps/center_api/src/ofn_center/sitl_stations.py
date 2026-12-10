@@ -9,6 +9,8 @@ from threading import Event, Thread
 from ofn_mavlink.evidence import ReceptionRecord, ack_topic
 from ofn_mavlink.membership import PREFIX, STATION_FEEDS, Presence, StationNotice, station_topic
 from ofn_transport import Frame, Transport
+from ofn_transport.mqtt import MqttPresenceProvider
+from ofn_transport.presence import PresenceEvent
 from sqlalchemy import JSON, Column, ForeignKey, String, Table, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -43,6 +45,8 @@ class StationArchive:
         self.stop_event = Event()
         self.ready = Event()
         self.membership = MembershipManager(engine)
+        self.presence = MqttPresenceProvider()
+        self.presence.watch(station_topic("+", "presence"), self.update_presence)
         self.inbox: Queue[Frame] = Queue(512)
         self.worker = Thread(target=self.run, name="sitl-station-archive", daemon=True)
         self.insert = sqlite_insert if engine.dialect.name == "sqlite" else pg_insert
@@ -136,10 +140,7 @@ class StationArchive:
     def handle(self, frame: Frame) -> None:
         feed = frame.topic.rsplit("/", 1)[-1]
         if feed == "presence":
-            report = Presence.model_validate_json(frame.payload)
-            if frame.topic != station_topic(report.station_id, feed):
-                raise ValueError("Mismatched presence identity")
-            self.membership.apply(report, frame.received_at)
+            self.presence.deliver(frame)
             return
 
         with self.membership.lock:
@@ -163,6 +164,14 @@ class StationArchive:
                 self.persist(record)
         if self.transport:
             self.transport.publish(ack_topic(station), str(identifier).encode(), qos=1)
+
+    def update_presence(self, event: PresenceEvent) -> None:
+        if event.payload is None:
+            raise ValueError("Missing station presence payload")
+        report = Presence.model_validate_json(event.payload)
+        if event.key != station_topic(report.station_id, "presence"):
+            raise ValueError("Mismatched presence identity")
+        self.membership.apply(report, event.observed_at)
 
     def summary(self, limit: int) -> dict:
         with self.engine.connect() as db:

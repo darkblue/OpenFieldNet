@@ -34,3 +34,17 @@ test("browse archived log samples and register the synthetic scene without live 
   await page.getByRole("button", { name: "配准基准点" }).click();
   await expect(page.getByRole("status").getByText("无法配准", { exact: false })).toBeVisible();
 });
+
+test("replay actual SITL membership changes and label last known positions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(process.env.OFN_VIEWER_TOKEN!);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await page.getByRole("button", { name: "Dynamic Topology" }).click();
+  await page.getByLabel("站点", { exact: true }).selectOption("station-lab-fixed");
+  await expect(page.getByText(/最后已知位置 · ENU/)).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "进程健康" })).toContainText("UNKNOWN");
+  await page.getByRole("button", { name: "leave", exact: true }).last().click();
+  await expect(page.getByLabel("历史事件详情")).toContainText('"event": "leave"');
+  await page.getByLabel("站点", { exact: true }).selectOption("station-lab-vehicle");
+  await expect(page.getByRole("row").filter({ hasText: "成员身份" })).toContainText("REVOKED");
+});

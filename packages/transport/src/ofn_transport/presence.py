@@ -12,13 +12,13 @@ class PresenceEvent:
     present: bool
     observed_at: datetime
     source: str
+    payload: bytes | None = None
 
 
 PresenceListener = Callable[[PresenceEvent], None]
 
 
 class PresenceProvider(Protocol):
-    def declare(self, key: str): ...
     def watch(self, selector: str, listener: PresenceListener): ...
 
 

@@ -15,3 +15,5 @@
 第五阶段保持 MQTT 默认并交付隔离 Zenoh、协议评估和独立视频。第六阶段优先验证真实 ARM Linux 部署的 mTLS、断电与离线恢复、只读硬件输入，补充 ARM 媒体性能、SRT/HLS、QGroundControl RTSP 与持久化证据，再评估多设备合成容量。[ARM64 就绪度](../deployment/arm64-readiness.md)
 
 5.1 阶段将 ArduCopter 与 PX4 接入独立只读链路，并以三个 ArduCopter 站点验证收件持久化。下一步先验收 Mission Planner Windows 图形客户端并检查双后端长时间并行运行；随后以实际同步事件扩展视频、飞控与站点统一回放，验证 Gazebo 地形、模型和垂直基准，最后评估 ArduRover 及 ARM Linux 上的官方二进制与端侧文件留存。[集成报告](../reviews/phase-51-review.md)
+
+5.2 阶段新增 SITL 动态地面站。后续验证物理独立网络与受限边缘节点的长时缓存，并评估在线证书轮换和跨进程部署。[动态站点架构](../architecture/dynamic-stations.md)

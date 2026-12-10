@@ -89,3 +89,7 @@ make sitl
 在 AMD64 Linux 使用 `make ardupilot` 启动 ArduCopter SITL 和三站接收账本，使用 `make sitl` 启动已有 PX4 SIH。在 MAVLink Inspector 选择后端，在 Station Observation 检查各站原始接收来源。使用 `make review` 启用离线日志导入、CSV、时间锚点及合成场景配准。视频继续通过独立的媒体服务运行。
 
 [架构与启动说明](docs/architecture/multi-sitl.md) · [兼容矩阵](docs/deployment/mission-planner-acceptance.md) · [集成验收](docs/reviews/phase-51-review.md)
+
+### 5.2 阶段 · 动态地面站
+
+执行 `make ardupilot` 后，可用 `python3 scripts/station_lab.py join station-lab-road --kind vehicle` 在仿真运行时加入站点。在 **Dynamic Topology** 查看实时状态、证据来源、最后已知位置与生命周期历史。实验 CLI 支持模拟中断与本地缓存检查。[启动方式和协议](docs/architecture/dynamic-stations.md)

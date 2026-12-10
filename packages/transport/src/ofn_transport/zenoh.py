@@ -10,6 +10,7 @@ from threading import Event, Thread
 import zenoh
 
 from . import Capabilities, ConnectionListener, Frame, QoS, Receiver
+from .presence import PresenceEvent, PresenceListener
 
 PREFIX = "ofn/lab/phase05/"
 MAX_PAYLOAD = 8192
@@ -169,3 +170,33 @@ class ZenohTransport:
                 if len(data) <= MAX_PAYLOAD:
                     results.append(data)
         return results
+
+
+class ZenohPresenceProvider:
+    """Observe native Liveliness in the private experimental router."""
+
+    prefix = "ofn/lab/phase52/presence/"
+
+    def __init__(self, session: zenoh.Session):
+        self.liveliness = session.liveliness()
+
+    def declare(self, key: str):
+        if not key.startswith(self.prefix):
+            raise ValueError("Use the isolated presence namespace")
+        return self.liveliness.declare_token(key)
+
+    def watch(self, selector: str, listener: PresenceListener):
+        if not selector.startswith(self.prefix):
+            raise ValueError("Use the isolated presence namespace")
+
+        def deliver(sample: zenoh.Sample):
+            listener(
+                PresenceEvent(
+                    str(sample.key_expr),
+                    sample.kind == zenoh.SampleKind.PUT,
+                    datetime.now(UTC),
+                    "zenoh_liveliness",
+                )
+            )
+
+        return self.liveliness.declare_subscriber(selector, deliver, history=True)

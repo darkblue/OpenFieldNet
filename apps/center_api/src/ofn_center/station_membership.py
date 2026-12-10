@@ -62,9 +62,17 @@ class MembershipManager:
             if current is not None and current["allowed"] == allowed:
                 return
             if current is None:
-                db.execute(insert(members).values(station_id=identity, allowed=allowed, state={}))
+                db.execute(
+                    insert(members).values(
+                        station_id=identity, allowed=allowed, state={"access_at": now.isoformat()}
+                    )
+                )
             else:
-                state = current["state"] | {"online": False, "lost": True}
+                state = current["state"] | {
+                    "online": False,
+                    "lost": True,
+                    "access_at": now.isoformat(),
+                }
                 db.execute(
                     update(members)
                     .where(members.c.station_id == identity)
@@ -104,6 +112,7 @@ class MembershipManager:
                 "received_at": now.isoformat(),
                 "online": not terminal,
                 "lost": terminal,
+                "access_at": state.get("access_at"),
             }
             if current:
                 db.execute(
@@ -214,7 +223,7 @@ def node(row, connected: bool, now: datetime) -> dict:
                 if seen
                 else "REGISTERED",
                 "center_registry",
-                seen,
+                saved.get("access_at") if not row["allowed"] or not seen else seen,
             ),
             "process": dimension(
                 "ONLINE" if current else "UNKNOWN", "station_heartbeat", report.get("at")

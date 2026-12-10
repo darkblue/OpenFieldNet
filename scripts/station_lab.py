@@ -101,6 +101,10 @@ def start(identity: str, args) -> None:
                 "kind": args.kind,
                 "position_enu_m": [args.east, args.north, 0],
                 "east_velocity_mps": 1 if args.kind in ("vehicle", "vessel") else 0,
+                "capabilities": {
+                    "observation": args.observation_capability,
+                    "media": args.media_capability,
+                },
             }
         )
     )
@@ -164,6 +168,10 @@ def main() -> None:
     )
     parser.add_argument("station")
     parser.add_argument("--kind", choices=KINDS, default="fixed")
+    parser.add_argument(
+        "--observation-capability", choices=("arducopter_mqtt", "none"), default="arducopter_mqtt"
+    )
+    parser.add_argument("--media-capability", choices=("none", "external"), default="none")
     parser.add_argument("--east", type=float, default=15)
     parser.add_argument("--north", type=float, default=15)
     parser.add_argument("--down", action="store_true")

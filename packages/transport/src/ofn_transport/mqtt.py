@@ -1,3 +1,4 @@
+import json
 import os
 from collections import Counter
 from collections.abc import Iterable
@@ -7,7 +8,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 
 from . import Capabilities, ConnectionListener, Frame, QoS, Receiver
-from .presence import LastWill
+from .presence import LastWill, PresenceEvent, PresenceListener
 
 
 class MqttTransport:
@@ -154,3 +155,38 @@ class MqttTransport:
         finally:
             self.stop()
         return codes
+
+
+class MqttPresenceProvider:
+    """Decode expiring station announcements from a shared MQTT subscription."""
+
+    def __init__(self):
+        self.listeners: list[tuple[str, PresenceListener]] = []
+
+    def watch(self, selector: str, listener: PresenceListener):
+        subscription = (selector, listener)
+        self.listeners.append(subscription)
+
+        def stop():
+            self.listeners.remove(subscription)
+
+        return stop
+
+    def deliver(self, frame: Frame) -> None:
+        if frame.retained or frame.replayed:
+            return
+        if not any(mqtt.topic_matches_sub(selector, frame.topic) for selector, _ in self.listeners):
+            return
+        document = json.loads(frame.payload)
+        if not isinstance(document, dict) or document.get("event") not in (
+            "heartbeat",
+            "will",
+            "leave",
+        ):
+            raise ValueError("Invalid MQTT presence announcement")
+        event = PresenceEvent(
+            frame.topic, document["event"] == "heartbeat", frame.received_at, "mqtt5", frame.payload
+        )
+        for selector, listener in self.listeners:
+            if mqtt.topic_matches_sub(selector, event.key):
+                listener(event)

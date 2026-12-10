@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
-from station_lab import COMPOSE
+from station_lab import COMPOSE, POLICY, ROOT, issue_station_cert
 
 BASE = "http://127.0.0.1:3000/api/v1"
 TOPOLOGY = "/sitl-topology"
@@ -44,6 +44,38 @@ def wait(description, check, seconds=30):
             pass
         time.sleep(0.25)
     raise TimeoutError(f"{description}: {last}")
+
+
+def denied_station() -> list[int]:
+    identity = "station-lab-denied"
+    certs = POLICY / "nodes" / identity / "certs"
+    certs.mkdir(parents=True, exist_ok=True)
+    (certs / "ca.crt").write_bytes((ROOT / ".local/ardu-certs/ca.crt").read_bytes())
+    issue_station_cert(POLICY, certs / identity, identity)
+    command = [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "openfieldnet_ardupilot",
+        "--mount",
+        f"type=bind,src={certs},dst=/certs,readonly",
+        "-e",
+        "OFN_CERTS=/certs",
+        "-e",
+        "MQTT_HOST=ardu-broker",
+        "openfieldnet-runtime:dev",
+        "python",
+        "-c",
+        (
+            "import json; from ofn_transport.mqtt import MqttTransport; "
+            "print(json.dumps(MqttTransport('station-lab-denied').probe_denial(["
+            "'ofn/v1/sitl-station/station-lab-denied/presence', "
+            "'ofn/v1/sitl-station/station-lab-denied/receive', "
+            "'ofn/v1/sitl-station/station-lab-fixed/presence'])))"
+        ),
+    ]
+    return json.loads(subprocess.check_output(command, text=True, timeout=25))
 
 
 def main():
@@ -85,14 +117,15 @@ def main():
         timeout=4,
     ):
         pass
-    broker = subprocess.check_output([*COMPOSE, "ps", "-q", "ardu-broker"], text=True).strip()
 
-    def broker_start():
+    def start_for(service):
+        container = subprocess.check_output([*COMPOSE, "ps", "-q", service], text=True).strip()
         return subprocess.check_output(
-            ["docker", "inspect", "-f", "{{.State.StartedAt}}", broker], text=True
+            ["docker", "inspect", "-f", "{{.State.StartedAt}}", container], text=True
         )
 
-    initial_broker = broker_start()
+    initial_broker = start_for("ardu-broker")
+    initial_center = start_for("api")
     original = get(LIVE)["session_id"]
     assert original
     try:
@@ -104,6 +137,8 @@ def main():
     except HTTPError as exc:
         assert exc.code == 401
 
+    denied = denied_station()
+    assert denied == [135, 135, 135]
     command("join", FIXED)
     wait("fixed joins existing SITL", lambda: dimension(FIXED, "observation", "ONLINE"))
     command("join", MOVING, "--kind", "vehicle", "--east", "24")
@@ -182,6 +217,7 @@ def main():
     command("observation", MOVING)
     wait("restored observation", lambda: dimension(MOVING, "observation", "ONLINE"))
 
+    assert start_for("api") == initial_center
     compose("restart", "api")
     wait(
         "stored registry and topology after center restart",
@@ -203,7 +239,7 @@ def main():
         row["id"] for row in older["events"]
     )
     assert get(LIVE)["session_id"] == original
-    assert broker_start() == initial_broker
+    assert start_for("ardu-broker") == initial_broker
     print(
         json.dumps(
             {
@@ -214,8 +250,10 @@ def main():
                 "shared_event_ids": shared_count,
                 "offline_pending_receipts": offline_samples,
                 "unauthorized_registration": 401,
+                "unauthorized_mqtt_puback": denied,
                 "historical_cursor_verified": True,
                 "broker_start_unchanged": True,
+                "center_start_unchanged_before_recovery_test": True,
                 "events": sorted({event["event"] for event in report()["events"]}),
             },
             indent=2,

@@ -64,3 +64,7 @@ Run `make media` for the optional MediaMTX/FFmpeg profile. Sign in as a viewer a
 Run `make ardupilot` on AMD64 Linux to start the pinned ArduCopter simulator with three independent MQTT reception stations. The PX4 SIH profile remains available through `make sitl`. Choose the source in **MAVLink Inspector** and open **Station Observation** to inspect archived receptions. Use `make review` to enable flight-log import, bounded CSV and replay queries, explicit time alignment and the synthetic scene registry. Start MediaMTX separately through the existing media profile.
 
 [Architecture and Compose instructions](docs/architecture/multi-sitl.md) · [Compatibility matrix](docs/deployment/mission-planner-acceptance.md) · [Integration evidence](docs/reviews/phase-51-review.md)
+
+### Phase 5.2 · Dynamic station membership
+
+After `make ardupilot`, use `python3 scripts/station_lab.py join station-lab-road --kind vehicle` to add an independent station while SITL is running. Open **Dynamic Topology** to view live state, last known positions and lifecycle history. The lab command also manages simulated interruptions and local cache inspection. [Development protocol and startup](docs/architecture/dynamic-stations.md)
