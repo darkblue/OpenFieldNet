@@ -1,10 +1,13 @@
 """Station receipt archive. Acknowledge independently of every live projection."""
 
 import logging
+import time
+from datetime import UTC, datetime
 from queue import Empty, Full, Queue
 from threading import Event, Thread
 
-from ofn_mavlink.evidence import STATIONS, ReceptionRecord, ack_topic, receipt_topic
+from ofn_mavlink.evidence import ReceptionRecord, ack_topic
+from ofn_mavlink.membership import PREFIX, STATION_FEEDS, Presence, StationNotice, station_topic
 from ofn_transport import Frame, Transport
 from sqlalchemy import JSON, Column, ForeignKey, String, Table, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -13,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .op_tables import metadata
+from .station_membership import MembershipManager
 
 LOG = logging.getLogger(__name__)
 station_events = Table(
@@ -37,13 +41,19 @@ class StationArchive:
         self.engine = engine
         self.transport = transport
         self.stop_event = Event()
+        self.ready = Event()
+        self.membership = MembershipManager(engine)
         self.inbox: Queue[Frame] = Queue(512)
         self.worker = Thread(target=self.run, name="sitl-station-archive", daemon=True)
         self.insert = sqlite_insert if engine.dialect.name == "sqlite" else pg_insert
 
     def receive(self, frame: Frame) -> None:
-        if frame.topic not in {receipt_topic(station) for station in STATIONS} or (
-            frame.retained or frame.replayed or len(frame.payload) > 8192
+        if (
+            not frame.topic.startswith(PREFIX + "/")
+            or frame.topic.rsplit("/", 1)[-1] not in STATION_FEEDS
+            or frame.retained
+            or frame.replayed
+            or len(frame.payload) > 8192
         ):
             return
         try:
@@ -54,7 +64,9 @@ class StationArchive:
     def start(self) -> None:
         if self.transport:
             self.transport.start(
-                [(receipt_topic(station), 1) for station in STATIONS], self.receive, lambda _: None
+                [(station_topic("+", feed), 1) for feed in STATION_FEEDS],
+                self.receive,
+                lambda active: self.ready.set() if active else self.ready.clear(),
             )
             self.worker.start()
 
@@ -104,23 +116,53 @@ class StationArchive:
                 raise ValueError("Conflicting station receipt")
 
     def run(self) -> None:
+        expiry_at = time.monotonic()
         while not self.stop_event.is_set():
+            if time.monotonic() >= expiry_at:
+                try:
+                    self.membership.expire(datetime.now(UTC))
+                except SQLAlchemyError:
+                    LOG.warning("Station presence expiry unavailable")
+                expiry_at = time.monotonic() + 2
             try:
                 frame = self.inbox.get(timeout=0.2)
             except Empty:
                 continue
             try:
-                record = ReceptionRecord.model_validate_json(frame.payload)
-                if frame.topic != receipt_topic(record.station.station_id):
-                    raise ValueError("Authenticated topic does not match station identity")
-                self.persist(record)
+                self.handle(frame)
             except (ValueError, SQLAlchemyError):
-                LOG.warning("Rejected or could not persist a station receipt")
-                continue
-            if self.transport:
-                self.transport.publish(
-                    ack_topic(record.station.station_id), str(record.record_id).encode(), qos=1
-                )
+                LOG.warning("Rejected or could not persist a station message topic=%s", frame.topic)
+
+    def handle(self, frame: Frame) -> None:
+        feed = frame.topic.rsplit("/", 1)[-1]
+        if feed == "presence":
+            report = Presence.model_validate_json(frame.payload)
+            if frame.topic != station_topic(report.station_id, feed):
+                raise ValueError("Mismatched presence identity")
+            self.membership.apply(report, frame.received_at)
+            return
+
+        with self.membership.lock:
+            if feed == "journal":
+                notice = StationNotice.model_validate_json(frame.payload)
+                station, identifier = notice.station_id, notice.id
+                if frame.topic != station_topic(station, feed):
+                    raise ValueError("Mismatched journal identity")
+                with self.engine.begin() as db:
+                    if not self.membership.allowed(db, station):
+                        raise ValueError("Station journal not authorized")
+                    self.membership.archive(db, notice)
+            else:
+                record = ReceptionRecord.model_validate_json(frame.payload)
+                station, identifier = record.station.station_id, record.record_id
+                if frame.topic != station_topic(station, feed):
+                    raise ValueError("Mismatched receipt identity")
+                with self.engine.connect() as db:
+                    if not self.membership.allowed(db, station):
+                        raise ValueError("Station receipt not authorized")
+                self.persist(record)
+        if self.transport:
+            self.transport.publish(ack_topic(station), str(identifier).encode(), qos=1)
 
     def summary(self, limit: int) -> dict:
         with self.engine.connect() as db:

@@ -10,6 +10,7 @@ import {
 import { SimulationConsole } from "./SimulationConsole";
 import { LiveVideo } from "./LiveVideo";
 import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
+import DynamicTopology from "./DynamicTopology";
 import { GcsCompatibility, LogReview, SceneRegistration, StationObservations } from "./OfflineReview";
 import { MavlinkInspector } from "./MavlinkInspector";
 import { FieldMap } from "./FieldMap";
@@ -155,6 +156,7 @@ function App() {
             {[
               "Operations",
               "Network",
+              "Dynamic Topology",
               "Protocol Lab",
               "Simulation Lab",
               "Terrain",
@@ -176,6 +178,7 @@ function App() {
             ))}
           </nav>
         )}
+        {snapshot && page === "Dynamic Topology" && <DynamicTopology />}
         {snapshot && page === "Network" && (
           <>
             <NetworkTopology snapshot={snapshot} now={now} />

@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import time
@@ -18,6 +19,7 @@ from uuid import UUID, uuid4
 from anyio import CapacityLimiter
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from ofn_mavlink.backends import ARDU, PX4, SITLSource
+from ofn_mavlink.evidence import STATIONS, StationId
 from ofn_protocol.observation import StationObservation
 from ofn_protocol.operations import Intent
 from ofn_transport.mqtt import MqttTransport
@@ -292,6 +294,34 @@ def create_app() -> FastAPI:
     def station_receptions(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40):
         require(request)
         return app.state.station_archive.summary(limit)
+
+    @app.get("/api/v1/sitl-topology")
+    def station_topology(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 40,
+        before: Annotated[int | None, Query(ge=1)] = None,
+    ):
+        require(request)
+        archive = app.state.station_archive
+        return archive.membership.summary(
+            connected=archive.ready.is_set(), now=datetime.now(UTC), limit=limit, before=before
+        )
+
+    @app.put("/api/v1/sitl-topology/access/{station_id}", status_code=204)
+    def station_access(request: Request, station_id: StationId, allowed: bool):
+        token_file = os.getenv("OFN_STATION_ADMIN_FILE")
+        archive = app.state.station_archive
+        if not token_file or not archive.transport:
+            raise HTTPException(503, "station_administration_disabled")
+        expected = "Bearer " + Path(token_file).read_text().strip()
+        provided = request.headers.get("authorization", "").encode()
+        if not hmac.compare_digest(provided, expected.encode()):
+            logging.getLogger(__name__).warning("Denied station access mutation")
+            raise HTTPException(401, "station_admin_required")
+        if not station_id.startswith("station-lab-") or station_id in STATIONS:
+            raise HTTPException(400, "dynamic_simulation_identity_required")
+        archive.membership.set_access(station_id, allowed, datetime.now(UTC))
+        return Response(status_code=204)
 
     @app.get("/api/v1/protocol-lab/reports")
     def protocol_reports(request: Request):
