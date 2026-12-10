@@ -35,6 +35,7 @@ from .media import configured_source
 from .media import routes as media_routes
 from .observations import history as observation_history
 from .operations import Conflict, Operations
+from .review import routes as review_routes
 from .risk_events import history as risk_history
 from .sitl_stations import StationArchive
 from .store import Store
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
         app.state.secret = secret
         app.state.media = configured_source()
         app.state.media_threads = CapacityLimiter(4)
+        app.state.review_threads = CapacityLimiter(1)
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
         app.state.grants = load_grants(secret)
@@ -161,6 +163,15 @@ def create_app() -> FastAPI:
         if grant and authorized(ticket, grant.token.get_secret_value()):
             return grant
         return None
+
+    def review_operator(request: Request) -> None:
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            raise HTTPException(403, "origin_mismatch")
+        if grant_for(request.cookies.get(OP_COOKIE)) is None:
+            raise HTTPException(403, "operator_session_required")
+
+    app.include_router(review_routes(require, review_operator))
 
     def snapshot(operator_cookie: str | None = None):
         grant = grant_for(operator_cookie)

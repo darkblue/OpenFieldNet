@@ -1,0 +1,10 @@
+services:
+  api:
+    build:
+      args: {OFN_REVIEW: "1"}
+    environment:
+      OFN_REVIEW_DIR: /state/review
+    volumes:
+      - offline-review-data:/state
+volumes:
+  offline-review-data:

@@ -7,7 +7,10 @@ on:
       - 'compose.ardupilot.yaml'
       - 'deployments/ardupilot.Dockerfile'
       - 'packages/mavlink/**'
-      - 'apps/center_api/src/ofn_center/mavlink.py'
+      - 'apps/center_api/**'
+      - 'scripts/check_sitl_stations.py'
+      - 'scripts/check_flight_logs.py'
+      - 'deployments/migrations/**'
 permissions: {contents: read}
 jobs:
   arducopter:
@@ -23,8 +26,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends mosquitto libegl1 libgl1 libopengl0 libpulse0 libxcb-cursor0
-          uv sync --locked --all-packages
-          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+          uv sync --locked --all-packages --extra review
+          uv pip install --no-deps MAVProxy==1.8.75 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
           mkdir -p /tmp/ofn-ardu-firmware /tmp/ofn-ardu-mavproxy /tmp/ofn-ardu-qgc
           curl --retry 2 -fsSL https://firmware.ardupilot.org/Copter/stable-4.6.3/SITL_x86_64_linux_gnu/arducopter -o /tmp/ofn-ardu-firmware/arducopter
           printf '%s\n' '7862662092edc2861fc03da3d6fb2f0136d1670e563ca324eb52c1a324d1e14b  /tmp/ofn-ardu-firmware/arducopter' | sha256sum --check
@@ -38,6 +41,11 @@ jobs:
               "$2/.venv/bin/python" "$2/scripts/check_sitl.py" --ardu-build /tmp/ofn-ardu-firmware \
               --output /tmp/ofn-ardu-observed --restart
           ' isolated "$USER" "$PWD"
+      - name: Parse the original DataFlash and MAVProxy logs
+        run: |
+          flightlog=$(find /tmp/ofn-ardu-mavproxy/logs -iname '*.bin' -print -quit)
+          test -s "$flightlog"
+          .venv/bin/python scripts/check_flight_logs.py --dataflash "$flightlog" --tlog /tmp/ofn-ardu-observed/mavproxy.tlog | tee /tmp/ofn-ardu-observed/log-review.json
       - name: Verify QGroundControl vehicle discovery with ArduCopter
         run: |
           curl --retry 2 -fsSL https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage -o /tmp/ofn-qgc.AppImage
@@ -60,6 +68,7 @@ jobs:
           name: arducopter-evidence
           path: |
             /tmp/ofn-ardu-*observed/result.json
+            /tmp/ofn-ardu-observed/log-review.json
             /tmp/ofn-ardu-observed/*.tlog
             /tmp/ofn-ardu-mavproxy/logs/*.BIN
   compose:

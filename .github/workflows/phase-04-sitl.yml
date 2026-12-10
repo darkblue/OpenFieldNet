@@ -47,8 +47,8 @@ jobs:
       - name: Install independent read-only GCS client and broker
         run: |
           sudo apt-get install -y --no-install-recommends mosquitto
-          uv sync --locked --all-packages
-          uv pip install --no-deps MAVProxy==1.8.75 numpy==2.2.6 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
+          uv sync --locked --all-packages --extra review
+          uv pip install --no-deps MAVProxy==1.8.75 pyserial==3.5 defusedxml==0.7.1 pynmeagps==1.1.0
       - name: Verify concurrent receipt in an isolated network namespace
         run: |
           sudo unshare --net -- bash -ec '
@@ -74,6 +74,12 @@ jobs:
               --px4-build "$2/external/px4/build/px4_sitl_default" --output /tmp/ofn-qgcr \
               --qgc-app /tmp/squashfs-root/AppRun
           ' isolated "$USER" "$PWD"
+      - name: Parse the original PX4 ULog and MAVProxy TLog
+        run: |
+          flightlog=$(find external/px4/build/px4_sitl_default/rootfs/log -iname '*.ulg' -size +1k -print -quit)
+          test -s "$flightlog"
+          cp "$flightlog" /tmp/ofn-sitlr/flight.ulg
+          .venv/bin/python scripts/check_flight_logs.py --ulog /tmp/ofn-sitlr/flight.ulg --tlog /tmp/ofn-sitlr/mavproxy.tlog | tee /tmp/ofn-sitlr/log-review.json
       - name: Report run resources
         if: always()
         run: |
@@ -93,6 +99,8 @@ jobs:
           path: |
             /tmp/ofn-sitlr/*.log
             /tmp/ofn-sitlr/result.json
+            /tmp/ofn-sitlr/log-review.json
+            /tmp/ofn-sitlr/flight.ulg
             /tmp/ofn-sitlr/mavproxy.tlog.raw
             /tmp/ofn-qgcr/*.log
             /tmp/ofn-qgcr/result.json

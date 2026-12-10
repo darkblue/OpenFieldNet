@@ -55,3 +55,10 @@ ardupilot: build
 	python3 scripts/bootstrap.py --ardupilot
 	$(COMPOSE) -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot build arducopter
 	$(COMPOSE) -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot up -d --no-build --wait --wait-timeout 150
+
+.PHONY: review
+review: prepare
+	npm --prefix apps/dashboard ci
+	npm --prefix apps/dashboard run build
+	$(COMPOSE) -f compose.yaml -f compose.review.yaml build api web
+	$(COMPOSE) -f compose.yaml -f compose.review.yaml up -d --no-build --wait --wait-timeout 150
