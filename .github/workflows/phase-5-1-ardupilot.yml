@@ -11,6 +11,9 @@ on:
       - 'scripts/check_sitl_stations.py'
       - 'scripts/check_flight_logs.py'
       - 'deployments/migrations/**'
+      - 'apps/dashboard/**'
+      - 'compose.review.yaml'
+      - 'configs/scenes/**'
 permissions: {contents: read}
 jobs:
   arducopter:
@@ -80,6 +83,31 @@ jobs:
         with: {node-version: '22'}
       - run: make ardupilot
       - run: python3 scripts/check_sitl_compose.py --source arducopter
-      - run: python3 scripts/check_sitl_stations.py
+      - run: python3 scripts/check_sitl_stations.py | tee /tmp/phase-51-stations.txt
+      - name: Collect one steady-state resource sample
+        run: |
+          {
+            date -u
+            uname -m
+            nproc
+            free -m
+            df -h .
+            docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.NetIO}}'
+            docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+          } | tee /tmp/phase-51-resources.txt
+      - name: Enable the optional review workspace on the same stack
+        run: |
+          docker compose -f compose.yaml -f compose.ardupilot.yaml -f compose.review.yaml --profile ardupilot build api
+          docker compose -f compose.yaml -f compose.ardupilot.yaml -f compose.review.yaml --profile ardupilot up -d --no-build --wait --wait-timeout 90 api web
+      - name: Verify offline analysis in Chromium
+        working-directory: apps/dashboard
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.review.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-51-stations-and-resources
+          path: /tmp/phase-51-*.txt
       - if: failure()
         run: docker compose -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot logs --tail 30 api arducopter

@@ -39,7 +39,7 @@ def coordinates(
         return {"status": "unregistered", "reason": "gazebo_transform_missing"}
     if {source, target} & {"DEVICE_FRD", "MODEL_FLU"}:
         return {"status": "unregistered", "reason": "device_pose_required"}
-    from pyproj import Transformer  # type: ignore[import-untyped]
+    from pyproj import Transformer
     from pyproj.exceptions import ProjError
 
     lng, lat, h = reference.longitude_deg, reference.latitude_deg, reference.elevation_m

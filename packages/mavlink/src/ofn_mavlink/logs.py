@@ -48,7 +48,7 @@ def serializable(value: Any) -> Any:
 
 class ULogProvider:
     def read(self, path: Path) -> Parsed:
-        from pyulog import ULog  # type: ignore[import-untyped]
+        from pyulog import ULog
 
         document = ULog(str(path))
         points: list[Point] = []
