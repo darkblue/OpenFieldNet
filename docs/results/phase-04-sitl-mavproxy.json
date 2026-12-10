@@ -1,0 +1,37 @@
+{
+  "backend": "PX4 SIH 1.16.0",
+  "gcs": "MAVProxy 1.8.75",
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "shared_unique_frames": 79,
+  "shared_message_types": [
+    "ATTITUDE",
+    "ATTITUDE_QUATERNION",
+    "EXTENDED_SYS_STATE",
+    "GPS_RAW_INT",
+    "HEARTBEAT",
+    "LOCAL_POSITION_NED",
+    "SYS_STATUS",
+    "VFR_HUD"
+  ],
+  "session_id": "7ddcad90-09c3-4bdc-8da5-1cdc2e2a3fed",
+  "restarted_session_id": "4886464d-6c87-453c-a4d5-7cffbbfc0875",
+  "center_message_types": [
+    "ATTITUDE",
+    "ATTITUDE_QUATERNION",
+    "EXTENDED_SYS_STATE",
+    "GPS_RAW_INT",
+    "HEARTBEAT",
+    "LOCAL_POSITION_NED",
+    "SYS_STATUS",
+    "VFR_HUD"
+  ],
+  "mavproxy_publish_denied": [
+    135,
+    135,
+    135
+  ],
+  "offline_stale": true,
+  "archive_isolated_from_core_live": true,
+  "ci_run": 48476643796
+}

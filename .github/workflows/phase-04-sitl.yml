@@ -11,6 +11,9 @@ on:
       - 'configs/mosquitto-sitl.*'
       - 'deployments/sitl.Dockerfile'
       - 'apps/center_api/src/ofn_center/mavlink.py'
+      - 'apps/dashboard/src/MavlinkInspector.tsx'
+      - 'apps/dashboard/tests/sitl.live.ts'
+      - 'apps/dashboard/playwright.sitl.config.ts'
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -112,6 +115,14 @@ jobs:
             test -n "$id"
             test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" -eq 0
           done
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Verify received telemetry in Chromium
+        working-directory: apps/dashboard
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.sitl.config.ts
       - name: Report image sizes
         if: always()
         run: sh scripts/sitl-resources.sh

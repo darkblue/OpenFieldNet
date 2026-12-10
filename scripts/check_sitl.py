@@ -145,7 +145,15 @@ def wait_for_overlap(http, px4, gcs, log: Path, prior: str | None = None, qgc: b
                     r"Adding new vehicle.*\b1 1 12 2\b", log.read_text(errors="replace")
                 )
                 names = {row["type"] for row in live["messages"]}
-                if detected and {"HEARTBEAT", "ATTITUDE", "GLOBAL_POSITION_INT"} <= names:
+                if (
+                    detected
+                    and {"HEARTBEAT", "ATTITUDE"} <= names
+                    and names
+                    & {
+                        "GLOBAL_POSITION_INT",
+                        "GPS_RAW_INT",
+                    }
+                ):
                     return live, {}, round(time.monotonic() - started, 3)
                 time.sleep(0.2)
                 continue
