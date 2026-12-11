@@ -223,7 +223,7 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
         return {"log_id": source["key"], "timestamp_basis": source["basis"]}
 
     result = []
-    first, last = None, None
+    first, last, reference_start = None, None, None
     for source in tracks:
         reference = source["local_clock"] and source["basis"] != "unknown"
         anchor = next(
@@ -236,6 +236,7 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
         )
         alignment = "reference" if reference else "unrelated"
         rows = []
+        aligned_start, aligned_end = None, None
         for sample in source["rows"]:
             seconds = sample["original_seconds"]
             output = None
@@ -249,6 +250,12 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
             if output is not None:
                 first = output if first is None else min(first, output)
                 last = output if last is None else max(last, output)
+                aligned_start = output if aligned_start is None else min(aligned_start, output)
+                aligned_end = output if aligned_end is None else max(aligned_end, output)
+                if reference:
+                    reference_start = (
+                        output if reference_start is None else min(reference_start, output)
+                    )
             rows.append({**sample, "timeline_s": output})
         rows.sort(key=sort_key)
         visible = thin(rows)
@@ -260,6 +267,8 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
                     if key not in {"rows", "local_clock"}
                 },
                 "alignment": alignment,
+                "aligned_start_s": aligned_start,
+                "aligned_end_s": aligned_end,
                 "uncertainty_s": anchor.uncertainty_seconds
                 if anchor and alignment == "anchored"
                 else None,
@@ -270,7 +279,14 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
                 "sampled": len(rows) > len(visible),
             }
         )
-    return {"mode": "REPLAY", "master": master, "start_s": first, "end_s": last, "tracks": result}
+    return {
+        "mode": "REPLAY",
+        "master": master,
+        "reference_start_s": reference_start,
+        "start_s": first,
+        "end_s": last,
+        "tracks": result,
+    }
 
 
 def center_tracks(app, device: str) -> list[dict]:

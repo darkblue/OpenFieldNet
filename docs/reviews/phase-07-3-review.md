@@ -14,12 +14,26 @@
 
 ## 验证范围
 
+云端开发机执行 102 项 pytest、5 项新增 Chromium 回归、Ruff、mypy 和 TypeScript 检查。Vite 生产构建完成，仍报告主 bundle 体积提示。
+
 - 本地 Chromium 实际播放 VP9 样例，覆盖播放、暂停、跳转、倍速、下一帧、拓扑事件及录像缺失。
 - Gamepad 通过浏览器注入验证连接、重连、失焦及历史只读。Mock 提供器通过实验室 API 执行显式单步。后端拒绝历史提交、物理标识、过期和未授权请求。
 - Python 用例验证三类日志字段的统一格式、锚点范围、原始时间、未知时基、只读投影、8 MiB 上限、独立文件 HTTP Range。TLog 样例保留 60 条 PX4 SIH 原始帧，接收时间是人工合成的。
+- 浏览器为两份导入日志分别配置并保留锚点。播放头离开来源可同步区间后，位置和姿态读数隐藏，原始日志仍可检查。
 - Windows USB 真机与 Mission Planner GUI 日志验收保留人工路径。
 
 日志维持既有资源上限。使用越界样例验证拒绝，对解析结果按主题分页和时间降采样。原生 ULog 和 DataFlash 从对应的隔离 SITL 作业产生。
+
+## CI 与可下载样例
+
+| 验证 | 实际证据 |
+| --- | --- |
+| 默认云端 | MQTT、PostgreSQL 持久化与重启、Chromium 回放、原生 ARM64 中心镜像。 [PR 检查](https://github.com/darkblue/OpenFieldNet/actions/runs/48761804275) |
+| 原生 Linux 边缘 | AMD64 与 ARM64 构建、离线安装和树莓派工具回归。 [边缘工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761676298) |
+| ArduCopter SITL | 解析并投影运行中产生的 DataFlash 与 MAVProxy TLog。 [集成工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677084) · [DataFlash/TLog 样例](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677084/artifacts/16510203341) |
+| PX4 SIH | 解析并投影运行中产生的 ULog 与 MAVProxy TLog。 [集成工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677062) · [ULog/TLog 样例](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677062/artifacts/16511137747) |
+
+GitHub Actions 保存用于测试的原始文件及解析摘要。Actions 样例受产物保留期限制。仓库自带可重复播放的 WebM 与 TLog 样例。
 
 ## 三维评估
 

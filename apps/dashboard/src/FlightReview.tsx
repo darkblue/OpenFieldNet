@@ -35,6 +35,8 @@ type Track = {
   provenance: string;
   frame?: string;
   alignment: "reference" | "anchored" | "unrelated";
+  aligned_start_s: number | null;
+  aligned_end_s: number | null;
   uncertainty_s: number | null;
   anchor_provenance: string | null;
   sampled: boolean;
@@ -56,6 +58,7 @@ type Recording = {
 type Replay = {
   mode: "REPLAY";
   master: { log_id: string; timestamp_basis: string };
+  reference_start_s: number | null;
   start_s: number | null;
   end_s: number | null;
   tracks: Track[];
@@ -335,7 +338,7 @@ export function FlightReview({
   );
   const [source, setSource] = useState(demo);
   const [device, setDevice] = useState("sim-01");
-  const [compare, setCompare] = useState("");
+  const [compare, setCompare] = useState<string[]>([]);
   const [replay, setReplay] = useState<Replay>();
   const [error, setError] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -345,7 +348,9 @@ export function FlightReview({
   const [traceKey, setTraceKey] = useState("");
   const [asset, setAsset] = useState("");
   const [videoAnchor, setVideoAnchor] = useState<VideoAnchor>();
-  const [anchor, setAnchor] = useState<Record<string, unknown>>();
+  const [anchors, setAnchors] = useState<
+    Record<string, Record<string, unknown>>
+  >({});
   const [uploadStatus, setUploadStatus] = useState("");
 
   useEffect(() => {
@@ -361,8 +366,8 @@ export function FlightReview({
       body: JSON.stringify({
         source,
         device,
-        compare_logs: compare ? [compare] : [],
-        anchors: anchor ? [anchor] : [],
+        compare_logs: compare,
+        anchors: Object.values(anchors),
       }),
     })
       .then(async (response) => {
@@ -376,11 +381,12 @@ export function FlightReview({
         if (!abort.signal.aborted) setError("无法读取所选归档。");
       });
     return () => abort.abort();
-  }, [source, device, compare, anchor]);
+  }, [source, device, compare, anchors]);
 
   const start = replay?.start_s ?? 0,
     end = replay?.end_s ?? start;
   const hasClock = replay?.start_s != null;
+  const referenceStart = replay?.reference_start_s;
   useEffect(() => {
     if (!playing) return;
     let refreshed = performance.now();
@@ -420,12 +426,20 @@ export function FlightReview({
       ),
     [geospatial],
   );
-  const current = atOrBefore(geospatial, cursor);
+  const traceAtCursor =
+    trace?.alignment !== "anchored" ||
+    (trace.aligned_start_s !== null &&
+      trace.aligned_end_s !== null &&
+      cursor >= trace.aligned_start_s &&
+      cursor <= trace.aligned_end_s);
+  const current = traceAtCursor ? atOrBefore(geospatial, cursor) : undefined;
   const fieldsAt = (key: keyof Pose) =>
-    atOrBefore(
-      trace?.rows.filter((row) => typeof row.pose[key] === "number") ?? [],
-      cursor,
-    )?.pose[key] as number | undefined;
+    (traceAtCursor
+      ? atOrBefore(
+          trace?.rows.filter((row) => typeof row.pose[key] === "number") ?? [],
+          cursor,
+        )?.pose[key]
+      : undefined) as number | undefined;
   const series = (key: keyof Pose) =>
     trace?.rows.flatMap((row): [number, number][] => {
       const value = row.pose[key];
@@ -481,8 +495,8 @@ export function FlightReview({
 
   function chooseSource(value: string) {
     setSource(value);
-    setCompare("");
-    setAnchor(undefined);
+    setCompare([]);
+    setAnchors({});
     setVideoAnchor(undefined);
     setAsset("");
   }
@@ -495,26 +509,28 @@ export function FlightReview({
   function alignLog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const chosen = logs.find((log) => log.log_id === compare);
-    if (!chosen || !replay) return;
-    setAnchor({
+    const chosen = logs.find((log) => log.log_id === form.get("log"));
+    if (!chosen || !replay || referenceStart == null) return;
+    const anchor = {
       source_log_id: chosen.log_id,
       target_log_id: replay.master.log_id,
       source_basis: chosen.timestamp_basis,
       target_basis: replay.master.timestamp_basis,
       source_seconds: Number(form.get("foreign")),
-      target_seconds: start + Number(form.get("primary")),
+      target_seconds: referenceStart + Number(form.get("primary")),
       uncertainty_seconds: Number(form.get("error")),
       valid_radius_seconds: Number(form.get("radius")),
       provenance: form.get("proof"),
-    });
+    };
+    setAnchors((previous) => ({ ...previous, [chosen.log_id]: anchor }));
   }
   function alignVideo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    if (referenceStart == null) return;
     const media_s = Number(form.get("media"));
     setVideoAnchor({
-      offset: start + Number(form.get("primary")) - media_s,
+      offset: referenceStart + Number(form.get("primary")) - media_s,
       media_s,
       uncertainty: Number(form.get("error")),
       radius: Number(form.get("radius")),
@@ -607,11 +623,18 @@ export function FlightReview({
                 value={device}
                 onChange={(e) => {
                   setDevice(e.target.value);
+                  setAnchors({});
                   setVideoAnchor(undefined);
                 }}
               >
                 {[
-                  ...new Set(["sim-01", ...deviceIds, ...(replay?.devices ?? []), "arducopter", "px4-sih"]),
+                  ...new Set([
+                    "sim-01",
+                    ...deviceIds,
+                    ...(replay?.devices ?? []),
+                    "arducopter",
+                    "px4-sih",
+                  ]),
                 ].map((id) => (
                   <option key={id}>{id}</option>
                 ))}
@@ -622,15 +645,19 @@ export function FlightReview({
             <label>
               附加日志{" "}
               <select
-                value={compare}
+                value=""
+                disabled={compare.length >= 3}
                 onChange={(e) => {
-                  setCompare(e.target.value);
-                  setAnchor(undefined);
+                  const id = e.target.value;
+                  if (id) setCompare((selected) => [...selected, id]);
                 }}
               >
-                <option value="">无</option>
+                <option value="">添加日志（最多 3 份）</option>
                 {logs
-                  .filter((item) => item.log_id !== source)
+                  .filter(
+                    (item) =>
+                      item.log_id !== source && !compare.includes(item.log_id),
+                  )
                   .map((item) => (
                     <option key={item.log_id} value={item.log_id}>
                       {item.source_id} · {item.format}
@@ -639,6 +666,20 @@ export function FlightReview({
               </select>
             </label>
           )}
+          {compare.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setCompare((selected) =>
+                  selected.filter((item) => item !== id),
+                );
+                setAnchors(({ [id]: _, ...remaining }) => remaining);
+              }}
+            >
+              移除 {logs.find((log) => log.log_id === id)?.source_id ?? id}
+            </button>
+          ))}
         </div>
         <div className="flight-controls">
           <button
@@ -727,16 +768,32 @@ export function FlightReview({
           · {hasClock ? timeLabel(cursor, timeBasis) : "时间基准未知"}
         </output>
         {error && <p role="alert">{error}</p>}
-        {compare && replay && (
+        {compare.length > 0 && replay && referenceStart != null && (
           <details>
             <summary>为附加日志设置时间锚点</summary>
             <form className="research-actions" onSubmit={alignLog}>
+              <label>
+                锚点日志{" "}
+                <select name="log" required>
+                  {logs
+                    .filter(
+                      (log) =>
+                        compare.includes(log.log_id) &&
+                        log.timestamp_basis !== "unknown",
+                    )
+                    .map((log) => (
+                      <option key={log.log_id} value={log.log_id}>
+                        {log.source_id} · {log.format}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <label>
                 附加日志原始秒数{" "}
                 <input name="foreign" type="number" step="any" required />
               </label>
               <label>
-                主时间轴相对秒数{" "}
+                主来源起点相对秒数{" "}
                 <input name="primary" type="number" step="any" required />
               </label>
               <label>
@@ -784,6 +841,7 @@ export function FlightReview({
             </label>
           )}
           <ReplayMap path={trajectory} current={current?.pose.position} />
+          {!traceAtCursor && <p>播放头超出该轨迹可同步区间。</p>}
           <div className="flight-readouts">
             <span>
               位置{" "}
@@ -855,7 +913,7 @@ export function FlightReview({
           ) : (
             <p>当前来源没有关联录像。</p>
           )}
-          {asset && hasClock && (
+          {asset && referenceStart != null && (
             <details>
               <summary>设置录像时间锚点</summary>
               <form className="research-actions" onSubmit={alignVideo}>
@@ -870,7 +928,7 @@ export function FlightReview({
                   />
                 </label>
                 <label>
-                  主时间轴相对秒数{" "}
+                  主来源起点相对秒数{" "}
                   <input name="primary" type="number" step="any" required />
                 </label>
                 <label>

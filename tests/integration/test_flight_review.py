@@ -149,7 +149,9 @@ def test_legacy_format_playback_and_anchor_limit():
         "dataflash": ("GPS", {"Status": 3, "Lat": 1, "Lng": 2, "Alt": 3}),
         "tlog": ("GLOBAL_POSITION_INT", {"lat": 10000000, "lon": 20000000, "alt": 3000}),
     }
-    for kind, (topic, fields) in frames.items():
+    candidates = []
+    anchors = []
+    for index, (kind, (topic, fields)) in enumerate(frames.items()):
         basis = "receiver_utc_unverified" if kind == "tlog" else "flight_boot"
         report = {
             "log_id": kind,
@@ -170,7 +172,7 @@ def test_legacy_format_playback_and_anchor_limit():
             source_basis=basis,
             target_basis="simulation",
             source_seconds=100,
-            target_seconds=12,
+            target_seconds=8 + index,
             uncertainty_seconds=0.05,
             valid_radius_seconds=2,
             provenance="test pulse",
@@ -178,9 +180,16 @@ def test_legacy_format_playback_and_anchor_limit():
         result = build(master, [work, candidate], [anchor])["tracks"][1]
         assert result["alignment"] == "anchored"
         assert result["uncertainty_s"] == 0.05
-        assert [item["timeline_s"] for item in result["rows"]] == [12, None, None]
+        assert [item["timeline_s"] for item in result["rows"]] == [8 + index, None, None]
+        assert result["aligned_start_s"] == result["aligned_end_s"] == 8 + index
         assert result["rows"][0]["pose"]["position"]["alt_m"] == 3
         assert build(master, [candidate], [])["start_s"] is None
+        candidates.append(candidate)
+        anchors.append(anchor)
+
+    combined = build(master, [work, *candidates], anchors)
+    assert (combined["start_s"], combined["reference_start_s"], combined["end_s"]) == (8, 10, 20)
+    assert [item["alignment"] for item in combined["tracks"]] == ["reference", *["anchored"] * 3]
 
 
 def test_bounded_log_query_and_unknown_time(workbench):
