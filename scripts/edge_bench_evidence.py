@@ -303,7 +303,9 @@ class SamplingEvidence:
             ),
             "mqtt_archive_connected_samples": self.mqtt_samples,
             "local_broker_process_observed": "broker" in self.roles.values(),
-            "database_observed": bool(self.final_db),
+            "database_observed": any(
+                row.get("bytes") is not None for row in self.final_db.values()
+            ),
             "media_configured": precheck["configuration_features"].get("media_configured", False),
             "media_service_process_observed": "media" in self.roles.values(),
             "media_probe_status": final_peripherals.get("media", {}).get("status", "NOT_RUN"),

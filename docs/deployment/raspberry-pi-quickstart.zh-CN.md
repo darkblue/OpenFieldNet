@@ -21,7 +21,16 @@ df -h "$HOME"
 
 ## 2. 准备用户级 Python 3.12
 
-在联网准备期从可信渠道安装用户级 uv，再准备 3.12。已有独立 Python 3.12 时可将其绝对路径设为 PY。安装器在自己的发布目录建立 venv，系统 Python 仍由管理员管理。
+在联网准备期安装用户级 uv，再准备 3.12。已有独立 Python 3.12 时可将其绝对路径设为 PY。安装器在自己的发布目录建立 venv，系统 Python 仍由管理员管理。
+
+如果 uv 尚未安装，可按官方用户级安装方式，先下载并查看脚本，再运行。[uv 安装文档](https://docs.astral.sh/uv/getting-started/installation/)
+
+~~~sh
+curl -fsSL https://astral.sh/uv/install.sh -o /tmp/ofn-uv-install.sh
+less /tmp/ofn-uv-install.sh
+sh /tmp/ofn-uv-install.sh
+export PATH="$HOME/.local/bin:$PATH"
+~~~
 
 ~~~sh
 uv python install 3.12

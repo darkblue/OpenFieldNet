@@ -318,14 +318,11 @@ def read_diagnostics(args) -> dict:
 def peripherals(args, document: dict) -> dict:
     view = read_diagnostics(args) if args.require_peripheral else {}
     hardware = view.get("diagnostic_observations", {}).get("hardware", {})
-    live = (
-        view.get("source") == "LINUX"
-        and hardware.get("state") == "AVAILABLE"
-        and fresh(hardware.get("observed_at"))
-    )
+    linux = view.get("source") == "LINUX"
+    live = linux and hardware.get("state") == "AVAILABLE" and fresh(hardware.get("observed_at"))
     serial = view.get("hardware", {}).get("serial_input", {}) if live else {}
     gnss = serial.get("gnss", {})
-    camera = view.get("camera_capabilities", {}) if live else {}
+    camera = view.get("camera_capabilities", {}) if linux else {}
     media = view.get("media", {})
     predicates = {
         "serial": serial.get("state") == "AVAILABLE" and serial.get("bytes", 0) > 0,
