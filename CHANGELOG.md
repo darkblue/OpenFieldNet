@@ -51,3 +51,5 @@ Phase 7.2 adds separate bench acceptance dimensions, completed-run SQLite and pr
 ## 0.1 development · Simulation input and unified flight review
 
 Add a browser-local Controller Inspector, an explicitly granted virtual-clock step and input archive, and a read-only multi-source Flight Review workbench. Existing native log parsers provide bounded replay series and explicit clock anchors. Archived WebM and MP4 recordings use authenticated HTTP file playback.
+
+Extend controller diagnostics with standard and generic mappings, multiple device enumeration, connection-scoped stick calibration, deadzones, analog button evidence, and per-connection input curves in Flight Review. Document the Xbox 1708 USB and Bluetooth acceptance matrix.

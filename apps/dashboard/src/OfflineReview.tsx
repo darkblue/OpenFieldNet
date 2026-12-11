@@ -139,8 +139,8 @@ export type Meta = {
 };
 type Point = { seconds: number | null; topic: string; fields: Record<string, unknown> };
 
-export function Plot({ points, label, cursor }: {
-  points: [number, number][]; label: string; cursor?: number;
+export function Plot({ points, label, cursor, valueRange }: {
+  points: [number, number][]; label: string; cursor?: number; valueRange?: readonly [number, number];
 }) {
   const trace = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -150,7 +150,7 @@ export function Plot({ points, label, cursor }: {
     if (!points.length) return;
     const x = points.map(([value]) => value), y = points.map(([,value]) => value);
     const minX = Math.min(...x), maxX = Math.max(...x);
-    const minY = Math.min(...y), maxY = Math.max(...y);
+    const [minY, maxY] = valueRange ?? [Math.min(...y), Math.max(...y)];
     const toX = (n: number) => 24 + (n - minX) / (maxX - minX || 1) * 592;
     const toY = (n: number) => 148 - (n - minY) / (maxY - minY || 1) * 119;
     context.strokeStyle = "#97aaa6";
@@ -169,6 +169,12 @@ export function Plot({ points, label, cursor }: {
     context.beginPath();
     points.forEach(([a,b], i) => i === 0 ? context.moveTo(toX(a), toY(b)) : context.lineTo(toX(a), toY(b)));
     context.stroke();
+    if (points.length === 1) {
+      context.beginPath();
+      context.arc(toX(x[0]), toY(y[0]), 3, 0, 2 * Math.PI);
+      context.fillStyle = "#24776d";
+      context.fill();
+    }
     if (cursor !== undefined && cursor >= minX && cursor <= maxX) {
       context.strokeStyle = "#a74836";
       context.lineWidth = 1.5;
@@ -177,7 +183,7 @@ export function Plot({ points, label, cursor }: {
       context.lineTo(toX(cursor), 150);
       context.stroke();
     }
-  }, [points, cursor]);
+  }, [points, cursor, valueRange]);
   return <canvas ref={trace} width={640} height={180} aria-label={label} />;
 }
 

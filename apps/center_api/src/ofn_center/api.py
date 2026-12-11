@@ -389,7 +389,10 @@ def create_app() -> FastAPI:
             raise HTTPException(403, "insufficient_grant")
         if not sample.valid_at(datetime.now(UTC)):
             raise HTTPException(422, "stale_controller_input")
-        return lab_call("controller-input", sample.model_dump(mode="json") | {"actor": grant.actor})
+        return lab_call(
+            "controller-input",
+            sample.model_dump(mode="json", exclude_none=True) | {"actor": grant.actor},
+        )
 
     @app.get("/api/v1/lab")
     def lab_state(request: Request):

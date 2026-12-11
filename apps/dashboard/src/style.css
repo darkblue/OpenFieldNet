@@ -595,3 +595,17 @@ footer {
 .controller-buttons span.on, .controller-buttons [aria-pressed="true"] { background:#247266; color:white; }
 .controller-operation { border:1px solid #cbdcd3; border-radius:8px; margin:.9rem 0; }
 @media(max-width: 880px) { .flight-grid { grid-template-columns:minmax(0,1fr); } .flight-map { height:270px; } }
+
+.controller-devices { margin: .8rem 0; padding: .65rem .85rem; border: 1px solid #cbdcd3; border-radius: 8px; }
+.controller-devices p, .controller-devices ul { margin: .35rem 0; overflow-wrap: anywhere; }
+.controller-devices label { display: block; }
+.controller-inspector .research-actions label, .controller-trace .research-actions label { min-width: 0; max-width: 100%; }
+.controller-inspector select, .controller-trace select { max-width: 100%; }
+.controller-inspector [role="status"] { overflow-wrap: anywhere; }
+.controller-visuals { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: .75rem; margin: .8rem 0; }
+.controller-visual { display: grid; align-content: start; justify-items: center; gap: .45rem; padding: .8rem; border: 1px solid #cbdcd3; border-radius: 8px; }
+.controller-visual meter, .controller-visual input { width: min(100%, 11rem); }
+.controller-stick { position: relative; width: 5.6rem; aspect-ratio: 1; border: 1px solid #78998a; border-radius: 50%; background: linear-gradient(90deg,transparent 49%,#c2d6cd 49%,#c2d6cd 51%,transparent 51%), linear-gradient(transparent 49%,#c2d6cd 49%,#c2d6cd 51%,transparent 51%), #edf4ef; }
+.controller-stick span { position: absolute; width: .8rem; aspect-ratio: 1; background: #247266; border-radius: 50%; transform: translate(-50%,-50%); }
+.controller-trace { margin: .8rem 0 0; }
+.controller-trace canvas { display: block; width: min(100%, 640px); height: auto; }

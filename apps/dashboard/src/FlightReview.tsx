@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { Meta, Plot, useArchive } from "./OfflineReview";
+import { recordedSample } from "./controller";
+import { ControllerTrace } from "./ControllerTrace";
 
 const api = "/api/v1/review";
 const demo = "synthetic-flight-demo";
@@ -402,6 +404,18 @@ export function FlightReview({
     if (cursor >= end) setPlaying(false);
   }, [cursor, end]);
 
+  const controllerHistory = useMemo(
+    () =>
+      (replay?.tracks ?? []).flatMap((track) =>
+        track.rows.flatMap((row) => {
+          if (row.topic !== "controller-step" || row.timeline_s === null)
+            return [];
+          const sample = recordedSample(row.fields);
+          return sample ? [{ sample, seconds: row.timeline_s }] : [];
+        }),
+      ),
+    [replay],
+  );
   const tracks = replay?.tracks ?? [];
   const visualTracks = tracks.filter((track) =>
     track.rows.some(
@@ -1091,6 +1105,17 @@ export function FlightReview({
           ) && <p>时间轴内没有已关联事件。</p>}
         </section>
       </div>
+      {controllerHistory.length > 0 && (
+        <section className="panel flight-sources">
+          <h3>历史手柄输入</h3>
+          <ControllerTrace
+            samples={controllerHistory}
+            origin={start}
+            cursor={cursor}
+            clock="实验虚拟时间 · 相对秒"
+          />
+        </section>
+      )}
       <section className="panel flight-sources">
         <h3>数据源与时间依据</h3>
         {tracks.map((track) => (

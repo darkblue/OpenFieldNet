@@ -45,13 +45,18 @@ def workbench(tmp_path, monkeypatch):
 def proxy(lab, call):
     from contextlib import nullcontext
     from io import StringIO
+    from urllib.error import HTTPError
     from urllib.parse import urlsplit
 
     def serve(_, request, **kwargs):
         path = urlsplit(request.full_url).path.lstrip("/")
         assert lab.saved["scope"] == "SIMULATION"
         if request.data:
-            return nullcontext(StringIO(json.dumps(call(None, path, json.loads(request.data)))))
+            try:
+                response = call(None, path, json.loads(request.data))
+            except (ValueError, KeyError, TypeError) as err:
+                raise HTTPError(request.full_url, 422, str(err), {}, None) from err
+            return nullcontext(StringIO(json.dumps(response)))
         return nullcontext(StringIO(json.dumps(call(None, path))))
 
     return serve
@@ -227,3 +232,65 @@ def test_import_original_sih_frames_with_synthetic_receiver_clock(workbench):
     assert reply["mode"] == "REPLAY" and track["basis"] == "receiver_utc_unverified"
     assert track["source_count"] == 60
     assert any(item["pose"].get("roll_deg") is not None for item in track["rows"])
+
+
+def test_analog_controller_evidence_is_optional_validated_and_read_only(workbench, monkeypatch):
+    http, lab = workbench
+    monkeypatch.setenv("OFN_LAB_URL", "http://lab.invalid")
+    lab.dispatch("start", {})
+    assert http.post("/api/v1/session", json={"token": "isolated-fixture-operator"}).is_success
+    previous_live = http.get("/api/v1/state").json()["devices"]
+    path = "/api/v1/lab/controller-input"
+    now = datetime.now(UTC)
+    sample = {
+        "request_id": str(uuid4()),
+        "experiment_id": lab.saved["experiment_id"],
+        "device_id": "sim-01",
+        "controller": "Generic browser controller",
+        "source": "gamepad",
+        "axes": [0.19],
+        "buttons": [False, True],
+        "input": {
+            "connection_id": str(uuid4()),
+            "mapping": "generic",
+            "button_values": [0.38, 0.88],
+            "calibration": {
+                "deadzone": 0.08,
+                "axes": [{"center": 0.01, "minimum": -0.92, "maximum": 0.89}],
+            },
+        },
+        "observed_at": now.isoformat(),
+        "expires_at": (now + timedelta(seconds=10)).isoformat(),
+    }
+    evidence = sample["input"]
+    for invalid in [
+        evidence | {"button_values": [0.38]},
+        evidence | {"button_values": [-0.38, 0.88]},
+        evidence | {"mapping": "unsupported"},
+        evidence | {"calibration": {"deadzone": 0.08, "axes": []}},
+        evidence
+        | {
+            "calibration": {
+                "deadzone": 0.08,
+                "axes": [{"center": 0.99, "minimum": -0.92, "maximum": 0.89}],
+            },
+        },
+    ]:
+        assert http.post(path, json=sample | {"input": invalid}).status_code == 422
+    assert lab.controller.clock_s == 0
+    accepted = http.post(path, json=sample)
+    assert accepted.is_success, accepted.text
+    assert accepted.json()["input"] == evidence
+    assert http.post(path, json=sample).json() == accepted.json()
+    modified = http.post(path, json=sample | {"input": evidence | {"button_values": [0.4, 0.88]}})
+    assert modified.status_code == 422
+    assert lab.controller.clock_s == 0.25
+    archive = http.post(
+        "/api/v1/review/flight", json={"source": "experiment:" + sample["experiment_id"]}
+    ).json()
+    inputs = next(track for track in archive["tracks"] if track["key"] == "experiment-input")
+    observation = inputs["rows"][0]
+    assert observation["fields"]["input"] == evidence
+    assert observation["original_at"] == accepted.json()["observed_at"]
+    assert observation["timeline_s"] == 0.25
+    assert http.get("/api/v1/state").json()["devices"] == previous_live

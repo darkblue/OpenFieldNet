@@ -181,6 +181,7 @@ test("mock inputs record only an explicit virtual step", async ({ page }) => {
   await page.getByRole("button", { name: "断开模拟设备" }).click();
   await expect(page.getByLabel("输入设备状态")).toContainText("未连接");
   await page.getByRole("button", { name: "重连模拟设备" }).click();
+  await page.getByLabel("模拟 LT · 左扳机").fill("0.42");
   const experiments = await (
     await page.request.get("/api/v1/lab/experiments")
   ).json();
@@ -201,4 +202,151 @@ test("mock inputs record only an explicit virtual step", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /controller-step|demo-operator/ }),
   ).toBeVisible();
+  await page.getByLabel("历史输入通道").selectOption("amplitude-6");
+  await expect(page.getByLabel("历史输入曲线")).toBeVisible();
+  const archiveResponse = await page.request.post("/api/v1/review/flight", {
+    data: { source: "experiment:" + active.experiment_id },
+  });
+  const replay = await archiveResponse.json();
+  const record = replay.tracks.find(
+    (track: { key: string }) => track.key === "experiment-input",
+  ).rows[0];
+  expect(record.fields.input.button_values[6]).toBeCloseTo(0.42);
+  expect(record.fields.input.mapping).toBe("standard");
+  expect(record.original_at).toBe(record.fields.observed_at);
+});
+
+test("standard mapping, two devices and calibration are scoped to the browser connection", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const standard = {
+      id: "Reference controller via browser",
+      index: 0,
+      connected: true,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, index) => ({
+        pressed: index === 7,
+        touched: index === 6 || index === 7,
+        value: index === 6 ? 0.38 : index === 7 ? 0.83 : 0,
+      })),
+    };
+    const generic = {
+      id: "Non-standard device labelled Xbox",
+      index: 2,
+      connected: true,
+      mapping: "",
+      axes: [0.25, 0.3, -0.65],
+      buttons: [{ pressed: false, value: 0.22 }],
+    };
+    Object.defineProperty(document, "hasFocus", { value: () => true });
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => [standard.connected ? standard : null, null, generic],
+    });
+    window.addEventListener("controller-axes", (event) => {
+      standard.axes = (event as CustomEvent<number[]>).detail;
+    });
+    window.addEventListener("controller-connection", (event) => {
+      standard.connected = (event as CustomEvent<boolean>).detail;
+      window.dispatchEvent(
+        Object.assign(
+          new Event(
+            standard.connected ? "gamepadconnected" : "gamepaddisconnected",
+          ),
+          { gamepad: standard },
+        ),
+      );
+    });
+  });
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Controller Inspector", exact: true })
+    .click();
+  const devices = page.getByLabel("已检测输入设备");
+  const picker = page.getByLabel("连接设备", { exact: true });
+  const status = page.getByLabel("输入设备状态");
+  const axes = page.getByLabel("轴输入");
+  const setAxes = (axes: number[]) =>
+    page.evaluate(
+      (values) =>
+        window.dispatchEvent(
+          new CustomEvent("controller-axes", { detail: values }),
+        ),
+      axes,
+    );
+  await expect(devices).toContainText("2 个已连接设备");
+  await expect(page.getByLabel("LT · 左扳机", { exact: true })).toContainText(
+    "0.380",
+  );
+  await expect(page.getByLabel("RT · 右扳机", { exact: true })).toContainText(
+    "0.830",
+  );
+  await expect(page.getByLabel("右摇杆", { exact: true })).toBeVisible();
+
+  await picker.selectOption({
+    label: "Non-standard device labelled Xbox · 槽位 2 · 非标准映射",
+  });
+  await expect(status).toContainText("非标准映射");
+  await expect(page.getByLabel("标准手柄控件")).toHaveCount(0);
+  await expect(page.getByLabel("按钮状态")).toContainText("0.220");
+  await picker.selectOption({
+    label: "Reference controller via browser · 槽位 0 · 标准映射",
+  });
+  const originalConnection = await picker.inputValue();
+  await page.getByRole("button", { name: "记录中位" }).click();
+  await setAxes([-0.9, -0.8, -0.7, 0]);
+  await expect(axes).toContainText("范围 -0.900 至 0.000");
+  await setAxes([0.91, 0.82, 0.73, 0]);
+  await expect(axes).toContainText("范围 -0.900 至 0.910");
+  await page.getByRole("button", { name: "结束范围检查" }).click();
+  await expect(page.getByLabel("校准结果")).toContainText("3 / 4 轴范围通过");
+  await expect(axes).toContainText("范围不足");
+  await setAxes([0.04, 0.45, 1.02, 0]);
+  await expect(axes).toContainText("0.040 · 校准值 0.000 · 死区内");
+  await expect(axes).toContainText("输入超出范围");
+  await page.getByLabel("死区比例", { exact: true }).fill("0.01");
+  await expect(axes).toContainText("0.040 · 校准值 0.034");
+
+  for (const connected of [false, true]) {
+    await page.evaluate(
+      (detail) =>
+        window.dispatchEvent(
+          new CustomEvent("controller-connection", { detail }),
+        ),
+      connected,
+    );
+    await expect(devices).toContainText(
+      connected ? "2 个已连接设备" : "1 个已连接设备",
+    );
+    await expect(status).toContainText("未连接");
+  }
+  await picker.selectOption({
+    label: "Reference controller via browser · 槽位 0 · 标准映射",
+  });
+  const reconnected = await picker.inputValue();
+  expect(reconnected).not.toBe(originalConnection);
+  await expect(status).toContainText("未校准");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(status).toContainText("窗口失焦");
+  await expect(axes).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "记录输入并单步" }),
+  ).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(devices).toContainText("2 个已连接设备");
+  await expect(status).toContainText("未连接");
+  await picker.selectOption({
+    label: "Reference controller via browser · 槽位 0 · 标准映射",
+  });
+  expect(await picker.inputValue()).not.toBe(reconnected);
+  await expect(status).toContainText("已连接");
+
+  await page.setViewportSize({ width: 390, height: 840 });
+  await expect(picker).toBeVisible();
+  expect(
+    await page
+      .locator(".controller-inspector")
+      .evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1),
+  ).toBe(true);
 });
