@@ -30,3 +30,7 @@
 - Phase 7.2 验收保留真实 Raspberry Pi 的安装、systemd／Docker、USB 与 UVC 驱动、功耗、SSD、实际媒体性能与 24／72 小时运行。原生云 runner 仅提供软件构建和离线安装证据。
 - 当磁盘或 SQLite 停止接受写入，拒绝计数暂存内存并在恢复后持久化。若进程在恢复前终止，该段拒绝计数无法恢复。WAL 长读事务可能推迟检查点。
 - ARM64 wheelhouse 使用 SHA-256 和 Git 提交清单，状态为 UNSIGNED；待建立 OIDC 签名和独立验证流程。Mission Planner Windows 标记 MANUAL_TEST_REQUIRED。NMEA 当前仅覆盖 GGA。
+
+- Phase 7.2 的 Pi 3B 和 Pi 4B 物理结果均为 NOT_RUN。实际驱动、设备枚举重连、systemd、SSD 和 24／72 小时报告待项目负责人提供。联网独立站与视频业务需要各自的负载证据。
+- 逻辑探测超时不取消内核系统调用。关闭时仍卡住的 daemon worker 会报告 WORKER_SHUTDOWN_FAILURE；单个 worker 不会无限重建。GNSS 保持 GGA 支持，日期未知保留；UVC 仅列举所选设备的常见单平面采集模式。
+- Phase 7.2 清单与收据证明文件和安装内容的一致性，当前仍为 UNSIGNED。采样峰值可能遗漏两次采样之间的峰值；导入仅重算提交的证据，不替代实际台架观察。

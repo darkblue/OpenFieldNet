@@ -48,13 +48,18 @@ def frames(fd: int, pixel: int) -> list[dict[str, Any]]:
 def inspect(path: Path) -> dict[str, Any]:
     result: dict[str, Any] = {"source": "LINUX_V4L2", "camera": path.name}
     try:
-        if not stat.S_ISCHR(path.lstat().st_mode):
+        before = path.lstat()
+        if not stat.S_ISCHR(before.st_mode):
             return {**result, "state": "NOT_AVAILABLE", "reason": "not_character_device"}
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
         try:
             device = os.fstat(fd)
-            if not stat.S_ISCHR(device.st_mode):
-                return {**result, "state": "NOT_AVAILABLE", "reason": "not_character_device"}
+            if (before.st_dev, before.st_ino, before.st_rdev) != (
+                device.st_dev,
+                device.st_ino,
+                device.st_rdev,
+            ):
+                return {**result, "state": "NOT_AVAILABLE", "reason": "device_reenumerated"}
             formats = []
             for data in records(fd, 2, 64, (1,), 8):  # V4L2_BUF_TYPE_VIDEO_CAPTURE
                 code = struct.unpack_from("=I", data, 44)[0]
@@ -68,12 +73,19 @@ def inspect(path: Path) -> dict[str, Any]:
             os.close(fd)
     except PermissionError:
         return {**result, "state": "NOT_AVAILABLE", "reason": "permission_denied"}
-    except OSError:
-        return {**result, "state": "NOT_AVAILABLE", "reason": "device_missing_or_query_failed"}
+    except OSError as exc:
+        reason = {
+            errno.ENOENT: "device_missing",
+            errno.ENODEV: "device_disconnected",
+            errno.ENXIO: "device_disconnected",
+            errno.EBUSY: "driver_busy",
+        }.get(exc.errno or 0, "driver_query_failed")
+        return {**result, "state": "NOT_AVAILABLE", "reason": reason}
     return {
         **result,
         "state": "AVAILABLE" if formats else "NOT_AVAILABLE",
         "device_instance": f"{device.st_dev}-{device.st_ino}-{device.st_rdev}",
         "formats": formats,
+        "reason": None if formats else "capture_formats_unavailable",
         "enumeration_limited": True,
     }

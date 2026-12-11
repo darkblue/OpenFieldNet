@@ -43,3 +43,7 @@ Added an independent edge wheel, robot and station images, a shared WAL for loca
 ## 0.1 development · hardware readiness and runtime reliability
 
 Added isolated edge diagnostics, reasoned SQLite loss and retention counters, readonly GGA and V4L2 observations, and versioned offline bundle verification. Existing station identity and historical acknowledgments are preserved. Added staged Pi preflight and bench reports, plus an isolated PostgreSQL durability trial.
+
+## 0.1 development · Physical Raspberry Pi bench preparation
+
+Phase 7.2 adds separate bench acceptance dimensions, completed-run SQLite and process evidence, report review, candidate build receipts and a Chinese Raspberry Pi quickstart. The Python distribution remains 0.1.0. Diagnostic probes now distinguish pending timeout, stale evidence and shutdown failure.

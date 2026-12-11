@@ -8,8 +8,11 @@ import platform
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
+import sys
 import time
+import tomllib
 from contextlib import closing
 from datetime import UTC, datetime
 from http.client import HTTPConnection, HTTPException
@@ -17,7 +20,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from edge_install import preflight
+# Running directly out of a verified bundle must leave its file set unchanged.
+sys.dont_write_bytecode = True
+from edge_bench_evidence import HOURS, SCHEMA, SamplingEvidence
+from edge_install import digest_file, package_identity, preflight, verify
 
 HERTZ = os.sysconf("SC_CLK_TCK")
 
@@ -33,11 +39,16 @@ def identity() -> dict[str, Any]:
     capacity = re.search(
         r"^MemTotal:\s+(\d+)\s+kB", read(Path("/proc/meminfo")) or "", re.MULTILINE
     )
+    os_release = platform.freedesktop_os_release()
+    available = re.search(
+        r"^MemAvailable:\s+(\d+)\s+kB", read(Path("/proc/meminfo")) or "", re.MULTILINE
+    )
     return {
         "model": read(Path("/proc/device-tree/model")),
         "architecture": platform.machine(),
-        "os_release": platform.freedesktop_os_release(),
-        "pi_image": read(Path("/etc/rpi-issue")),
+        "os_release": {key: os_release.get(key) for key in ("ID", "VERSION_ID", "PRETTY_NAME")},
+        "pi_image": bool(read(Path("/etc/rpi-issue"))),
+        "memory_bytes_available": int(available[1]) * 1024 if available else None,
         "kernel": platform.release(),
         "memory_bytes_visible": int(capacity[1]) * 1024 if capacity else None,
     }
@@ -123,31 +134,52 @@ def totals(services: dict[str, dict]) -> tuple[int | None, int | None]:
     ) if distinct_cgroups else None
 
 
-def sqlite_sample(path: Path) -> dict:
-    result: dict[str, Any] = {"bytes": None, "wal_bytes": None, "tables": {}}
+def sqlite_sample(path: Path, *, integrity: bool, role: str) -> dict:
+    result: dict[str, Any] = {"bytes": None, "wal_bytes": None, "tables": {}, "last_record": 0}
     try:
-        result["bytes"] = path.stat().st_size
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            return {**result, "status": "FAIL", "reason": "not_regular_database"}
+        result["instance"] = [info.st_dev, info.st_ino]
+        result["bytes"] = info.st_size
     except OSError:
-        return {**result, "status": "NOT_RUN"}
+        return {**result, "status": "BLOCKED", "reason": "database_missing_or_unreadable"}
     try:
         result["wal_bytes"] = path.with_name(path.name + "-wal").stat().st_size
-    except OSError:
+    except FileNotFoundError:
         result["wal_bytes"] = 0
+    except OSError:
+        return {**result, "status": "BLOCKED", "reason": "wal_unreadable"}
     try:
         with closing(
-            sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.075)
+            sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.1)
         ) as db:
-            deadline = time.monotonic() + 0.2
+            deadline = time.monotonic() + (1 if integrity else 0.3)
             db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
             names = {
                 row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")
             }
+            expected = (
+                {"events"}
+                if role == "runtime"
+                else {"receptions", "notices"}
+                if role == "station"
+                else set()
+            )
+            if not expected <= names or not names & {"events", "receptions", "notices"}:
+                return {**result, "status": "FAIL", "reason": "missing_journal_schema"}
             for table in ("events", "receptions", "notices"):
                 if table in names:
-                    count, pending = db.execute(
-                        f"SELECT count(*), count(CASE WHEN NOT confirmed THEN 1 END) FROM {table}"
+                    count, pending, high = db.execute(
+                        f"SELECT count(*), count(CASE WHEN NOT confirmed THEN 1 END), max(rowid) FROM {table}"
                     ).fetchone()
                     result["tables"][table] = {"records": count, "pending": pending}
+                    result["last_record"] = max(result["last_record"], high or 0)
+            if integrity:
+                ok = db.execute("PRAGMA integrity_check(1)").fetchone() == ("ok",)
+                result["integrity"] = "PASS" if ok else "FAIL"
+                if not ok:
+                    return {**result, "status": "FAIL", "reason": "sqlite_integrity_check_failed"}
             if "runtime_stats" in names:
                 result["counters"] = dict(
                     db.execute(
@@ -155,9 +187,17 @@ def sqlite_sample(path: Path) -> dict:
                         "OR name='local_only_oversize'"
                     )
                 )
-    except sqlite3.Error:
-        return {**result, "status": "BLOCKED"}
-    return {**result, "status": "PASS" if result["tables"] else "NOT_APPLICABLE"}
+                recent = db.execute(
+                    "SELECT value FROM runtime_stats WHERE name='last_write_ms'"
+                ).fetchone()
+                if recent:
+                    result["last_record"] = recent[0]
+    except sqlite3.Error as exc:
+        code = (getattr(exc, "sqlite_errorcode", 0) or 0) & 255
+        if code in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_ERROR}:
+            return {**result, "status": "FAIL", "reason": "sqlite_schema_or_content_invalid"}
+        return {**result, "status": "BLOCKED", "reason": "sqlite_unavailable_or_check_timed_out"}
+    return {**result, "status": "PASS"}
 
 
 def service_exit(kind: str, target: str) -> dict:
@@ -228,90 +268,183 @@ def peripheral_evidence(address: str, key: Path) -> dict:
         response = connection.getresponse()
         if response.status != 200:
             return {}
-        view = json.loads(response.read(262_145))
+        raw = response.read(262_145)
+        if len(raw) > 262_144:
+            return {}
+        view = json.loads(raw)
     finally:
         connection.close()
-    if view.get("source") != "LINUX" or not isinstance(view.get("hardware"), dict):
+    if not isinstance(view, dict):
         return {}
-    serial = view["hardware"].get("serial_input", {})
-    camera = view.get("camera_capabilities", {})
-    gnss = serial.get("gnss", {})
-    return {
-        "serial": {
-            "state": serial.get("state"),
-            "bytes_received": serial.get("bytes", 0),
-            "gnss_validity": gnss.get("validity"),
-            "gnss_invalid_sentences": gnss.get("invalid_sentences"),
-        },
-        "camera": {"state": camera.get("state"), "format_count": len(camera.get("formats", []))},
-        "hardware_observed_at": view.get("diagnostic_observations", {})
-        .get("hardware", {})
-        .get("observed_at"),
-    }
+    return view
 
 
-def assess(args, targets, precheck, reference_matches: bool) -> dict:
-    checks = precheck["checks"]
-    if args.level == 2 and args.diagnostics_url:
+def fresh(timestamp: str | None, maximum: float = 30) -> bool:
+    try:
+        return (
+            0
+            <= (datetime.now(UTC) - datetime.fromisoformat(timestamp or "")).total_seconds()
+            <= maximum
+        )
+    except (TypeError, ValueError):
+        return False
+
+
+def ssd_available(device: Path, storage: Path) -> bool:
+    try:
+        details = device.stat()
+        if not stat.S_ISBLK(details.st_mode) or storage.stat().st_dev != details.st_rdev:
+            return False
+        output = subprocess.check_output(
+            ["lsblk", "--noheadings", "--inverse", "--output", "TYPE,TRAN,ROTA", "--", str(device)],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+        )
+        return any(line.split() == ["disk", "usb", "0"] for line in output.splitlines())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def read_diagnostics(args) -> dict:
+    if args.diagnostics_url:
         try:
-            precheck["peripherals"] = peripheral_evidence(args.diagnostics_url, args.token_file)
+            return peripheral_evidence(args.diagnostics_url, args.token_file)
         except (OSError, ValueError, HTTPException, AttributeError, TypeError):
-            precheck["peripherals"] = {}
-    status, detail = "NOT_RUN", "physical reference did not run"
-    if reference_matches:
-        if args.level == 0:
-            bad = (
-                any(c["status"] in {"BLOCKED", "FAIL"} for c in checks.values())
-                or checks["configuration"]["status"] != "PASS"
-                or checks["bundle"]["status"] != "PASS"
-            )
-            status, detail = ("BLOCKED" if bad else "PASS"), "deployment checks"
-        elif args.level == 1:
-            states = [proc_sample(pid_for(kind, spec))["state"] for kind, spec in targets.values()]
-            valid = checks["configuration"]["status"] == "PASS" and bool(states)
-            status, detail = (
-                ("PASS" if valid and all(v == "AVAILABLE" for v in states) else "BLOCKED"),
-                "configuration and running services",
-            )
-        elif args.level == 2:
-            evidence = precheck.get("peripherals", {})
-            applicable = {
-                key for key in ("camera", "serial") if checks.get(key, {}).get("status") == "PASS"
-            }
-            active = set()
-            if evidence.get("serial", {}).get("bytes_received", 0) > 0:
-                active.add("serial")
-            if evidence.get("camera", {}).get("format_count", 0) > 0:
-                active.add("camera")
-            if all(
-                checks.get(key, {}).get("status") == "NOT_APPLICABLE"
-                for key in ("camera", "serial")
-            ):
-                status = "NOT_APPLICABLE"
-            else:
-                blocked = any(
-                    checks.get(key, {}).get("status") == "BLOCKED" for key in ("camera", "serial")
-                )
-                status = (
-                    "PASS" if applicable and applicable <= active and not blocked else "BLOCKED"
-                )
-            detail = "selected device evidence; hotplug and physical driver validation recorded separately"
-    if args.level >= 3:
-        status, detail = "BLOCKED", "reference model or OS did not match"
-    result = {
-        "kind": "summary",
-        "level": args.level,
-        "status": status,
-        "detail": detail,
-        "started_at": datetime.now(UTC).isoformat(),
-        "finished_at": datetime.now(UTC).isoformat(),
-        "physical_reference_matches": reference_matches,
-        "reference_test_complete": False,
-        **precheck,
+            pass
+    return {}
+
+
+def peripherals(args, document: dict) -> dict:
+    view = read_diagnostics(args) if args.require_peripheral else {}
+    hardware = view.get("diagnostic_observations", {}).get("hardware", {})
+    live = (
+        view.get("source") == "LINUX"
+        and hardware.get("state") == "AVAILABLE"
+        and fresh(hardware.get("observed_at"))
+    )
+    serial = view.get("hardware", {}).get("serial_input", {}) if live else {}
+    gnss = serial.get("gnss", {})
+    camera = view.get("camera_capabilities", {}) if live else {}
+    media = view.get("media", {})
+    predicates = {
+        "serial": serial.get("state") == "AVAILABLE" and serial.get("bytes", 0) > 0,
+        "gnss": gnss.get("source") == "LINUX_SERIAL_NMEA" and gnss.get("validity") == "valid",
+        "camera": camera.get("state") == "AVAILABLE"
+        and bool(camera.get("formats"))
+        and fresh(camera.get("observed_at")),
+        "ssd": bool(args.ssd and ssd_available(args.ssd, args.storage)),
+        "media": media.get("state") == "AVAILABLE" and fresh(media.get("observed_at")),
     }
-    with args.output.open("x", encoding="utf-8") as output:
-        output.write(json.dumps(result) + "\n")
-    return result
+    # Keep the source class, never the device identifier, endpoint or position.
+    evidence = {}
+    for name in args.require_peripheral:
+        result = "PASS" if predicates[name] else "BLOCKED"
+        check = document["checks"].get("serial" if name == "gnss" else name, {})
+        if check.get("status") in {"BLOCKED", "FAIL"}:
+            result = check["status"]
+        evidence[name] = {"status": result}
+    if "gnss" in evidence:
+        evidence["gnss"]["date_known"] = bool(gnss.get("captured_at"))
+        evidence["gnss"]["vertical_datum"] = (
+            "MSL" if gnss.get("vertical_datum") == "MSL" else "UNKNOWN"
+        )
+    if "media" in evidence:
+        origin = media.get("source")
+        evidence["media"]["source_class"] = (
+            origin if origin in {"recorded", "rtsp", "MOCK"} else "UNKNOWN"
+        )
+    return evidence
+
+
+def process_binding(pid: int, program: Path | None, config: Path | None) -> dict:
+    try:
+        with (Path("/proc") / str(pid) / "cmdline").open("rb") as stream:
+            args = stream.read(8192).decode(errors="replace").strip("\x00").split("\x00")
+    except OSError:
+        return {"role": "unknown"}
+    bin_names = {Path(name).name for name in args[:3]}
+    config_match = False
+    role = "unknown"
+    if "ofn-edge" in bin_names or "ofn_edge.cli" in bin_names:
+        role = "runtime"
+        if "--config" in args and config:
+            offset = args.index("--config") + 1
+            if offset < len(args):
+                selected = Path(args[offset])
+                if not selected.is_absolute():
+                    try:
+                        selected = (Path("/proc") / str(pid) / "cwd").resolve(
+                            strict=True
+                        ) / selected
+                    except OSError:
+                        selected = Path("/")
+                config_match = selected.resolve() == config.resolve()
+    elif "ofn_mavlink.station" in bin_names:
+        role = "station"
+    elif bin_names & {"mosquitto"}:
+        role = "broker"
+    elif bin_names & {"mediamtx", "ffmpeg", "gst-launch-1.0"}:
+        role = "media"
+    # Python's venv launcher resides in the release recorded in the script shebang.
+    # Compare its parent directory, without resolving the python symlink to system Python.
+    requested = Path(args[0])
+    matches = bool(
+        program
+        and requested.is_absolute()
+        and requested.parent.resolve() == program.resolve().parent
+    )
+    return {"role": role, "release_matches": matches, "config_matches": config_match}
+
+
+def config_digest(path: Path | None) -> str | None:
+    try:
+        return digest_file(path) if path else None
+    except OSError:
+        return None
+
+
+def reference_check(board: dict, requested: str) -> tuple[bool, str]:
+    memory = board["memory_bytes_visible"] or 0
+    low, high = (
+        (700_000_000, 1_100_000_000) if requested == "3B" else (7_000_000_000, 9_000_000_000)
+    )
+    model = board_name(board["model"])
+    match = (
+        model == requested
+        and low <= memory <= high
+        and board["architecture"] == "aarch64"
+        and board["pi_image"]
+        and board["os_release"]["ID"] in {"debian", "raspbian"}
+    )
+    return match, "PASS" if match else "FAIL" if model else "NOT_RUN"
+
+
+def service_samples(args, targets, previous, elapsed: float) -> dict:
+    values = {}
+    for name, (kind, target) in targets.items():
+        pid = pid_for(kind, target)
+        row = proc_sample(pid)
+        row.update(process_binding(pid, args.program, args.config))
+        row["service_exit"] = service_exit(kind, target)
+        last = previous.get(name, {})
+        if (
+            last.get("pid") == pid
+            and row.get("start_ticks") is not None
+            and row["start_ticks"] == last.get("start_ticks")
+            and elapsed > last["tick"]
+        ):
+            row["cpu_pct_of_one_core"] = round(
+                100 * (row["cpu_s"] - last["cpu_s"]) / (elapsed - last["tick"]), 2
+            )
+        values[name] = row
+        previous[name] = row | {"tick": elapsed}
+    return values
+
+
+def record(stream, document: dict) -> None:
+    stream.write(json.dumps(document, allow_nan=False) + "\n")
+    stream.flush()
 
 
 def markdown(path: Path, report: dict) -> None:
@@ -322,10 +455,10 @@ def markdown(path: Path, report: dict) -> None:
         "",
         f"UTC {report['started_at']} – {report['finished_at']}",
         "",
-        "| Check | Result |",
+        "| Dimension | Result |",
         "| --- | --- |",
     ]
-    for name, value in report.get("checks", {}).items():
+    for name, value in report["acceptance"].items():
         lines.append(f"| {name} | {value['status']} |")
     for name in (
         "samples",
@@ -333,7 +466,7 @@ def markdown(path: Path, report: dict) -> None:
         "cpu_peak_sample_pct_of_one_core",
         "process_restarts",
         "database_changes",
-        "pi3_memory_targets_met",
+        "workload",
     ):
         if name in report:
             lines.append(f"| {name} | `{json.dumps(report[name])}` |")
@@ -341,177 +474,233 @@ def markdown(path: Path, report: dict) -> None:
         output.write("\n".join(lines) + "\n")
 
 
-def measure(args, targets) -> dict:
+def measure(args, targets: dict) -> dict:
     board = identity()
-    memory = board["memory_bytes_visible"] or 0
-    memory_range = (
-        (700_000_000, 1_100_000_000) if args.reference == "3B" else (7_000_000_000, 9_000_000_000)
-    )
-    duration = (
-        args.smoke_seconds if args.smoke_seconds else (24 if args.reference == "3B" else 72) * 3600
-    )
-    reference_matches = (
-        board_name(board["model"]) == args.reference
-        and memory_range[0] <= memory <= memory_range[1]
-        and board["architecture"] == "aarch64"
-        and bool(board["pi_image"])
+    match, reference = reference_check(board, args.reference)
+    mode = (
+        "CLOUD_SMOKE"
+        if args.smoke_seconds
+        else "PHYSICAL_REFERENCE"
+        if board_name(board["model"])
+        else "NON_REFERENCE"
     )
     precheck = preflight(args.config, args.bundle, args.storage, args.program)
-    if args.level <= 2 or (not reference_matches and not args.smoke_seconds):
-        return assess(args, targets, precheck, reference_matches)
-    if args.level == 3 and not args.smoke_seconds:
-        duration = args.short_seconds
-    started_at = datetime.now(UTC).isoformat()
-    first_database: dict[str, dict] = {}
-    service_counts: dict[str, int] = {}
-    instances: dict[str, tuple[int, int]] = {}
-    begun = time.monotonic()
+    precheck["checks"]["reference"] = {
+        "status": reference,
+        "detail": "reference board and capacity",
+    }
+    db_paths = {name: Path(path) for name, path in args.database}
+    service_roles = {label: "runtime" for label in targets}
+    for role in ("station", "broker", "media"):
+        for name in getattr(args, role):
+            service_roles[name] = role
+    if "runtime" in service_roles.values():
+        db_paths.setdefault("runtime", args.storage / "edge.db")
+        if args.config and precheck["checks"]["configuration"]["status"] == "PASS":
+            with args.config.open("rb") as stream:
+                configured = tomllib.load(stream).get("storage", {}).get("directory")
+            if (
+                not configured
+                or (args.config.absolute().parent / configured / "edge.db").resolve()
+                != db_paths["runtime"].resolve()
+            ):
+                precheck["checks"]["configuration"] = {
+                    "status": "FAIL",
+                    "detail": "runtime database does not match configuration",
+                }
+    if "station" in service_roles.values():
+        db_paths.setdefault("station", args.storage / "station.db")
+    duration = (
+        args.smoke_seconds
+        or (args.short_seconds if args.level == 3 else HOURS[args.reference] * 3600)
+        if args.level >= 3
+        else 0
+    )
+    env = ["architecture", "board", "python", "memory", "disk_free", "account", "storage_access"]
+    if args.unit:
+        env.append("systemd")
+    header = {
+        "schema": SCHEMA,
+        "kind": "environment",
+        "hardware": board,
+        "reference": args.reference,
+        "mode": mode,
+        "level": args.level,
+        "started_at": datetime.now(UTC).isoformat(),
+        "preflight": precheck,
+        "sample_interval_s": args.interval,
+        "required_duration_s": duration,
+        "service_kinds": {label: item[0] for label, item in targets.items()},
+        "required_services": service_roles,
+        "required_databases": sorted(db_paths),
+        "environment_checks": env,
+        "requested_peripherals": list(args.require_peripheral),
+        "peripherals": peripherals(args, precheck),
+    }
+    sampled = SamplingEvidence(header)
     previous: dict[str, dict] = {}
-    peaks: dict[str, int] = {}
-    cpu_peaks: dict[str, float] = {}
-    restarts: dict[str, int] = {}
-    rss_samples: dict[str, list[int]] = {}
-    cpu_samples: dict[str, list[float]] = {}
-    first_disk = shutil.disk_usage(args.storage).used
-    aggregate_peak = None
-    missing = 0
-    samples = 0
-    with args.output.open("x", encoding="utf-8") as stream:
-        stream.write(
-            json.dumps(
-                {
-                    "kind": "environment",
-                    **board,
-                    "requested_profile": args.reference,
-                    "mode": "CLOUD_SMOKE" if args.smoke_seconds else "PHYSICAL_REFERENCE",
-                    "started_at": started_at,
-                    "preflight": precheck,
-                    "duration_s": duration,
-                    "sample_interval_s": args.interval,
-                }
-            )
-            + "\n"
-        )
-        while True:
-            tick = time.monotonic() - begun
-            values = {}
-            for label, (kind, spec) in targets.items():
-                row = proc_sample(pid_for(kind, spec))
-                service = service_exit(kind, spec)
-                row["service_exit"] = service
-                if "NRestarts" in service:
-                    service_counts.setdefault(label, service["NRestarts"])
-                    restarts[label] = max(
-                        restarts.get(label, 0), service["NRestarts"] - service_counts[label]
-                    )
-                last = previous.get(label)
-                if (
-                    last
-                    and row.get("start_ticks") is not None
-                    and row.get("start_ticks") == last.get("start_ticks")
-                ):
-                    usage = (row["cpu_s"] - last["cpu_s"]) / max(tick - last["tick"], 0.001)
-                    row["cpu_pct_of_one_core"] = round(usage * 100, 2)
-                    cpu_peaks[label] = max(cpu_peaks.get(label, 0.0), row["cpu_pct_of_one_core"])
-                    cpu_samples.setdefault(label, []).append(row["cpu_pct_of_one_core"])
-                if row["state"] == "AVAILABLE":
-                    instance = (row["pid"], row["start_ticks"])
-                    if (
-                        label in instances
-                        and instances[label] != instance
-                        and "NRestarts" not in service
-                    ):
-                        restarts[label] = restarts.get(label, 0) + 1
-                    instances[label] = instance
-                    rss_samples.setdefault(label, []).append(row["rss_bytes"])
-                    peaks[label] = max(peaks.get(label, 0), row["rss_bytes"])
-                values[label] = row
-                previous[label] = row | {"tick": tick}
-            _, aggregate = totals(values)
-            if aggregate is not None:
-                aggregate_peak = max(aggregate or 0, aggregate)
-            missing += int(
-                any(row["state"] != "AVAILABLE" for row in values.values()) or aggregate is None
-            )
-            disk = shutil.disk_usage(args.storage)
-            db_paths = {"runtime": args.storage / "edge.db", **dict(args.database)}
-            databases = {label: sqlite_sample(Path(path)) for label, path in db_paths.items()}
-            if not first_database:
-                first_database = databases
-            stream.write(
-                json.dumps(
-                    {
-                        "kind": "sample",
-                        "at": datetime.now(UTC).isoformat(),
-                        "elapsed_s": round(tick, 3),
-                        "services": values,
-                        "service_cgroups_bytes": aggregate,
-                        "temperature_c": temperatures(),
-                        "disk_free_bytes": disk.free,
-                        "disk_used_bytes": disk.used,
-                        "databases": databases,
-                    }
+    done = None
+    with args.output.open("x", encoding="utf-8") as output:
+        record(output, header)
+        if (match or args.smoke_seconds) and args.level in (1, 3, 4):
+            begun = time.monotonic()
+            deadline = begun + duration
+            next_turn = begun
+            while True:
+                tick = time.monotonic()
+                last = tick >= deadline
+                elapsed = round(tick - begun, 4)
+                values = service_samples(args, targets, previous, elapsed)
+                disk = shutil.disk_usage(args.storage)
+                diagnostics = (
+                    read_diagnostics(args)
+                    if precheck["configuration_features"].get("mqtt_archive")
+                    else {}
                 )
-                + "\n"
-            )
-            stream.flush()
-            samples += 1
-            if tick >= duration:
-                break
-            time.sleep(min(args.interval, max(0, duration - (time.monotonic() - begun))))
-        complete = (
-            not args.smoke_seconds
-            and reference_matches
-            and not missing
-            and not any(restarts.values())
-            and any(db["status"] == "PASS" for db in databases.values())
-        )
-        targets_met = None
-        if complete and args.reference == "3B" and peaks and aggregate_peak is not None:
-            targets_met = max(peaks.values()) <= 150_000_000 and aggregate_peak <= 350_000_000
-        final = {
-            "kind": "summary",
-            "level": args.level,
-            "status": "NOT_RUN"
-            if args.smoke_seconds
-            else "FAIL"
-            if targets_met is False or any(restarts.values())
-            else "PASS"
-            if complete
-            else "BLOCKED",
-            "started_at": started_at,
-            "finished_at": datetime.now(UTC).isoformat(),
-            "mode": "CLOUD_SMOKE" if args.smoke_seconds else "PHYSICAL_REFERENCE",
-            "package": precheck["package"],
-            "configuration_version": precheck["configuration_version"],
-            "samples": samples,
-            "duration_s": round(time.monotonic() - begun, 3),
-            "physical_reference_matches": reference_matches,
-            "reference_test_complete": bool(complete and args.level == 4),
-            "database_changes": {
-                label: {
-                    key: report[key] - first_database[label][key]
-                    if report[key] is not None and first_database[label][key] is not None
-                    else None
-                    for key in ("bytes", "wal_bytes")
+                sample = {
+                    "kind": "sample",
+                    "sequence": sampled.samples,
+                    "at": datetime.now(UTC).isoformat(),
+                    "elapsed_s": elapsed,
+                    "services": values,
+                    "service_cgroups_bytes": totals(values)[1],
+                    "temperature_c": temperatures(),
+                    "disk_free_bytes": disk.free,
+                    "disk_used_bytes": disk.used,
+                    "configuration_sha256": config_digest(args.config),
+                    "mqtt_archive_connected": (
+                        diagnostics.get("connectivity", {}).get("mqtt") == "CONNECTED"
+                        and fresh(diagnostics.get("observed_at"))
+                    ),
+                    "databases": {
+                        label: sqlite_sample(
+                            path, integrity=last or not sampled.samples, role=label
+                        )
+                        for label, path in db_paths.items()
+                    },
                 }
-                for label, report in databases.items()
-            },
-            "databases_final": databases,
-            "rss_peak_bytes": peaks,
-            "cpu_peak_sample_pct_of_one_core": cpu_peaks,
-            "rss_mean_bytes": {key: round(sum(seq) / len(seq)) for key, seq in rss_samples.items()},
-            "cpu_mean_sample_pct_of_one_core": {
-                key: round(sum(seq) / len(seq), 2) for key, seq in cpu_samples.items()
-            },
-            "filesystem_used_growth_bytes": disk.used - first_disk,
-            "process_restarts": restarts,
-            "aggregate_cgroups_peak_bytes": aggregate_peak,
-            "missing_or_shared_cgroup_samples": missing,
-            "pi3_memory_targets_met": targets_met,
+                sampled.add(sample)
+                record(output, sample)
+                if last:
+                    break
+                next_turn = min(deadline, max(next_turn + args.interval, time.monotonic()))
+                time.sleep(max(0, next_turn - time.monotonic()))
+        endcheck = preflight(args.config, args.bundle, args.storage, args.program)
+        done = {
+            "kind": "end",
+            "at": datetime.now(UTC).isoformat(),
+            "configuration_sha256": endcheck["configuration_sha256"],
+            "package": endcheck["package"],
+            "package_status": endcheck["checks"]["installed_provenance"]["status"],
+            "configuration_status": endcheck["checks"]["configuration"]["status"],
+            "peripherals": peripherals(args, endcheck)
+            if args.level >= 3
+            else header["peripherals"],
         }
-        stream.write(json.dumps(final) + "\n")
-    return final
+        record(output, done)
+        conclusion = sampled.summary(done)
+        record(output, conclusion)
+    return conclusion
+
+
+def import_evidence(args) -> dict:
+    expected = verify(args.bundle)
+    identity = package_identity(args.bundle, expected)
+    if expected["schema"] != SCHEMA:
+        raise ValueError("Import requires a Phase 7.2 candidate")
+    with args.import_report.open("rb") as evidence:
+
+        def entries():
+            while line := evidence.readline(262145):
+                if len(line) > 262144:
+                    raise ValueError("Oversized evidence record")
+                yield json.loads(line)
+
+        rows = entries()
+        header = next(rows, None)
+        if not header or header.get("kind") != "environment" or header.get("schema") != SCHEMA:
+            raise ValueError("Unrecognized acceptance report")
+        if header["reference"] != args.reference:
+            raise ValueError("Evidence selected a different reference board")
+        if header["mode"] not in {"PHYSICAL_REFERENCE", "CLOUD_SMOKE", "NON_REFERENCE"}:
+            raise ValueError("Unknown evidence mode")
+        if header["level"] not in range(5):
+            raise ValueError("Unknown evidence level")
+        board_match, board_status = reference_check(header["hardware"], args.reference)
+        header["environment_checks"] = sorted(
+            set(header["environment_checks"])
+            | {
+                "architecture",
+                "board",
+                "python",
+                "memory",
+                "disk_free",
+                "account",
+                "storage_access",
+            }
+        )
+        header["preflight"]["checks"]["reference"] = {"status": board_status}
+        if header["mode"] == "PHYSICAL_REFERENCE" and not board_match:
+            header["preflight"]["checks"]["reference"] = {"status": "FAIL"}
+        supplied = header["preflight"].get("package") or {}
+        if any(supplied.get(key) != value for key, value in identity.items()) or header[
+            "preflight"
+        ].get("configuration_sha256") != config_digest(args.config):
+            raise ValueError("Evidence does not match the supplied candidate or configuration")
+        header["preflight"]["package"] = {
+            **identity,
+            "installed_python": supplied.get("installed_python"),
+            "features": supplied.get("features"),
+        }
+        sampled = SamplingEvidence(header)
+        ended = None
+        summary_seen = False
+        for row in rows:
+            if summary_seen:
+                raise ValueError("Unexpected record after summary")
+            if row["kind"] == "sample" and ended is None:
+                sampled.add(row)
+            elif row["kind"] == "end" and ended is None:
+                ended = row
+            elif row["kind"] == "summary" and ended is not None:
+                summary_seen = True
+            else:
+                raise ValueError("Invalid evidence record order")
+    evaluated = sampled.summary(ended)
+    # Imported attachments can be inspected by the owner. Keep only their content
+    # fingerprints here, never journal lines, paths, credentials or coordinates.
+    attachments = {
+        label: {"sha256": digest_file(Path(path)), "bytes": Path(path).stat().st_size}
+        for label, path in args.attachment
+    }
+    safe = {
+        key: evaluated[key]
+        for key in (
+            "schema",
+            "level",
+            "status",
+            "mode",
+            "reference",
+            "reference_test_complete",
+            "configuration_sha256",
+            "samples",
+            "duration_s",
+            "missing_sample_gaps",
+            "aggregate_cgroups_peak_bytes",
+        )
+    }
+    safe["acceptance"] = {
+        name: {"status": result["status"]} for name, result in evaluated["acceptance"].items()
+    }
+    safe["package"] = identity
+    safe["source_sha256"] = digest_file(args.import_report)
+    safe["attachments"] = attachments
+    safe["started_at"] = datetime.fromisoformat(evaluated["started_at"]).isoformat()
+    safe["finished_at"] = datetime.fromisoformat(evaluated["finished_at"]).isoformat()
+    safe["model"] = board_name(header["hardware"]["model"])
+    with args.output.open("x", encoding="utf-8") as output:
+        record(output, safe)
+    return safe
 
 
 def main() -> None:
@@ -520,7 +709,7 @@ def main() -> None:
     cli.add_argument("--pid", action="append", type=named_target, default=[])
     cli.add_argument("--unit", action="append", type=named_target, default=[])
     cli.add_argument("--container", action="append", type=named_target, default=[])
-    cli.add_argument("--storage", type=Path, required=True)
+    cli.add_argument("--storage", type=Path)
     cli.add_argument("--output", type=Path, required=True)
     cli.add_argument("--interval", type=float, default=60)
     cli.add_argument("--smoke-seconds", type=float)
@@ -533,6 +722,17 @@ def main() -> None:
     cli.add_argument("--database", type=named_target, action="append", default=[])
     cli.add_argument("--diagnostics-url")
     cli.add_argument("--token-file", type=Path)
+    for component in ("station", "broker", "media"):
+        cli.add_argument(f"--{component}", action="append", default=[], metavar="SERVICE_LABEL")
+    cli.add_argument(
+        "--require-peripheral",
+        action="append",
+        default=[],
+        choices=("serial", "gnss", "camera", "ssd", "media"),
+    )
+    cli.add_argument("--ssd", type=Path)
+    cli.add_argument("--import-report", type=Path)
+    cli.add_argument("--attachment", action="append", type=named_target, default=[])
 
     args = cli.parse_args()
     targets = {}
@@ -541,8 +741,21 @@ def main() -> None:
             if label in targets or (kind == "pid" and (not spec.isdigit() or int(spec) <= 0)):
                 cli.error("duplicate target label or invalid PID")
             targets[label] = (kind, spec)
+    declared = args.station + args.broker + args.media
+    if args.import_report and (not args.bundle or not args.config):
+        cli.error("Report import requires the expected bundle and configuration")
+    if not args.import_report and not args.storage:
+        cli.error("Collection requires --storage")
     if (
-        (args.level >= 3 and not targets)
+        (not args.import_report and args.level >= 3 and not targets)
+        or set(declared) - targets.keys()
+        or len(set(declared)) != len(declared)
+        or len(targets) > 16
+        or len(args.database) > 14
+        or len(dict(args.database)) != len(args.database)
+        or len(dict(args.attachment)) != len(args.attachment)
+        or ("ssd" in args.require_peripheral and not args.ssd)
+        or (args.level == 3 and not args.smoke_seconds and args.short_seconds < 300)
         or bool(args.diagnostics_url) != bool(args.token_file)
         or not 1 <= args.short_seconds <= 3600
         or not 0.25 <= args.interval <= 600
@@ -551,12 +764,14 @@ def main() -> None:
         cli.error("provide valid targets, sample interval and smoke duration")
     os.umask(0o077)
     try:
-        summary = measure(args, targets)
+        summary = import_evidence(args) if args.import_report else measure(args, targets)
         markdown(args.markdown or args.output.with_suffix(".md"), summary)
         print(json.dumps(summary, indent=2))
         if summary["status"] in {"FAIL", "BLOCKED"}:
             cli.exit(2)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        if args.import_report:
+            cli.exit(2, "Evidence import rejected: input is unreadable, incomplete or mismatched\n")
         cli.exit(2, f"{exc}\n")
 
 
