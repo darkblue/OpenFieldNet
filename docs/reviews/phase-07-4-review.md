@@ -31,3 +31,15 @@
 模拟覆盖是有时效的合成点证据。实验内单调钟结果的口径是软件处理、回环或页面更新。真实无线覆盖、物理动作、长期稳态及跨设备单向时延均需独立验收。
 
 [架构审计](phase-07-4-audit.md) · [原始测试文件与复现](../benchmarks/phase-07-4/README.md) · [局域网台架步骤](../deployment/phase-07-4-network-bench.zh-CN.md)
+
+## GitHub Actions 证据
+
+代码提交 24321ec 的云端、双 SITL、媒体、传输及边缘回归均通过。回环 MQTT 与 Zenoh 各运行一次相同的合成温度源，两只独立接收进程各得到 20 条，单向时间均为未知。媒体工作流分别保存 WebRTC 与 SRT 实验样本，原生 AMD64 与 ARM64 Edge 构建保存独立产物。
+
+[云端完整回归](https://github.com/darkblue/OpenFieldNet/actions/runs/48862655391) · [软件及浏览器原始证据](https://github.com/darkblue/OpenFieldNet/actions/runs/48862655391/artifacts/16563991174) · [双协议回环](https://github.com/darkblue/OpenFieldNet/actions/runs/48862533072) · [PX4](https://github.com/darkblue/OpenFieldNet/actions/runs/48862533027) · [ArduCopter](https://github.com/darkblue/OpenFieldNet/actions/runs/48862533024) · [媒体](https://github.com/darkblue/OpenFieldNet/actions/runs/48862629058) · [原生边缘](https://github.com/darkblue/OpenFieldNet/actions/runs/48862629170)
+
+## 扩展软件负载
+
+云端开发机的本地 Docker 在创建临时 broker 时因存储耗尽退出，未产生 100 节点测量。扩展工作流在单独的 GitHub runner 复用原有基准，保持私有回环 MQTT 5 mTLS，使用 100 个合成发送源、每节点 2 Hz、60 秒。原始 JSON 由工作流归档。板端持续负载与实际局域网验收另行执行。
+
+[扩展工作流结果与产物](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-07-4-scale.yml)
