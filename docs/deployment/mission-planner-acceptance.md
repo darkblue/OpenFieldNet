@@ -27,3 +27,7 @@ QGroundControl 发现由该客户端的运行日志确认。姿态和位置的 M
 | Mission Planner GUI | ArduCopter | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | MANUAL_TEST_REQUIRED | 填写实际版本与证据 |
 | MAVProxy 命令行 | 各自记录 | 独立参考 | 独立参考 | 同次捕获 | 保留命令与工具版本 |
 | QGroundControl | 各自记录 | 独立参考 | 逐项看实际证据 | 单列 | 保留日志与工具版本 |
+
+## Phase 7.3 离线交叉复核
+
+在隔离 Windows 测试机用指定 Mission Planner 版本打开同一次 ArduCopter SITL 作业产生的 flight.bin 和 MAVProxy 原始 TLog。记录文件 SHA-256、程序版本、可见主题、相应时间和轨迹。再把同一文件导入 Log Review，并在 Flight Review 选择对应日志。若需要比较两份文件，在有明确共同事件后再设置锚点并保存不确定度。仓库内的 px4-reclocked.tlog 使用人工接收时标，适合检查能否读取报文，无法作为双端时钟对齐依据。Windows 实际结果沿用 MANUAL_TEST_REQUIRED，直到收到 GUI 观察记录。
