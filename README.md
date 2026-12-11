@@ -84,3 +84,7 @@ The Raspberry Pi reference profiles, offline ARM64 bundle, and staged diagnostic
 Controller Inspector detects multiple local controllers, shows sticks and analog triggers for the browser's standard mapping, and displays numbered channels for other mappings. Explicit Python simulation steps can be reviewed as per-connection input curves in Flight Review. The first physical reference is the Xbox Wireless Controller Model 1708. [Windows acceptance guide](docs/deployment/xbox-1708-acceptance.zh-CN.md)
 
 Flight Review includes a synchronized map, telemetry, event and video demo. Run make review to enable log and approved recording imports. [Flight Review guide](docs/deployment/flight-review.zh-CN.md) · [Evidence and limits](docs/reviews/phase-07-3-review.md)
+
+### Phase 7.4 · Communication observability and transaction evidence
+
+Run `make communication-lab` to generate a reproducible report from isolated synthetic sensor, counter and SQLite experiments. In the Dashboard, open **Command Consistency Lab**, **Communication Quality**, **Coverage Lab**, or **Latency & Deadline Lab**. Each scenario opens directly in **Flight Review**. [Architecture](docs/architecture/communication-observability.md) · [Experiment report](docs/reviews/phase-07-4-review.md) · [Raspberry Pi LAN bench guide](docs/deployment/phase-07-4-network-bench.zh-CN.md)

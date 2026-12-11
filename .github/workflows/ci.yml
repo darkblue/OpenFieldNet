@@ -19,6 +19,16 @@ jobs:
       - run: make e2e
       - name: Verify flight playback and simulated controller input
         run: npm --prefix apps/dashboard run test:e2e -- --config playwright.flight.config.ts
+      - name: Run repeatable Phase 7.4 software and database workload trials
+        env:
+          OFN_GIT_COMMIT: ${{ github.sha }}
+        run: uv run --locked --all-packages python scripts/run_phase_74_labs.py --output /tmp/phase-07-4-software.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-07-4-evidence
+          path: |
+            /tmp/phase-07-4-software.json
+            apps/dashboard/test-results/**/phase-07-4-browser.json
       - run: uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output /tmp/phase-03-scenarios.json
       - run: docker compose exec -T simulator python - < scripts/acl_check.py
       - run: docker compose exec -T api python - < scripts/check_postgres_batches.py

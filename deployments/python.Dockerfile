@@ -7,7 +7,7 @@ RUN --mount=type=bind,source=.,target=/src,readonly --mount=type=bind,from=uv,so
     if [ -f /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi && \
     cp /src/LICENSE /src/NOTICE /src/pyproject.toml /src/uv.lock /src/alembic.ini . && mkdir apps deployments && \
     cp -R /src/apps/center_api /src/apps/simulator apps/ && cp -R /src/packages . && \
-    cp -R /src/deployments/migrations deployments/ && mkdir -p docs/benchmarks docs/results && cp -R /src/docs/benchmarks/phase-05 docs/benchmarks/ && cp /src/docs/results/phase-51-gcs.json docs/results/ && \
+    cp -R /src/deployments/migrations deployments/ && mkdir -p docs/benchmarks docs/results && cp -R /src/docs/benchmarks/phase-05 /src/docs/benchmarks/phase-07-4 docs/benchmarks/ && cp /src/docs/results/phase-51-gcs.json docs/results/ && \
     mkdir -p fixtures && cp -R /src/fixtures/flight-review fixtures/ && \
     mkdir -p configs/scenes && cp /src/configs/scenes/phase51-reference.json configs/scenes/ && \
     set --; if [ "$OFN_ZENOH" = 1 ]; then set -- "$@" --extra zenoh; fi; \
