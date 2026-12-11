@@ -72,8 +72,10 @@ def settings(path: Path, role: str, physical_lan: bool) -> dict:
     ):
         raise ValueError("invalid plan schema, transport, port, host or interface")
     addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    software_loopback = not physical_lan and interface == "lo" and all(
-        ipaddress.ip_address(item[4][0]).is_loopback for item in addresses
+    software_loopback = (
+        not physical_lan
+        and interface == "lo"
+        and all(ipaddress.ip_address(item[4][0]).is_loopback for item in addresses)
     )
     if not addresses or (
         not software_loopback and not all(private_ip(item[4][0]) for item in addresses)
