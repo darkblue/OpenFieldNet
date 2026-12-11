@@ -48,12 +48,12 @@ export PY="$PREFIX/current/bin/python"
 ~~~sh
 umask 077
 export LAB="$HOME/.local/share/ofn-phase75-lab"
-mkdir -p "$LAB/certs"
+mkdir -p "$LAB"
 python3 -c 'from uuid import uuid4; print(uuid4())'
 python3 -c 'from pathlib import Path; import sys; from scripts.bootstrap import provision; provision(Path(sys.argv[1]), "ofn-lab.lan", ["bench-pub", "station-fixed-01", "station-fixed-02"])' "$LAB/certs"
 ~~~
 
-在路由器的私有 DNS 配置中，将 ofn-lab.lan 指向 Pi 4B-2 的私有 IPv4 地址。将本轮 CA 公钥及对应客户端的证书和私钥分发给各节点。每台节点可用独立 CERTS 目录，包含 ca.crt 与单个身份子目录中的 tls.crt、tls.key。由属主设置私钥权限为 0600。Broker 只需要 CA 公钥和服务端证书与私钥。保留 CA 私钥以便管理方单独保管。
+在路由器的私有 DNS 配置中，将 ofn-lab.lan 指向 Pi 4B-2 的私有 IPv4 地址。将本轮 CA 公钥及对应客户端的证书和私钥分发给各节点。每台节点可用独立 CERTS 目录，包含 ca.crt 与单个身份子目录中的 tls.crt、tls.key。由属主设置私钥权限为 0600。Broker 只需要 CA 公钥和服务端证书与私钥。此生成工具使用临时 CA 私钥。需要重新发证时，请准备独立的新实验身份。
 
 在 Pi 4B-2 安装可用的 Mosquitto 可执行程序。使用普通用户和未占用的端口运行本轮实例。以下模板中的目录、私有 IPv4 和 UUID 需要替换。ACL 只允许实验键的发布与接收。
 
@@ -122,7 +122,7 @@ Edge Runtime 可按独立前缀和状态目录运行。Pi 3B 使用 Lite，Pi 4B
 
 ## 5. 外设与持续实验
 
-在 Pi 4B 使用现有 UVC 检查工具和独立媒体通道，记录重新插拔前后的设备枚举、实际帧率、格式及录制摘要。没有摄像头报告时保持 NOT_RUN。Windows 上按 [Xbox 1708 操作说明](xbox-1708-acceptance.zh-CN.md) 分别记录 USB 和蓝牙人体操作结果。Mission Planner 使用已有的 [Windows 人工验收](mission-planner-acceptance.md)。
+在 Pi 4B 使用现有 UVC 检查工具和独立媒体通道，记录重新插拔前后的设备枚举、实际帧率、格式及录制摘要。没有摄像头报告时保持 NOT_RUN。Windows 上按 [Xbox 1708 操作说明](xbox-1708-acceptance.zh-CN.md) 分别记录 USB 和蓝牙人工操作结果。Mission Planner 使用已有的 [Windows 人工验收](mission-planner-acceptance.md)。
 
 先审阅 30 秒报告及 SQLite 增量，再按 [24／72 小时验收](phase-07-hardware-bench.md) 独立安排持续运行。在资源报告中注明 MQTT、Edge、摄像头和媒体服务各自是否启用。原有 Phase 7.2 长测可继续运行。
 

@@ -15,6 +15,7 @@ on:
       - 'configs/edge/**'
       - 'scripts/edge_*'
       - 'scripts/phase75_bench.py'
+      - 'scripts/check_phase75_bench.py'
       - 'scripts/phase74_lan.py'
       - 'configs/bench/**'
       - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
@@ -135,6 +136,13 @@ jobs:
           tail -1 "$dest/candidate-cloud.jsonl" | jq -e             '.status == "NOT_RUN" and .workload.local_runtime_observed and (.workload.phase52_station_agent_observed | not) and .checks.installed_provenance.status == "PASS" and .databases_final.runtime.integrity == "PASS"'
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --bundle "$bundle" --config "$dest/edge.toml"             --import-report "$dest/candidate-cloud.jsonl" --attachment markdown="$dest/candidate-cloud.md"             --output "$dest/candidate-import.json"
           jq -e '.status == "NOT_RUN" and .package.stage == "7.5"' "$dest/candidate-import.json"
+      - name: Verify three bundled bench roles and application evidence on isolated loopback
+        if: matrix.platform == 'amd64'
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          uv run --locked --all-packages python scripts/check_phase75_bench.py \
+            --python "$dest/offline/current/bin/python" --bundle "$dest/pi-amd64" \
+            --output "$dest/phase75-loopback.json"
       - name: Build and run both thin deployment images
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
@@ -160,4 +168,5 @@ jobs:
             ${{ runner.temp }}/ofn-edge/candidate-cloud.jsonl
             ${{ runner.temp }}/ofn-edge/candidate-cloud.md
             ${{ runner.temp }}/ofn-edge/candidate-import.json
+            ${{ runner.temp }}/ofn-edge/phase75-loopback.json
             ${{ runner.temp }}/ofn-edge/pi-${{ matrix.platform }}/

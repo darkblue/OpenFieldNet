@@ -19,9 +19,8 @@ from uuid import UUID, uuid4
 
 # Keep exclusive, hashed offline bundles free of interpreter cache files.
 sys.dont_write_bytecode = True
-from ofn_protocol.bench import MAX_REPORT_BYTES, BenchReport
-
 from edge_install import package_identity, verify, verify_receipt, wheel_versions
+from ofn_protocol.bench import MAX_REPORT_BYTES, BenchReport
 from phase74_lan import run
 
 ROLES = {
@@ -50,7 +49,7 @@ def model_name() -> str:
         return "UNKNOWN"
 
 
-def settings(path: Path, role: str) -> dict:
+def settings(path: Path, role: str, physical_lan: bool) -> dict:
     with path.open("rb") as file:
         config = tomllib.load(file)
     identity, direction, expected = ROLES[role]
@@ -73,8 +72,13 @@ def settings(path: Path, role: str) -> dict:
     ):
         raise ValueError("invalid plan schema, transport, port, host or interface")
     addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    if not addresses or not all(private_ip(item[4][0]) for item in addresses):
-        raise ValueError("the target must resolve exclusively to private IPv4 LAN addresses")
+    software_loopback = not physical_lan and interface == "lo" and all(
+        ipaddress.ip_address(item[4][0]).is_loopback for item in addresses
+    )
+    if not addresses or (
+        not software_loopback and not all(private_ip(item[4][0]) for item in addresses)
+    ):
+        raise ValueError("use private IPv4 LAN addresses or the synthetic loopback interface")
     duration = config["publish_seconds"]
     receive = config["receive_seconds"]
     hz = config["hz"]
@@ -263,7 +267,7 @@ def main() -> int:
             return 0
         if not all((args.plan, args.role, args.bundle, args.certs, args.state)):
             cli.error("preflight and run require --plan, --role, --bundle, --certs and --state")
-        plan = settings(args.plan, args.role)
+        plan = settings(args.plan, args.role, args.physical_lan)
         build = preflight(args, plan)
         if args.action == "preflight":
             print(json.dumps({"status": "PASS", "build": build, "role": args.role}))

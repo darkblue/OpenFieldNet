@@ -1,0 +1,48 @@
+name: Phase 7.5 sustained PostgreSQL history
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase-07-5-postgres.yml'
+      - 'scripts/check_postgres_batches.py'
+permissions: {contents: read}
+jobs:
+  sustained:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: isolated-ci-only
+          POSTGRES_DB: lab
+        options: >-
+          --health-cmd "pg_isready -U lab -d lab"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+        ports: ['5432/tcp']
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v7
+        with: {version: '0.13.9'}
+      - name: Test ten minutes of synthetic observations, then restart the database
+        env:
+          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab
+          OFN_POSTGRES_SECONDS: '600'
+        run: |
+          uv sync --locked --all-packages
+          OFN_POSTGRES_TRIAL=sustain uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/phase75-postgres.json"
+          service="${{ job.services.postgres.id }}"
+          docker restart "$service"
+          port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$service")
+          export DATABASE_URL="postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:$port/lab"
+          OFN_POSTGRES_TRIAL=sustain-reopen uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/phase75-postgres-reopen.json"
+          jq -e '.execution == "PASS" and .acceptance == "PASS"' "$RUNNER_TEMP/phase75-postgres.json"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: postgres-history-sustain
+          path: ${{ runner.temp }}/phase75-postgres*.json
+          if-no-files-found: warn

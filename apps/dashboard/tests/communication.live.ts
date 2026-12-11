@@ -238,7 +238,7 @@ test("an operator imports real archive bytes and opens an unsynchronized bench t
     connection_events: [{ at, ready: true }],
     metrics: { offered: 1, accepted_by_adapter: 1, cpu_seconds: 0.01 },
   };
-  await page.getByLabel("台架报告").setInputFiles({
+  await page.getByLabel("台架报告", { exact: true }).setInputFiles({
     name: "bench-browser.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(report)),
