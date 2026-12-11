@@ -476,3 +476,107 @@ def test_uvc_queries_open_only_readonly(monkeypatch):
             ],
         }
     ]
+
+
+def test_probe_reports_live_logical_timeout_and_worker_shutdown():
+    from logging import getLogger
+    from threading import Event
+
+    from ofn_edge.diagnostic_probe import DiagnosticProbe
+
+    entered = Event()
+    unstick = Event()
+    invocations = []
+
+    def blocked():
+        invocations.append(1)
+        entered.set()
+        unstick.wait(2)
+        return {"state": "AVAILABLE"}
+
+    probe = DiagnosticProbe(
+        "stalled", blocked, interval=0.05, deadline=0.02, log=getLogger(__name__)
+    )
+    probe.thread.start()
+    try:
+        assert entered.wait(1)
+        limit = time.monotonic() + 1
+        while time.monotonic() < limit and probe.view().get("diagnostic_event") != "PROBE_TIMEOUT":
+            time.sleep(0.005)
+        assert probe.view()["in_flight"] is True
+        result = probe.finish(0.02)
+        assert result["diagnostic_event"] == "WORKER_SHUTDOWN_FAILURE"
+        assert result["worker_alive"] is True
+        assert len(invocations) == 1
+    finally:
+        unstick.set()
+        probe.thread.join(1)
+
+
+def test_probe_classifies_return_exception_unavailable_and_stale(monkeypatch):
+    from logging import getLogger
+
+    from ofn_edge import diagnostic_probe
+
+    class Clock:
+        monotonic = staticmethod(lambda: 10.0)
+
+    monkeypatch.setattr(diagnostic_probe, "time", Clock)
+
+    def run_once(sample):
+        probe = diagnostic_probe.DiagnosticProbe(
+            "test", sample, interval=1, deadline=0.5, log=getLogger(__name__)
+        )
+        original = probe.sample
+
+        def wrapper():
+            try:
+                return original()
+            finally:
+                probe.stop.set()
+
+        probe.sample = wrapper
+        probe.run()
+        return probe
+
+    def errors():
+        raise ValueError("fixture")
+
+    assert run_once(errors).view()["diagnostic_event"] == "PROVIDER_EXCEPTION"
+    assert (
+        run_once(lambda: {"state": "NOT_AVAILABLE"}).view()["diagnostic_event"]
+        == "PROVIDER_UNAVAILABLE"
+    )
+
+    def slow():
+        Clock.monotonic = staticmethod(lambda: 11.0)
+        return {"state": "AVAILABLE"}
+
+    assert run_once(slow).view()["in_flight"] is False
+    healthy = run_once(lambda: {"state": "AVAILABLE"})
+    assert healthy.view()["last_valid_at"]
+    Clock.monotonic = staticmethod(lambda: 13.0)
+    assert healthy.view()["diagnostic_event"] == "PROBE_STALE"
+
+
+def test_readonly_uvc_reports_device_loss_and_reenumeration(monkeypatch):
+    import errno
+    import fcntl
+    import struct
+
+    from ofn_edge.uvc import inspect
+
+    def unplugged(fd, request, data):
+        raise OSError(errno.ENODEV, "fixture unplugged")
+
+    monkeypatch.setattr(fcntl, "ioctl", unplugged)
+    assert inspect(Path("/dev/null"))["reason"] == "device_disconnected"
+
+    def reinserted(fd, request, data):
+        if request & 0xFF != 2 or struct.unpack_from("=I", data)[0]:
+            raise OSError(errno.EINVAL, "no more formats")
+        struct.pack_into("=I", data, 44, int.from_bytes(b"YUYV", "little"))
+
+    monkeypatch.setattr(fcntl, "ioctl", reinserted)
+    restored = inspect(Path("/dev/null"))
+    assert restored["state"] == "AVAILABLE" and restored["formats"][0]["fourcc"] == "YUYV"

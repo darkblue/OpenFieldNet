@@ -343,7 +343,14 @@ class Runtime:
             "diagnostic_observations": {
                 "hardware": {
                     key: hardware.get(key)
-                    for key in ("state", "observed_at", "last_valid_at", "reason")
+                    for key in (
+                        "state",
+                        "observed_at",
+                        "last_valid_at",
+                        "reason",
+                        "diagnostic_event",
+                        "in_flight",
+                    )
                 },
                 "center_https": center,
                 "history": history,
@@ -403,9 +410,13 @@ class Runtime:
             self.refresh_archive(force=True)
             self.log.info("runtime_stopped %s", self.id.node_id)
             shutdown = time.monotonic() + 0.25
+            shutdown_failures = {}
             for probe in probes:
-                if probe.thread.ident is not None:
-                    probe.thread.join(max(0, shutdown - time.monotonic()))
+                final = probe.finish(max(0, shutdown - time.monotonic()))
+                if final.get("diagnostic_event") == "WORKER_SHUTDOWN_FAILURE":
+                    shutdown_failures[probe.name] = final
+            if shutdown_failures and self.view:
+                self.view["diagnostic_shutdown_failures"] = shutdown_failures
             self.journal.close()
             self.log.removeHandler(self.log_file)
             self.log_file.close()

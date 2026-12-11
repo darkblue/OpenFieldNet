@@ -5,8 +5,16 @@ if [ "$#" -ne 1 ]; then
   echo "usage: sh scripts/edge_bundle.sh OUTPUT_DIRECTORY" >&2
   exit 2
 fi
+if [ -n "$(git status --porcelain --untracked-files=normal -- uv.lock pyproject.toml LICENSE NOTICE   packages/edge packages/mavlink packages/protocol packages/transport scripts/edge_bundle.sh   scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py   configs/edge/raspberry-pi deployments/systemd docs/deployment/raspberry-pi.md   docs/deployment/phase-07-hardware-bench.md docs/deployment/raspberry-pi-quickstart.zh-CN.md)" ]; then
+  echo "Commit candidate source inputs before attributing the wheelhouse to a Git commit" >&2
+  exit 2
+fi
 output=$1
 mkdir -p "$output"
+if [ -n "$(ls -A "$output")" ]; then
+  echo "Bundle output directory must be empty" >&2
+  exit 2
+fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 for package in ofn-edge ofn-mavlink ofn-protocol ofn-transport; do
@@ -18,13 +26,21 @@ uv export --locked --package ofn-transport --extra zenoh --no-dev --no-emit-work
 for requirement in edge station zenoh; do
   python -m pip download --require-hashes --only-binary=:all: --dest "$output" -r "$scratch/$requirement.txt"
 done
-(
-  cd "$output"
-  sha256sum ./*.whl > SHA256SUMS
-)
 {
   uname -srm
   python --version
   uv --version
 } > "$output/environment.txt"
-python scripts/edge_install.py manifest --bundle "$output" --commit "$(git rev-parse HEAD)"
+mkdir -p "$output/scripts" "$output/configs/edge" "$output/deployments" "$output/docs"
+cp LICENSE NOTICE "$output/"
+cp scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py "$output/scripts/"
+cp -r configs/edge/raspberry-pi "$output/configs/edge/"
+cp -r deployments/systemd "$output/deployments/"
+cp docs/deployment/raspberry-pi.md docs/deployment/phase-07-hardware-bench.md \
+  docs/deployment/raspberry-pi-quickstart.zh-CN.md "$output/docs/"
+if [ -n "${GITHUB_RUN_ID:-}" ]; then
+  set -- --build-id "gha-$GITHUB_RUN_ID.${GITHUB_RUN_ATTEMPT:-1}"
+else
+  set --
+fi
+python -B scripts/edge_install.py manifest --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"
