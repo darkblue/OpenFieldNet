@@ -1,0 +1,17 @@
+schema_version = 1
+experiment = "00000000-0000-0000-0000-000000000000" # Replace before distributing.
+host = "ofn-lab.lan"
+transport = "mqtt"
+port = 8883
+publish_seconds = 30
+receive_seconds = 90
+hz = 10
+
+[nodes.publisher]
+interface = "eth0"
+
+[nodes.receiver-a]
+interface = "eth0"
+
+[nodes.receiver-b]
+interface = "eth0"

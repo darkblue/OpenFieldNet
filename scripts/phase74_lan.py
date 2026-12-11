@@ -64,6 +64,13 @@ def payload(frame: Frame, key: str, experiment: str) -> dict | None:
         return None
 
 
+def sequence_map(sequences) -> str:
+    bits = bytearray(7500)
+    for sequence in sequences:
+        bits[sequence // 8] |= 1 << (sequence % 8)
+    return bits.hex()
+
+
 def receive_samples(db, queue: Queue, seconds: int, key: str, experiment: str) -> dict:
     db.executescript("""
         PRAGMA journal_mode=WAL;
@@ -76,38 +83,52 @@ def receive_samples(db, queue: Queue, seconds: int, key: str, experiment: str) -
     receiving_sessions: set[str] = set()
     started = time.monotonic()
     last = None
+    # Commit a batch, then advance counters. Capture time remains the callback time.
     while time.monotonic() < end:
         try:
             frame, observed = queue.get(timeout=max(0.001, min(0.3, end - time.monotonic())))
         except Empty:
             continue
-        row = payload(frame, key, experiment)
-        if row is None:
-            counts["invalid"] += 1
-            continue
-        session, seq = row["source_session"], row["sequence"]
-        receiving_sessions.add(session)
+        batch = [(frame, observed)]
+        for _ in range(31):
+            try:
+                batch.append(queue.get_nowait())
+            except Empty:
+                break
         with db:
-            fresh = db.execute(
-                "INSERT OR IGNORE INTO originals VALUES(?,?)", (session, seq)
-            ).rowcount
-            db.execute(
-                "INSERT INTO receives VALUES(?,?,?,?,?)",
-                (
-                    str(uuid4()),
-                    session,
-                    seq,
-                    frame.received_at.isoformat(),
-                    json.dumps(row),
-                ),
-            )
-        counts["received"] += 1
-        counts["duplicate"] += not fresh
-        if fresh:
-            counts["reordered"] += seq < latest.get(session, -1)
-            latest[session] = max(seq, latest.get(session, seq))
-        last = observed
+            for frame, observed in batch:
+                row = payload(frame, key, experiment)
+                if row is None:
+                    counts["invalid"] += 1
+                    continue
+                session, seq = row["source_session"], row["sequence"]
+                receiving_sessions.add(session)
+                fresh = db.execute(
+                    "INSERT OR IGNORE INTO originals VALUES(?,?)", (session, seq)
+                ).rowcount
+                db.execute(
+                    "INSERT INTO receives VALUES(?,?,?,?,?)",
+                    (str(uuid4()), session, seq, frame.received_at.isoformat(), json.dumps(row)),
+                )
+                counts["received"] += 1
+                counts["duplicate"] += not fresh
+                if fresh:
+                    counts["reordered"] += seq < latest.get(session, -1)
+                    latest[session] = max(seq, latest.get(session, seq))
+                last = observed
+    source_session = next(iter(receiving_sessions)) if len(receiving_sessions) == 1 else None
     return counts | {
+        "source_session": source_session,
+        "persisted_sequences": (
+            sequence_map(
+                seq
+                for (seq,) in db.execute(
+                    "SELECT seq FROM originals WHERE session=?", (source_session,)
+                )
+            )
+            if source_session is not None
+            else None
+        ),
         "source_sessions": len(receiving_sessions),
         "last_local_receive_s": None if last is None else max(0, last - started),
         "queue_remaining_at_stop": queue.qsize(),
@@ -167,7 +188,7 @@ def run(args: argparse.Namespace) -> dict:
             session = str(uuid4())
             schedule = time.monotonic()
             offered = args.hz * args.seconds
-            accepted = 0
+            accepted = []
             for sequence in range(offered):
                 time.sleep(max(0, schedule + sequence / args.hz - time.monotonic()))
                 data = {
@@ -178,10 +199,12 @@ def run(args: argparse.Namespace) -> dict:
                     "generated_utc": datetime.now(UTC).isoformat(),
                     "temperature_c": 20 + (sequence % 30) / 10,
                 }
-                accepted += protocol.publish(key, json.dumps(data).encode())
+                if protocol.publish(key, json.dumps(data).encode()):
+                    accepted.append(sequence)
             results = {
                 "offered": offered,
-                "accepted_by_adapter": accepted,
+                "accepted_by_adapter": len(accepted),
+                "accepted_sequences": sequence_map(accepted),
                 "source_session": session,
             }
         else:
@@ -189,6 +212,7 @@ def run(args: argparse.Namespace) -> dict:
                 results = receive_samples(db, queue, args.seconds, key, experiment)
                 wal = args.database.with_name(args.database.name + "-wal")
                 results.update(
+                    sqlite_integrity=db.execute("PRAGMA integrity_check(1)").fetchone()[0] == "ok",
                     sqlite_bytes=args.database.stat().st_size,
                     wal_bytes=wal.stat().st_size if wal.exists() else 0,
                 )
@@ -204,6 +228,7 @@ def run(args: argparse.Namespace) -> dict:
         "architecture": platform.machine(),
         "platform": platform.platform(),
         "started_at": clock.isoformat(),
+        "ended_at": datetime.now(UTC).isoformat(),
         "seconds": time.monotonic() - start,
         "configured_sampling_seconds": args.seconds,
         "cpu_seconds": time.process_time() - cpu,

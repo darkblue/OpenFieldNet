@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Phase 7.5
+
+Phase 7.5 adds three-Pi bench roles, an authenticated evidence archive, and separate CI workload gates. See the [Chinese integrated bench runbook](docs/deployment/phase-07-5-integrated-bench.zh-CN.md) and [evidence design](docs/architecture/physical-bench-evidence.md).
+
 A cloud-first observability and simulation platform for civilian survey robotics. Follow three simulated aircraft, two fixed stations and one mobile station on an offline, synthetic MapLibre map. All six publish live MQTT 5 telemetry under separate certificate identities. Viewers observe all sources. Authorized operators can change a selected virtual patrol and run fault drills.
 
 [中文说明](README.zh-CN.md) · [Architecture](docs/architecture/overview.md) · [Protocol](docs/protocol/v1.md) · [Verification](docs/verification.md)

@@ -14,6 +14,10 @@ on:
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
       - 'scripts/edge_*'
+      - 'scripts/phase75_bench.py'
+      - 'scripts/phase74_lan.py'
+      - 'configs/bench/**'
+      - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
       - 'deployments/systemd/ofn-edge*.service'
       - 'tests/integration/test_edge*'
       - 'uv.lock'
@@ -107,7 +111,7 @@ jobs:
           sh scripts/edge_bundle.sh "$bundle"
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
-            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.2" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.5" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           installer="$bundle/scripts/edge_install.py"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$bundle" --features zenoh
           "$dest/offline/current/bin/python" -I -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
@@ -115,7 +119,7 @@ jobs:
           test "$("$program" --version)" = 0.1.0
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
-          python3 -B "$installer" manifest --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
+          python3 -B "$installer" manifest --stage 7.5 --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback

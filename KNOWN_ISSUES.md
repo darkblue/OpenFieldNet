@@ -1,5 +1,9 @@
 # Known issues
 
+## Phase 7.5
+
+Phase 7.5 physical LAN, 24/72-hour workloads, actual USB camera, Xbox 1708, and Mission Planner GUI remain pending the associated reports. The recorded TCP connection sample is a transport diagnostic. Protocol RTT, one-way latency, and physical network loss rate remain unknown.
+
 - A bounded batching update cleared queue overflow in short 100-node MQTT/SQLite trials at 2 and 5 Hz per device. Persistent PostgreSQL load and long-duration saturation are still unmeasured. See the [throughput report](docs/reviews/telemetry-throughput.md).
 - Distributed wall clocks have no validated synchronization bound. Live network view reports center-local reception age and labels source capture age as an estimate. Live RTT, one-way delay and true packet-loss rate require active probes and independent sender counters.
 - Experiment history retains the last 40 runs. The controller has one active experiment and runs on demand. It does not run multiple background experiments, allocate resources per user or cancel long virtual missions. Its exported packet trace is a bounded sample rather than a full capture.

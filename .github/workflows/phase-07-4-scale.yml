@@ -1,14 +1,25 @@
-name: Phase 7.4 extended MQTT workload
+name: Phase 7.5 MQTT workload and acceptance
 on:
   workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Synthetic sample duration'
+        type: choice
+        default: '60'
+        options: ['60', '600']
   push:
     paths:
       - '.github/workflows/phase-07-4-scale.yml'
+      - 'scripts/check_load_acceptance.py'
 permissions: {contents: read}
 jobs:
   scale:
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: ${{ fromJSON(github.event_name == 'push' && '[60,600]' || '[60]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v6
@@ -16,14 +27,20 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - run: uv sync --locked --all-packages
-      - name: Measure 100 synthetic sources for 60 seconds on an isolated TLS broker
+      - name: Measure 100 synthetic sources on an isolated TLS broker
         env:
           OFN_GIT_COMMIT: ${{ github.sha }}
+          SECONDS_TO_SAMPLE: ${{ inputs.seconds || matrix.seconds }}
         run: |
-          uv run --locked --all-packages python scripts/benchmark_matrix.py --nodes 100 --rate 2 --seconds 60 --output "$RUNNER_TEMP/phase-07-4-mqtt-100.json"
-          jq -c '.trials[] | {nodes,duration_s,original_offers,stored_unique,missing_original_fraction,center_receive_to_commit_ms,projection_reopen_matches}' "$RUNNER_TEMP/phase-07-4-mqtt-100.json"
+          uv run --locked --all-packages python scripts/benchmark_matrix.py --nodes 100 --rate 2 --seconds "$SECONDS_TO_SAMPLE" --output "$RUNNER_TEMP/mqtt-100.json"
+          jq -c '.trials[] | {nodes,duration_s,original_offers,stored_unique,missing_original_fraction,center_receive_to_commit_ms,projection_reopen_matches}' "$RUNNER_TEMP/mqtt-100.json"
+      - name: Grade measured persistence and latency
+        env:
+          SECONDS_TO_SAMPLE: ${{ inputs.seconds || matrix.seconds }}
+        run: python scripts/check_load_acceptance.py "$RUNNER_TEMP/mqtt-100.json" --seconds "$SECONDS_TO_SAMPLE" --output "$RUNNER_TEMP/mqtt-100-acceptance.json"
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: phase-07-4-mqtt-100
-          path: ${{ runner.temp }}/phase-07-4-mqtt-100.json
-          if-no-files-found: error
+          name: mqtt-100-evidence-${{ inputs.seconds || matrix.seconds }}
+          path: ${{ runner.temp }}/mqtt-100*.json
+          if-no-files-found: warn

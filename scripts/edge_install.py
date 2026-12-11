@@ -58,7 +58,9 @@ def wheel_versions(files: dict) -> dict[str, str]:
     return versions
 
 
-def manifest(bundle: Path, commit: str, build_id: str | None = None) -> dict:
+def manifest(
+    bundle: Path, commit: str, build_id: str | None = None, stage: str = "7.2"
+) -> dict:
     if not GIT_OBJECT_ID.fullmatch(commit):
         raise ValueError("Bundle manifest requires a full Git commit SHA")
     build_id = build_id or datetime.now(UTC).strftime("local-%Y%m%dT%H%M%S%fZ")
@@ -70,7 +72,7 @@ def manifest(bundle: Path, commit: str, build_id: str | None = None) -> dict:
         raise ValueError("Expected exactly one core wheel in the bundle")
     document = {
         "schema": 2,
-        "stage": "7.2",
+        "stage": stage,
         "git_commit": commit,
         "build_id": build_id,
         "version": edge[0].split("-")[1],
@@ -113,7 +115,7 @@ def verify(bundle: Path) -> dict:
     files = document["files"]
     if document["schema"] == 2:
         if (
-            document.get("stage") != "7.2"
+            document.get("stage") not in {"7.2", "7.5"}
             or not BUILD_ID.fullmatch(document.get("build_id", ""))
             or not re.fullmatch(r"3\.12\.[0-9]+", document.get("build_python", ""))
         ):
@@ -504,6 +506,7 @@ def main() -> int:
     creating.add_argument("--bundle", type=Path, required=True)
     creating.add_argument("--commit", required=True)
     creating.add_argument("--build-id")
+    creating.add_argument("--stage", choices=("7.2", "7.5"), default="7.2")
     for action in ("rollback", "status", "uninstall"):
         commands.add_parser(action)
     args = cli.parse_args()
@@ -514,7 +517,7 @@ def main() -> int:
             print(json.dumps(verify(args.bundle), indent=2))
             return 0
         if args.action == "manifest":
-            manifest(args.bundle, args.commit, args.build_id)
+            manifest(args.bundle, args.commit, args.build_id, args.stage)
             return 0
         if args.action == "preflight":
             report = preflight(args.config, args.bundle, args.storage, args.program)
