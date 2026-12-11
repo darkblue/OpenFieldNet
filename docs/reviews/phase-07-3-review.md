@@ -28,12 +28,16 @@
 
 | 验证 | 实际证据 |
 | --- | --- |
-| 默认云端 | MQTT、PostgreSQL 持久化与重启、Chromium 回放、原生 ARM64 中心镜像。 [PR 检查](https://github.com/darkblue/OpenFieldNet/actions/runs/48761804275) |
+| 默认云端 | MQTT、PostgreSQL 持久化与重启、Chromium 回放、原生 ARM64 中心镜像。 [PR 检查](https://github.com/darkblue/OpenFieldNet/actions/runs/48762808353) |
 | 原生 Linux 边缘 | AMD64 与 ARM64 构建、离线安装和树莓派工具回归。 [边缘工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761676298) |
 | ArduCopter SITL | 解析并投影运行中产生的 DataFlash 与 MAVProxy TLog。 [集成工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677084) · [DataFlash/TLog 样例](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677084/artifacts/16510203341) |
 | PX4 SIH | 解析并投影运行中产生的 ULog 与 MAVProxy TLog。 [集成工作流](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677062) · [ULog/TLog 样例](https://github.com/darkblue/OpenFieldNet/actions/runs/48761677062/artifacts/16511137747) |
 
 GitHub Actions 保存用于测试的原始文件及解析摘要。Actions 样例受产物保留期限制。仓库自带可重复播放的 WebM 与 TLog 样例。
+
+## 日志容量实测
+
+在 x86_64 云端开发机、Python 3.12.14 上，用独立解析子进程测试一份 8 MiB 合成 JSON 日志。输入包含 22,000 条位置样本，使用 JSON 尾部空白填充到字节上限。单次解析耗时 0.580 秒，解析子进程峰值 RSS 57,556 KiB，生成 4,493,954 字节的报告并保留 20,000 点。自动化测试确认超过 8 MiB 的 HTTP 上传被拒绝。保留现有配额，并为回放响应提供分页和降采样。该次结果适用于此 JSON 样例，ULog、DataFlash、并发上传及长录像的容量需要单独量测。
 
 ## 三维评估
 
