@@ -65,9 +65,7 @@ class Metrics(StrictModel):
     peak_rss_kib: Count | None = None
     temperature_c_before: list[float] = Field(default_factory=list, max_length=32)
     temperature_c_after: list[float] = Field(default_factory=list, max_length=32)
-    tcp_connect_ms: list[Annotated[float, Field(ge=0)]] = Field(
-        default_factory=list, max_length=3
-    )
+    tcp_connect_ms: list[Annotated[float, Field(ge=0)]] = Field(default_factory=list, max_length=3)
     interface_bytes_delta: dict[Literal["rx", "tx"], Count] | None = None
     disk_free_bytes: Count | None = None
 
@@ -161,7 +159,8 @@ def correlate(reports: list[dict]) -> dict:
             and publisher["status"] == receiver["status"] == "OBSERVED"
             and publisher["source"] == receiver["source"]
             and publisher["transport"] == receiver["transport"]
-            and publisher["build"] == receiver["build"]
+            and publisher["build"]["git_commit"] == receiver["build"]["git_commit"]
+            and publisher["build"]["build_id"] == receiver["build"]["build_id"]
             and publisher["source_session"] == receiver["source_session"]
             and publisher["node"] != receiver["node"]
             and publisher["sequence_map"] is not None
@@ -177,13 +176,33 @@ def correlate(reports: list[dict]) -> dict:
                 status="CORRELATED_LEDGER",
             )
         comparisons.append(result)
+    correlated_ledger = len(comparisons) == 2 and all(
+        item["status"] == "CORRELATED_LEDGER" for item in comparisons
+    )
+    good_counts = correlated_ledger and all(
+        item["accepted_absent_from_ledger"] == item["persisted_outside_accepted"] == 0
+        for item in comparisons
+    )
+    blocked = any(item["status"] != "OBSERVED" for item in reports)
+    failed = any(
+        item["metrics"]["sqlite_integrity"] is False
+        or (item["metrics"]["queue_overflow"] or 0) > 0
+        or (item["metrics"]["queue_remaining_at_stop"] or 0) > 0
+        or (item["metrics"]["invalid"] or 0) > 0
+        for item in reports
+    )
+    execution = "BLOCKED" if blocked else "PASS" if correlated_ledger else "NOT_RUN"
+    acceptance = "FAIL" if failed else "BLOCKED"
+    if good_counts and not failed and publisher:
+        published = publisher["metrics"]["accepted_by_adapter"] == publisher["metrics"]["offered"]
+        acceptance = "PASS" if published else "FAIL"
+    elif correlated_ledger:
+        acceptance = "FAIL"
     return {
+        "execution": execution,
+        "acceptance": acceptance,
         "comparisons": comparisons,
-        "status": (
-            "CORRELATED_LEDGER"
-            if len(comparisons) == 2 and all(r["status"] == "CORRELATED_LEDGER" for r in comparisons)
-            else "UNKNOWN"
-        ),
+        "status": "CORRELATED_LEDGER" if correlated_ledger else "UNKNOWN",
         "one_way_delay_ms": None,
         "protocol_rtt_ms": None,
         "network_loss_rate": None,
@@ -236,7 +255,10 @@ def experiment_ids(root: Path) -> list[str]:
     if not (root / "reports.sqlite").is_file():
         return []
     with closing(connect(root)) as db:
-        return [item[0] for item in db.execute("SELECT DISTINCT experiment FROM reports ORDER BY experiment")]
+        return [
+            item[0]
+            for item in db.execute("SELECT DISTINCT experiment FROM reports ORDER BY experiment")
+        ]
 
 
 def experiment(root: Path, identifier: UUID) -> dict:
@@ -280,7 +302,9 @@ def tracks(root: Path, identifier: UUID) -> list[dict]:
                 at=report["ended_at"],
             )
         )
-        result.append(track(f"bench-{node}", "communication", node, "utc", report["source"], records))
+        result.append(
+            track(f"bench-{node}", "communication", node, "utc", report["source"], records)
+        )
     return result
 
 

@@ -83,6 +83,9 @@ def trial(root: Path, transport: str, certs: Path, port: int, experiment: str) -
         for row in reports:
             assert row["received"] == 20 and row["duplicate"] == 0 and row["source_sessions"] == 1
             assert row["one_way_delay_ms"] is None and row["sqlite_bytes"] > 0
+            assert row["sqlite_integrity"] is True
+            assert row["source_session"] == sent["source_session"]
+            assert row["persisted_sequences"] == sent["accepted_sequences"]
     return {"publisher": sent, "stations": reports}
 
 

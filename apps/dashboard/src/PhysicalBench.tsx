@@ -24,6 +24,8 @@ type Bench = {
   experiment: string;
   correlation: {
     status: string;
+    execution: string;
+    acceptance: string;
     comparisons: {
       node: string;
       accepted_absent_from_ledger: number | null;
@@ -136,7 +138,7 @@ export function PhysicalBench({
       {report && counts && (
         <>
           <p>{report.source} · {report.status} · {report.transport.toUpperCase()} · {report.device_model}</p>
-          <p>{report.system_version} · {report.interface ?? "未知接口"} · {report.seconds.toFixed(1)} s · 关联 {evidence?.correlation.status}</p>
+          <p>{report.system_version} · {report.interface ?? "未知接口"} · {report.seconds.toFixed(1)} s · 关联 {evidence?.correlation.status} · 账本验收 {evidence?.correlation.acceptance}</p>
           <p><time>{report.started_at}</time> 至 <time>{report.ended_at}</time> · 节点会话 {report.node_session}</p>
           <dl>
             {Object.entries({

@@ -58,9 +58,7 @@ def wheel_versions(files: dict) -> dict[str, str]:
     return versions
 
 
-def manifest(
-    bundle: Path, commit: str, build_id: str | None = None, stage: str = "7.2"
-) -> dict:
+def manifest(bundle: Path, commit: str, build_id: str | None = None, stage: str = "7.2") -> dict:
     if not GIT_OBJECT_ID.fullmatch(commit):
         raise ValueError("Bundle manifest requires a full Git commit SHA")
     build_id = build_id or datetime.now(UTC).strftime("local-%Y%m%dT%H%M%S%fZ")

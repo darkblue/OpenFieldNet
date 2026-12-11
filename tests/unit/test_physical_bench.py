@@ -40,7 +40,12 @@ def make_report(experiment, session, role, bits):
         "metrics": (
             {"offered": 3, "accepted_by_adapter": bits.bit_count()}
             if role == "publisher"
-            else {"received": bits.bit_count() + 1, "duplicate": 1, "reordered": 0, "sqlite_integrity": True}
+            else {
+                "received": bits.bit_count() + 1,
+                "duplicate": 1,
+                "reordered": 0,
+                "sqlite_integrity": True,
+            }
         ),
     }
 
@@ -65,7 +70,10 @@ def test_immutable_import_identity_correlation_and_replay(tmp_path):
     assert client.post(route, json=publisher, headers=operator_header).status_code == 201
     repeated = client.post(route, json=publisher, headers=operator_header)
     assert repeated.json()["duplicate"] is True
-    assert client.post(route, json=publisher | {"seconds": 2}, headers=operator_header).status_code == 409
+    assert (
+        client.post(route, json=publisher | {"seconds": 2}, headers=operator_header).status_code
+        == 409
+    )
     invalid = receiver_a | {"source": "PHYSICAL_LAN_SYNTHETIC_PAYLOAD"}
     assert client.post(route, json=invalid, headers=operator_header).status_code == 422
     receiver_a["metrics"]["sqlite_integrity"] = False
@@ -86,7 +94,9 @@ def test_immutable_import_identity_correlation_and_replay(tmp_path):
     )
     assert len(replay["tracks"]) == 3
     assert all(track["alignment"] == "unrelated" for track in replay["tracks"])
-    assert all(sample["timeline_s"] is None for track in replay["tracks"] for sample in track["rows"])
+    assert all(
+        sample["timeline_s"] is None for track in replay["tracks"] for sample in track["rows"]
+    )
 
 
 def test_sequence_correlation_keeps_original_counts(tmp_path):

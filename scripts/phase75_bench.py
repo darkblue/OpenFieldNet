@@ -160,9 +160,21 @@ def capture(args, plan: dict, build: dict) -> dict:
     print(f"Running {requested_role} in {folder}", flush=True)
     data = run(args)
     keys = (
-        "offered", "accepted_by_adapter", "received", "duplicate", "reordered", "invalid",
-        "queue_overflow", "queue_remaining_at_stop", "sqlite_integrity", "sqlite_bytes",
-        "wal_bytes", "cpu_seconds", "peak_rss_kib", "temperature_c_before", "temperature_c_after",
+        "offered",
+        "accepted_by_adapter",
+        "received",
+        "duplicate",
+        "reordered",
+        "invalid",
+        "queue_overflow",
+        "queue_remaining_at_stop",
+        "sqlite_integrity",
+        "sqlite_bytes",
+        "wal_bytes",
+        "cpu_seconds",
+        "peak_rss_kib",
+        "temperature_c_before",
+        "temperature_c_after",
         "interface_bytes_delta",
     )
     metrics = {key: data[key] for key in keys if key in data}
@@ -194,7 +206,8 @@ def capture(args, plan: dict, build: dict) -> dict:
         "seconds": data.get("seconds", time.monotonic() - start_mono),
         "sequence_map": data.get("accepted_sequences", data.get("persisted_sequences")),
         "connection_events": data.get("connection_events", []),
-        "metrics": metrics | {
+        "metrics": metrics
+        | {
             "tcp_connect_ms": tcp,
             "disk_free_bytes": shutil.disk_usage(folder).free,
         },

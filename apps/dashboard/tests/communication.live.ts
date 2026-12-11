@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 
@@ -193,4 +194,61 @@ test("record local browser display timing with and without event-loop workload",
   );
   expect(samples).toHaveLength(6);
   expect(samples.every((row) => row.interaction_ms > 0)).toBe(true);
+});
+
+
+test("an operator imports real archive bytes and opens an unsynchronized bench track", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(process.env.OFN_OPERATOR_TOKEN!);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await page.getByRole("button", { name: "Communication Quality", exact: true }).click();
+  await page.getByLabel("证据视图").selectOption("bench");
+  const experiment = randomUUID();
+  const at = "2026-12-11T00:00:00Z";
+  const report = {
+    schema_version: 1,
+    experiment,
+    node: "bench-pub",
+    node_session: randomUUID(),
+    role: "publisher",
+    transport: "mqtt",
+    source_session: randomUUID(),
+    source: "SYNTHETIC_SOFTWARE_ONLY",
+    status: "OBSERVED",
+    payload: "synthetic-temperature",
+    clock_quality: "UNVERIFIED_ACROSS_NODES",
+    device_model: "UNKNOWN",
+    system_version: "Linux browser regression",
+    interface: "eth0",
+    build: {
+      git_commit: "1".repeat(40),
+      manifest_sha256: "2".repeat(64),
+      build_id: "chromium-test",
+      architecture: "x86_64",
+      python: "3.12.0",
+      software_version: "0.1.0",
+      signature: "UNSIGNED",
+    },
+    started_at: at,
+    ended_at: at,
+    seconds: 0.1,
+    sequence_map: "01" + "00".repeat(7499),
+    connection_events: [{ at, ready: true }],
+    metrics: { offered: 1, accepted_by_adapter: 1, cpu_seconds: 0.01 },
+  };
+  await page.getByLabel("台架报告").setInputFiles({
+    name: "bench-browser.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(report)),
+  });
+  await page.getByRole("button", { name: "导入报告" }).click();
+  await expect(page.getByText("报告已归档。")).toBeVisible();
+  await expect(page.getByLabel("台架实验")).toHaveValue(experiment);
+  await expect(page.getByText(/SYNTHETIC_SOFTWARE_ONLY · OBSERVED · MQTT/)).toBeVisible();
+  await expect(page.getByText(/账本验收 BLOCKED/)).toBeVisible();
+  await page.getByRole("button", { name: "打开台架回放" }).click();
+  await expect(page.getByLabel("回放来源")).toHaveValue("bench:" + experiment);
+  await expect(page.getByText(/bench-pub · 未同步/)).toBeVisible();
 });

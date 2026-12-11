@@ -79,7 +79,13 @@ def save(
     folder = directory / str(identifier)
     with ARCHIVE_LOCK:
         directory.mkdir(parents=True, exist_ok=True)
-        if sum(path.is_dir() and path.name not in {"media", "bench"} for path in directory.iterdir()) >= MAX_FILES:
+        if (
+            sum(
+                path.is_dir() and path.name not in {"media", "bench"}
+                for path in directory.iterdir()
+            )
+            >= MAX_FILES
+        ):
             raise HTTPException(409, "review_archive_quota")
         folder.mkdir()
     original = folder / "original"

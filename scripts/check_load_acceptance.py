@@ -36,9 +36,17 @@ def grade(report: dict, target_seconds: int) -> dict:
         "original_workload": check(offered, lambda n: type(n) is int and n >= 200 * target_seconds),
         "original_persistence": check(loss, lambda n: nonnegative_at_most(n, 0.01)),
         "center_receive_to_commit_p95": check(p95, lambda n: nonnegative_at_most(n, 1000)),
-        "projection_reopen": check(trial.get("projection_reopen_matches"), lambda value: value is True),
+        "projection_reopen": check(
+            trial.get("projection_reopen_matches"), lambda value: value is True
+        ),
     }
-    status = "FAIL" if "FAIL" in checks.values() else "BLOCKED" if "BLOCKED" in checks.values() else "PASS"
+    status = (
+        "FAIL"
+        if "FAIL" in checks.values()
+        else "BLOCKED"
+        if "BLOCKED" in checks.values()
+        else "PASS"
+    )
     return {
         "execution": "PASS",
         "acceptance": status,
