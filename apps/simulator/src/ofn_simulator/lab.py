@@ -110,10 +110,12 @@ class Lab(HTTPServer):
         ):
             raise ValueError("invalid isolated experiment input")
         records = self.saved.get("controller_inputs", [])
-        data = sample.model_dump(mode="json")
+        data = sample.model_dump(mode="json", exclude_none=True)
         for record in records:
             if record["request_id"] == data["request_id"]:
-                if any(record[key] != value for key, value in data.items()):
+                if {
+                    key: value for key, value in record.items() if key in OperatorStep.model_fields
+                } != data:
                     raise ValueError("conflicting controller request")
                 return record
         if len(records) >= 256:

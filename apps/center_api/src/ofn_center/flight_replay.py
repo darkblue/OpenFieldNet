@@ -449,7 +449,7 @@ def experiment_tracks(report: dict, device: str) -> list[dict]:
         if item["device_id"] == device
     ]
     inputs = [
-        row("controller-step", item, item["feedback"]["time_s"], item["recorded_at"])
+        row("controller-step", item, item["feedback"]["time_s"], item.get("observed_at"))
         for item in report.get("controller_inputs", [])
         if item["device_id"] == device
     ]

@@ -81,6 +81,6 @@ The Raspberry Pi reference profiles, offline ARM64 bundle, and staged diagnostic
 
 ### Simulation input and flight review
 
-Controller Inspector provides browser-local Gamepad diagnostics and explicit virtual steps in the Python experiment lab. Flight Review includes a bundled synchronized map, telemetry, event and video demo. Enable the offline review profile with make review to import logs and approved recordings.
+Controller Inspector detects multiple local controllers, shows sticks and analog triggers for the browser's standard mapping, and displays numbered channels for other mappings. Explicit Python simulation steps can be reviewed as per-connection input curves in Flight Review. The first physical reference is the Xbox Wireless Controller Model 1708. [Windows acceptance guide](docs/deployment/xbox-1708-acceptance.zh-CN.md)
 
-[Flight Review guide (Chinese)](docs/deployment/flight-review.zh-CN.md) · [Evidence and limits](docs/reviews/phase-07-3-review.md)
+Flight Review includes a synchronized map, telemetry, event and video demo. Run make review to enable log and approved recording imports. [Flight Review guide](docs/deployment/flight-review.zh-CN.md) · [Evidence and limits](docs/reviews/phase-07-3-review.md)

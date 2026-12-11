@@ -107,3 +107,5 @@ make sitl
 ### 仿真输入与综合回放
 
 Controller Inspector 提供本地手柄检查和经授权的 Python 虚拟单步。Flight Review 提供合成轨迹、站点历史、事件、曲线和同步录像。使用 make review 启用 ULog、DataFlash、TLog 与授权历史录像的导入工作区。[中文操作手册](docs/deployment/flight-review.zh-CN.md)
+
+Xbox Wireless Controller 1708 是首个物理参考设备。Controller Inspector 支持同时检测多设备、按浏览器标准映射展示双摇杆与模拟扳机，并记录校准范围。归档实验可在 Flight Review 中查看输入曲线。[Windows 实机验收](docs/deployment/xbox-1708-acceptance.zh-CN.md)
