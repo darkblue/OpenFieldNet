@@ -10,6 +10,6 @@ GitHub 显示 PR #12 于 2026-12-11 00:05:43 UTC 合并。合并前的审计提�
 | 参考板 | 已有 Linux 通用配置、systemd 用户单元、只读 GGA 和 V4L2。旧命令未区分本地角色与联网独立站。 | 补齐中文首次安装与分轮采样命令；诊断显式标注来源及可用性。 |
 | 实机证据 | 现有 JSONL 与 Markdown 以本地浏览为主。 | 基于采样重新判定；附属材料仅记录指纹，结构化摘要脱敏。 |
 
-接受条件包括双架构原生离线候选构建、反例回归和可复制 Pi 3B／4B 命令。云环境中无物理板卡或实机材料，物理结果全部为 NOT_RUN。Windows Mission Planner 仍走人工验收。
+变更前在该基线上运行锁定依赖的 pytest，全 75 项通过，已有 Starlette 弃用告警。接受条件包括双架构原生离线候选构建、反例回归和可复制 Pi 3B／4B 命令。云环境中无物理板卡或实机材料，物理结果全部为 NOT_RUN。Windows Mission Planner 仍走人工验收。
 
 [PR #12](https://github.com/darkblue/OpenFieldNet/pull/12) · [Phase 06](phase-06-review.md) · [Phase 7.1](phase-07-1-review.md) · [历史候选](https://github.com/darkblue/OpenFieldNet/actions/runs/48675808859)
