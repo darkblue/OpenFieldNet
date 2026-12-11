@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -110,7 +111,12 @@ class ExperimentArchive:
             ]
 
     def save(
-        self, controller: SimulationController, identifier: UUID, created_at: str, environment: dict
+        self,
+        controller: SimulationController,
+        identifier: UUID,
+        created_at: str,
+        environment: dict,
+        controller_inputs: Sequence[dict] | None = None,
     ) -> dict:
         report = controller.report()
         quality = report["communication"].values()
@@ -121,6 +127,7 @@ class ExperimentArchive:
             recorded_at=stamp(),
             environment=environment,
             scope="SIMULATION",
+            controller_inputs=list(controller_inputs or ()),
             summary={
                 "offered": sum(x["offered_original"] for x in quality),
                 "received_unique": sum(x["received_unique"] for x in quality),

@@ -64,7 +64,8 @@ def coordinates(
             result = geocentric.transform(*ecef, direction="INVERSE", errcheck=True)
         elif target == "EPSG:3857":
             geo = geocentric.transform(*ecef, direction="INVERSE", errcheck=True)
-            result = mercator.transform(*geo, errcheck=True)
+            lon, lat, alt = geo
+            result = mercator.transform(lon, lat, alt, errcheck=True)
         elif target == "ECEF":
             result = ecef
         else:

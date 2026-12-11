@@ -34,3 +34,7 @@
 - Phase 7.2 的 Pi 3B 和 Pi 4B 物理结果均为 NOT_RUN。实际驱动、设备枚举重连、systemd、SSD 和 24／72 小时报告待项目负责人提供。联网独立站与视频业务需要各自的负载证据。
 - 逻辑探测超时不取消内核系统调用。关闭时仍卡住的 daemon worker 会报告 WORKER_SHUTDOWN_FAILURE；单个 worker 不会无限重建。GNSS 保持 GGA 支持，日期未知保留；UVC 仅列举所选设备的常见单平面采集模式。
 - Phase 7.2 清单与收据证明文件和安装内容的一致性，当前仍为 UNSIGNED。采样峰值可能遗漏两次采样之间的峰值；导入仅重算提交的证据，不替代实际台架观察。
+
+- Phase 7.3 虚拟输入记录原始手柄样本并推进 Python 实验时间，未建模操纵杆飞行动力学。Windows USB 手柄、摇杆和遥控器实机待验证。
+- 统一回放沿用 16 × 8 MiB、12 秒和 20,000 点解析预算；中心历史与浏览器响应均有界。大文件连续时间索引和对象存储待后续。
+- Flight Review 使用二维 MapLibre。Scene Registration 保留合成三维姿态检查。CesiumJS 和 Mission Planner Windows GUI 日志验收待后续。

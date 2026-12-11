@@ -1,0 +1,1080 @@
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import { Meta, Plot, useArchive } from "./OfflineReview";
+
+const api = "/api/v1/review";
+const demo = "synthetic-flight-demo";
+type Geo = {
+  lon: number;
+  lat: number;
+  alt_m: number | null;
+  altitude_datum: string | null;
+  crs: string;
+};
+type Pose = {
+  position?: Geo | null;
+  height_agl_m?: number;
+  speed_mps?: number;
+  roll_deg?: number;
+  pitch_deg?: number;
+  yaw_deg?: number;
+};
+type Sample = {
+  topic: string;
+  fields: Record<string, unknown>;
+  pose: Pose;
+  original_seconds: number | null;
+  original_at: string | null;
+  timeline_s: number | null;
+};
+type Track = {
+  key: string;
+  kind: string;
+  label: string;
+  basis: string;
+  provenance: string;
+  frame?: string;
+  alignment: "reference" | "anchored" | "unrelated";
+  uncertainty_s: number | null;
+  anchor_provenance: string | null;
+  sampled: boolean;
+  source_count: number;
+  rows: Sample[];
+};
+type Recording = {
+  id: string;
+  source: string;
+  format: string;
+  width: number;
+  height: number;
+  start_s: number;
+  end_s: number;
+  basis: string;
+  sha256: string;
+  availability: string;
+};
+type Replay = {
+  mode: "REPLAY";
+  master: { log_id: string; timestamp_basis: string };
+  start_s: number | null;
+  end_s: number | null;
+  tracks: Track[];
+  recording: Recording | null;
+  devices: string[];
+};
+type Experiment = { experiment_id: string; name: string; state: string };
+type VideoAnchor = {
+  offset: number;
+  media_s: number;
+  radius: number;
+  uncertainty: number;
+  provenance: string;
+};
+type Coordinate = [number, number];
+
+function atOrBefore<T extends { timeline_s: number | null }>(
+  rows: T[],
+  cursor: number,
+) {
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index];
+    if (row.timeline_s !== null && row.timeline_s <= cursor) return row;
+  }
+  return undefined;
+}
+
+function rowLabel(row: Sample) {
+  const item = row.fields;
+  return (
+    [
+      item.station_id ??
+        (item.station as { station_id?: string } | undefined)?.station_id,
+      item.actor,
+      item.action ??
+        item.event ??
+        item.detail ??
+        (item.assessment as { state?: string } | undefined)?.state,
+      item.outcome,
+    ]
+      .filter((value) => typeof value === "string")
+      .join(" · ") || row.topic
+  );
+}
+
+function timeLabel(seconds: number | null, basis?: string) {
+  if (seconds === null) return "未同步";
+  if (basis === "utc" || basis === "receiver_utc_unverified") {
+    const date = new Date(seconds * 1000);
+    if (Number.isFinite(date.getTime()))
+      return date.toISOString().slice(11, 23) + " UTC";
+  }
+  return seconds.toFixed(2) + " s";
+}
+
+function ReplayMap({
+  path,
+  current,
+}: {
+  path: Coordinate[];
+  current?: Geo | null;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!container.current) return;
+    try {
+      const instance = new maplibregl.Map({
+        container: container.current,
+        center: [0, 0],
+        zoom: 12,
+        attributionControl: false,
+        style: {
+          version: 8,
+          sources: {
+            route: {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: [] },
+            },
+            aircraft: {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: [] },
+            },
+          },
+          layers: [
+            {
+              id: "ground",
+              type: "background",
+              paint: { "background-color": "#e5ece8" },
+            },
+            {
+              id: "route",
+              type: "line",
+              source: "route",
+              paint: { "line-color": "#36786f", "line-width": 3 },
+            },
+            {
+              id: "aircraft",
+              type: "circle",
+              source: "aircraft",
+              paint: {
+                "circle-color": "#bf643e",
+                "circle-radius": 7,
+                "circle-stroke-width": 2,
+                "circle-stroke-color": "#fff",
+              },
+            },
+          ],
+        },
+      });
+      instance.addControl(
+        new maplibregl.NavigationControl({ showCompass: false }),
+        "top-right",
+      );
+      instance.addControl(new maplibregl.ScaleControl(), "bottom-left");
+      map.current = instance;
+      instance.once("load", () => setReady(true));
+      const observer = new ResizeObserver(() => instance.resize());
+      observer.observe(container.current);
+      return () => {
+        observer.disconnect();
+        map.current = null;
+        instance.remove();
+      };
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    const instance = map.current;
+    if (path.length) {
+      const bounds = new maplibregl.LngLatBounds(path[0], path[0]);
+      path.forEach((p) => bounds.extend(p));
+      instance.fitBounds(bounds, { padding: 46, maxZoom: 16, duration: 0 });
+    }
+    (instance.getSource("route") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features:
+        path.length > 1
+          ? [
+              {
+                type: "Feature",
+                properties: {},
+                geometry: { type: "LineString", coordinates: path },
+              },
+            ]
+          : [],
+    });
+  }, [ready, path]);
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    (map.current.getSource("aircraft") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: current
+        ? [
+            {
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "Point",
+                coordinates: [current.lon, current.lat],
+              },
+            },
+          ]
+        : [],
+    });
+  }, [ready, current]);
+  return (
+    <div className="flight-map" role="region" aria-label="历史二维轨迹">
+      <div ref={container} className="flight-map-surface" />
+      {failed && <p>地图渲染不可用，坐标和曲线仍可查看。</p>}
+      {!path.length && !failed && <p>当前轨道没有可绘制的 WGS 84 位置。</p>}
+    </div>
+  );
+}
+
+function VideoPlayback({
+  recording,
+  offset,
+  cursor,
+  playing,
+  rate,
+  allowed,
+}: {
+  recording: Recording;
+  offset: number | null;
+  cursor: number;
+  playing: boolean;
+  rate: number;
+  allowed: boolean;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState("正在读取录像");
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !ready || offset === null) return;
+    const seconds = cursor - offset;
+    if (!allowed || seconds < recording.start_s || seconds >= recording.end_s) {
+      video.pause();
+      return;
+    }
+    if (Math.abs(video.currentTime - seconds) > (playing ? 0.25 : 0.04))
+      video.currentTime = seconds;
+    video.playbackRate = rate;
+    if (playing && video.paused)
+      void video.play().catch(() => setState("浏览器暂停了自动播放"));
+    if (!playing) video.pause();
+  }, [ready, offset, cursor, rate, playing, allowed, recording]);
+  const url = api + "/recordings/" + recording.id + "/content";
+  async function readError() {
+    const response = await fetch(url, { method: "HEAD" }).catch(() => null);
+    if (response?.status === 404) setState("录像文件缺失");
+    else
+      setState(
+        !response?.ok || ref.current?.error?.code === 2
+          ? "录像读取失败"
+          : "无法解码或格式不受支持",
+      );
+  }
+  return (
+    <div className="flight-recording">
+      {recording.availability === "missing" ? (
+        <p role="status">录像文件缺失。</p>
+      ) : (
+        <video
+          ref={ref}
+          aria-label="历史录像"
+          src={url}
+          playsInline
+          muted
+          preload="metadata"
+          controls={offset === null}
+          onLoadedMetadata={() => {
+            setReady(true);
+            setState("录像可播放");
+          }}
+          onError={() => void readError()}
+        />
+      )}
+      <p role="status">
+        {state} ·{" "}
+        {offset === null
+          ? "录像未同步"
+          : !allowed ||
+              cursor - offset < recording.start_s ||
+              cursor - offset >= recording.end_s
+            ? "播放头在录像有效区间外"
+            : "随时间轴播放"}
+      </p>
+      <p className="flight-muted">
+        {recording.source} · {recording.width} × {recording.height} ·{" "}
+        {recording.basis}
+      </p>
+    </div>
+  );
+}
+
+export function FlightReview({
+  operator,
+  deviceIds,
+}: {
+  operator: boolean;
+  deviceIds: string[];
+}) {
+  const archives = useArchive<{ enabled: boolean; logs: Meta[] }>(
+    api + "/logs",
+  );
+  const experiments = useArchive<{ experiments: Experiment[] }>(
+    "/api/v1/lab/experiments",
+  );
+  const catalogue = useArchive<{ recordings: Recording[] }>(
+    api + "/recordings",
+  );
+  const [source, setSource] = useState(demo);
+  const [device, setDevice] = useState("sim-01");
+  const [compare, setCompare] = useState("");
+  const [replay, setReplay] = useState<Replay>();
+  const [error, setError] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const [jump, setJump] = useState("");
+  const [rate, setRate] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const [traceKey, setTraceKey] = useState("");
+  const [asset, setAsset] = useState("");
+  const [videoAnchor, setVideoAnchor] = useState<VideoAnchor>();
+  const [anchor, setAnchor] = useState<Record<string, unknown>>();
+  const [uploadStatus, setUploadStatus] = useState("");
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setPlaying(false);
+    setReplay(undefined);
+    setError("");
+    setTraceKey("");
+    fetch(api + "/flight", {
+      method: "POST",
+      signal: abort.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source,
+        device,
+        compare_logs: compare ? [compare] : [],
+        anchors: anchor ? [anchor] : [],
+      }),
+    })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const data: Replay = await response.json();
+        if (abort.signal.aborted) return;
+        setReplay(data);
+        setCursor(data.start_s ?? 0);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setError("无法读取所选归档。");
+      });
+    return () => abort.abort();
+  }, [source, device, compare, anchor]);
+
+  const start = replay?.start_s ?? 0,
+    end = replay?.end_s ?? start;
+  const hasClock = replay?.start_s != null;
+  useEffect(() => {
+    if (!playing) return;
+    let refreshed = performance.now();
+    const task = window.setInterval(() => {
+      const now = performance.now(),
+        delta = (now - refreshed) / 1000;
+      refreshed = now;
+      setCursor((position) => Math.min(end, position + delta * rate));
+    }, 50);
+    return () => window.clearInterval(task);
+  }, [playing, rate, end]);
+  useEffect(() => {
+    if (cursor >= end) setPlaying(false);
+  }, [cursor, end]);
+
+  const tracks = replay?.tracks ?? [];
+  const visualTracks = tracks.filter((track) =>
+    track.rows.some(
+      (row) => row.timeline_s !== null && Object.keys(row.pose).length > 0,
+    ),
+  );
+  const trace =
+    visualTracks.find((track) => track.key === traceKey) ?? visualTracks[0];
+  const geospatial = useMemo(
+    () =>
+      trace?.rows.filter(
+        (row) => row.timeline_s != null && "position" in row.pose,
+      ) ?? [],
+    [trace],
+  );
+  const trajectory = useMemo<Coordinate[]>(
+    () =>
+      geospatial.flatMap((row) =>
+        row.pose.position
+          ? [[row.pose.position.lon, row.pose.position.lat]]
+          : [],
+      ),
+    [geospatial],
+  );
+  const current = atOrBefore(geospatial, cursor);
+  const fieldsAt = (key: keyof Pose) =>
+    atOrBefore(
+      trace?.rows.filter((row) => typeof row.pose[key] === "number") ?? [],
+      cursor,
+    )?.pose[key] as number | undefined;
+  const series = (key: keyof Pose) =>
+    trace?.rows.flatMap((row): [number, number][] => {
+      const value = row.pose[key];
+      return row.timeline_s !== null && typeof value === "number"
+        ? [[row.timeline_s - start, value]]
+        : [];
+    }) ?? [];
+  const altitude =
+    trace?.rows.flatMap((row): [number, number][] =>
+      row.timeline_s !== null && row.pose.position?.alt_m != null
+        ? [[row.timeline_s - start, row.pose.position.alt_m]]
+        : [],
+    ) ?? [];
+  const height = series("height_agl_m");
+  const timeBasis = replay?.master.timestamp_basis;
+  const steps = [
+    ...new Set(
+      tracks.flatMap((track) =>
+        track.rows.flatMap((row) =>
+          row.timeline_s === null ? [] : [row.timeline_s],
+        ),
+      ),
+    ),
+  ].sort((a, b) => a - b);
+  const events = tracks.filter((track) =>
+    ["station", "topology", "risk", "operation"].includes(track.kind),
+  );
+  const topology = new Map<string, string>();
+  for (const track of events.filter((item) => item.kind === "topology"))
+    for (const row of track.rows) {
+      if (
+        row.timeline_s !== null &&
+        row.timeline_s <= cursor &&
+        typeof row.fields.station_id === "string"
+      )
+        topology.set(
+          row.fields.station_id,
+          String(row.fields.event ?? row.topic),
+        );
+    }
+  const selectedVideo = asset
+    ? catalogue.data?.recordings.find((recording) => recording.id === asset)
+    : replay?.recording;
+  const videoOffset =
+    selectedVideo && !asset && source === demo
+      ? 0
+      : (videoAnchor?.offset ?? null);
+  const videoAllowed =
+    !videoAnchor ||
+    Math.abs(cursor - videoAnchor.offset - videoAnchor.media_s) <=
+      videoAnchor.radius;
+  const logs = archives.data?.logs ?? [];
+
+  function chooseSource(value: string) {
+    setSource(value);
+    setCompare("");
+    setAnchor(undefined);
+    setVideoAnchor(undefined);
+    setAsset("");
+  }
+  function seek(time: number) {
+    if (Number.isFinite(time)) {
+      setPlaying(false);
+      setCursor(Math.min(end, Math.max(start, time)));
+    }
+  }
+  function alignLog(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const chosen = logs.find((log) => log.log_id === compare);
+    if (!chosen || !replay) return;
+    setAnchor({
+      source_log_id: chosen.log_id,
+      target_log_id: replay.master.log_id,
+      source_basis: chosen.timestamp_basis,
+      target_basis: replay.master.timestamp_basis,
+      source_seconds: Number(form.get("foreign")),
+      target_seconds: start + Number(form.get("primary")),
+      uncertainty_seconds: Number(form.get("error")),
+      valid_radius_seconds: Number(form.get("radius")),
+      provenance: form.get("proof"),
+    });
+  }
+  function alignVideo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const media_s = Number(form.get("media"));
+    setVideoAnchor({
+      offset: start + Number(form.get("primary")) - media_s,
+      media_s,
+      uncertainty: Number(form.get("error")),
+      radius: Number(form.get("radius")),
+      provenance: String(form.get("proof")),
+    });
+  }
+  async function addRecording(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const file = values.get("file");
+    if (
+      !(file instanceof File) ||
+      file.size === 0 ||
+      file.size > 64 * 1024 * 1024
+    ) {
+      setUploadStatus("选择不超过 64 MiB 的录像。");
+      return;
+    }
+    const url = new URLSearchParams();
+    for (const key of ["experiment", "source", "width", "height", "duration_s"])
+      url.set(key, String(values.get(key)));
+    url.set("device", device);
+    setUploadStatus("正在入库");
+    const reply = await fetch(
+      api + "/recordings/" + values.get("format") + "?" + url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: file,
+      },
+    ).catch(() => null);
+    if (reply?.ok) {
+      const added: Recording = await reply.json();
+      catalogue.reload();
+      setAsset(added.id);
+      setVideoAnchor(undefined);
+      form.reset();
+    }
+    setUploadStatus(
+      reply?.ok
+        ? "录像已入库。添加时间锚点后可与时间轴同步。"
+        : "录像入库失败。",
+    );
+  }
+
+  return (
+    <section className="flight-review research" aria-label="Flight Review">
+      <div className="panel flight-heading">
+        <div className="section-title">
+          <h2>Flight Review</h2>
+          <span className="chip">REPLAY · 离线</span>
+        </div>
+        <div className="research-actions">
+          <label>
+            回放来源{" "}
+            <select
+              value={source}
+              onChange={(e) => chooseSource(e.target.value)}
+            >
+              <option value={demo}>合成回放样例</option>
+              <option value="center">中心接收历史</option>
+              {!!experiments.data?.experiments.length && (
+                <optgroup label="归档实验">
+                  {experiments.data.experiments.map((item) => (
+                    <option
+                      key={item.experiment_id}
+                      value={"experiment:" + item.experiment_id}
+                    >
+                      {item.name} · {item.state}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {!!logs.length && (
+                <optgroup label="导入日志">
+                  {logs.map((item) => (
+                    <option key={item.log_id} value={item.log_id}>
+                      {item.experiment_id} · {item.vehicle_id} · {item.format}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+          {(source === "center" || source.startsWith("experiment:")) && (
+            <label>
+              回放设备{" "}
+              <select
+                value={device}
+                onChange={(e) => {
+                  setDevice(e.target.value);
+                  setVideoAnchor(undefined);
+                }}
+              >
+                {[
+                  ...new Set(["sim-01", ...deviceIds, ...(replay?.devices ?? []), "arducopter", "px4-sih"]),
+                ].map((id) => (
+                  <option key={id}>{id}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!!logs.length && (
+            <label>
+              附加日志{" "}
+              <select
+                value={compare}
+                onChange={(e) => {
+                  setCompare(e.target.value);
+                  setAnchor(undefined);
+                }}
+              >
+                <option value="">无</option>
+                {logs
+                  .filter((item) => item.log_id !== source)
+                  .map((item) => (
+                    <option key={item.log_id} value={item.log_id}>
+                      {item.source_id} · {item.format}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <div className="flight-controls">
+          <button
+            disabled={!hasClock || end === start}
+            onClick={() => {
+              if (playing) setPlaying(false);
+              else {
+                if (cursor >= end) setCursor(start);
+                setPlaying(true);
+              }
+            }}
+          >
+            {playing ? "暂停回放" : "播放回放"}
+          </button>
+          <button
+            disabled={!hasClock}
+            onClick={() =>
+              seek(
+                [...steps].reverse().find((value) => value < cursor - 1e-6) ??
+                  start,
+              )
+            }
+          >
+            上一帧
+          </button>
+          <button
+            disabled={!hasClock}
+            onClick={() =>
+              seek(steps.find((value) => value > cursor + 1e-6) ?? end)
+            }
+          >
+            下一帧
+          </button>
+          <label>
+            倍速{" "}
+            <select
+              value={rate}
+              onChange={(e) => setRate(Number(e.target.value))}
+            >
+              {[0.25, 0.5, 1, 2, 4].map((value) => (
+                <option value={value} key={value}>
+                  {value}×
+                </option>
+              ))}
+            </select>
+          </label>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (jump !== "") seek(start + Number(jump));
+            }}
+          >
+            <label>
+              跳转秒数{" "}
+              <input
+                type="number"
+                min={0}
+                max={Math.max(0, end - start)}
+                step="any"
+                value={jump}
+                onChange={(e) => setJump(e.target.value)}
+              />
+            </label>
+            <button disabled={!hasClock}>跳转</button>
+          </form>
+        </div>
+        <label className="flight-scrubber">
+          多数据源时间轴
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0.001, end - start)}
+            step="0.01"
+            value={cursor - start}
+            disabled={!hasClock}
+            onChange={(e) => seek(start + Number(e.target.value))}
+          />
+        </label>
+        <output aria-label="播放时间">
+          {hasClock
+            ? (cursor - start).toFixed(2) +
+              " / " +
+              (end - start).toFixed(2) +
+              " s"
+            : "无可播放时标"}{" "}
+          · {hasClock ? timeLabel(cursor, timeBasis) : "时间基准未知"}
+        </output>
+        {error && <p role="alert">{error}</p>}
+        {compare && replay && (
+          <details>
+            <summary>为附加日志设置时间锚点</summary>
+            <form className="research-actions" onSubmit={alignLog}>
+              <label>
+                附加日志原始秒数{" "}
+                <input name="foreign" type="number" step="any" required />
+              </label>
+              <label>
+                主时间轴相对秒数{" "}
+                <input name="primary" type="number" step="any" required />
+              </label>
+              <label>
+                有效半径 s{" "}
+                <input
+                  name="radius"
+                  type="number"
+                  min="0.001"
+                  step="any"
+                  defaultValue={5}
+                  required
+                />
+              </label>
+              <label>
+                不确定度 s{" "}
+                <input name="error" type="number" min="0" step="any" required />
+              </label>
+              <label>
+                锚点依据 <input name="proof" maxLength={200} required />
+              </label>
+              <button>应用日志锚点</button>
+            </form>
+          </details>
+        )}
+      </div>
+      <div className="flight-grid">
+        <section className="panel flight-spatial">
+          <div className="section-title">
+            <h3>历史轨迹</h3>
+            <span className="chip">WGS 84</span>
+          </div>
+          {visualTracks.length > 1 && (
+            <label>
+              轨迹来源{" "}
+              <select
+                value={trace?.key}
+                onChange={(e) => setTraceKey(e.target.value)}
+              >
+                {visualTracks.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <ReplayMap path={trajectory} current={current?.pose.position} />
+          <div className="flight-readouts">
+            <span>
+              位置{" "}
+              <strong>
+                {current?.pose.position
+                  ? [current.pose.position.lat, current.pose.position.lon]
+                      .map((n) => n.toFixed(5))
+                      .join(", ")
+                  : "未知"}
+              </strong>
+            </span>
+            <span>
+              姿态 R / P / Y{" "}
+              <strong>
+                {(["roll_deg", "pitch_deg", "yaw_deg"] as const)
+                  .map((key) => fieldsAt(key)?.toFixed(1) ?? "–")
+                  .join(" / ")}
+                °
+              </strong>
+            </span>
+            <span>
+              速度{" "}
+              <strong>{fieldsAt("speed_mps")?.toFixed(1) ?? "–"} m/s</strong>
+            </span>
+            <span>
+              位置样本{" "}
+              <strong>
+                {current
+                  ? timeLabel(current.original_seconds, trace?.basis)
+                  : "无"}
+              </strong>
+            </span>
+          </div>
+        </section>
+        <section className="panel flight-media">
+          <div className="section-title">
+            <h3>历史录像</h3>
+            <span className="chip">HTTP 文件</span>
+          </div>
+          <label>
+            录像{" "}
+            <select
+              value={asset}
+              onChange={(e) => {
+                setAsset(e.target.value);
+                setVideoAnchor(undefined);
+              }}
+            >
+              <option value="">
+                {replay?.recording ? "当前合成录像" : "选择录像"}
+              </option>
+              {catalogue.data?.recordings.map((recording) => (
+                <option key={recording.id} value={recording.id}>
+                  {recording.source}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selectedVideo ? (
+            <VideoPlayback
+              key={selectedVideo.id}
+              recording={selectedVideo}
+              offset={videoOffset}
+              cursor={cursor}
+              playing={playing}
+              rate={rate}
+              allowed={videoAllowed}
+            />
+          ) : (
+            <p>当前来源没有关联录像。</p>
+          )}
+          {asset && hasClock && (
+            <details>
+              <summary>设置录像时间锚点</summary>
+              <form className="research-actions" onSubmit={alignVideo}>
+                <label>
+                  录像秒数{" "}
+                  <input
+                    name="media"
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                  />
+                </label>
+                <label>
+                  主时间轴相对秒数{" "}
+                  <input name="primary" type="number" step="any" required />
+                </label>
+                <label>
+                  有效半径 s{" "}
+                  <input
+                    name="radius"
+                    type="number"
+                    min="0.001"
+                    step="any"
+                    defaultValue={5}
+                    required
+                  />
+                </label>
+                <label>
+                  不确定度 s{" "}
+                  <input
+                    name="error"
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                  />
+                </label>
+                <label>
+                  同步依据 <input name="proof" maxLength={200} required />
+                </label>
+                <button>应用录像锚点</button>
+              </form>
+            </details>
+          )}
+          {videoAnchor && (
+            <p>
+              人工锚点 · ± {videoAnchor.uncertainty} s ·{" "}
+              {videoAnchor.provenance}
+            </p>
+          )}
+          {operator && archives.data?.enabled && (
+            <details>
+              <summary>导入授权录像</summary>
+              <form className="research-actions" onSubmit={addRecording}>
+                <label>
+                  录像文件{" "}
+                  <input name="file" type="file" accept=".mp4,.webm" required />
+                </label>
+                <label>
+                  录像格式{" "}
+                  <select name="format">
+                    <option>webm</option>
+                    <option>mp4</option>
+                  </select>
+                </label>
+                <label>
+                  录像来源 <input name="source" maxLength={100} required />
+                </label>
+                <label>
+                  所属实验 <input name="experiment" maxLength={64} required />
+                </label>
+                <label>
+                  分辨率宽{" "}
+                  <input
+                    name="width"
+                    type="number"
+                    min={1}
+                    max={8192}
+                    required
+                  />
+                </label>
+                <label>
+                  分辨率高{" "}
+                  <input
+                    name="height"
+                    type="number"
+                    min={1}
+                    max={8192}
+                    required
+                  />
+                </label>
+                <label>
+                  录像时长 s{" "}
+                  <input
+                    name="duration_s"
+                    type="number"
+                    min="0.001"
+                    max={86400}
+                    step="any"
+                    required
+                  />
+                </label>
+                <button>保存录像</button>
+                <output>{uploadStatus}</output>
+              </form>
+            </details>
+          )}
+        </section>
+        <section className="panel flight-charts">
+          <h3>高度与速度</h3>
+          <div>
+            {height.length ? (
+              <Plot
+                points={height}
+                cursor={cursor - start}
+                label="离地高度 AGL m"
+              />
+            ) : altitude.length ? (
+              <Plot
+                points={altitude}
+                cursor={cursor - start}
+                label={
+                  "高度 m · " +
+                  (trace?.rows.find((row) => row.pose.position?.alt_m != null)
+                    ?.pose.position?.altitude_datum ?? "基准未知")
+                }
+              />
+            ) : (
+              <p>未记录高度。</p>
+            )}
+            {series("speed_mps").length ? (
+              <Plot
+                points={series("speed_mps")}
+                cursor={cursor - start}
+                label="速度 m/s"
+              />
+            ) : (
+              <p>未记录速度。</p>
+            )}
+          </div>
+        </section>
+        <section className="panel flight-events">
+          <h3>地面站与事件</h3>
+          {topology.size > 0 && (
+            <p aria-label="历史拓扑">
+              {[...topology]
+                .map(([name, state]) => name + " · " + state)
+                .join("  /  ")}
+            </p>
+          )}
+          <ul>
+            {events
+              .flatMap((track) =>
+                track.rows
+                  .filter((row) => row.timeline_s !== null)
+                  .map((row) => ({ track, row })),
+              )
+              .sort((a, b) => a.row.timeline_s! - b.row.timeline_s!)
+              .slice(0, 120)
+              .map(({ track, row }, index) => (
+                <li
+                  key={track.key + index}
+                  data-past={row.timeline_s! <= cursor}
+                >
+                  <button onClick={() => seek(row.timeline_s!)}>
+                    {timeLabel(row.timeline_s!, timeBasis)} · {rowLabel(row)}
+                  </button>
+                  <small>{track.label}</small>
+                </li>
+              ))}
+          </ul>
+          {events.every((track) =>
+            track.rows.every((row) => row.timeline_s === null),
+          ) && <p>时间轴内没有已关联事件。</p>}
+        </section>
+      </div>
+      <section className="panel flight-sources">
+        <h3>数据源与时间依据</h3>
+        {tracks.map((track) => (
+          <details key={track.key}>
+            <summary>
+              {track.label} ·{" "}
+              {track.alignment === "unrelated"
+                ? "未同步"
+                : track.alignment === "anchored"
+                  ? "显式锚点"
+                  : "参考时钟"}{" "}
+              · {track.rows.length} / {track.source_count}
+            </summary>
+            <p>
+              {track.basis} · {track.provenance} · {track.frame ?? "坐标系未知"}
+              {track.anchor_provenance
+                ? " · ± " +
+                  track.uncertainty_s +
+                  " s · " +
+                  track.anchor_provenance
+                : ""}
+            </p>
+            {track.sampled && (
+              <p>按时间降采样。完整解析窗口可在 Log Review 中分段读取。</p>
+            )}
+            <ul>
+              {track.rows
+                .filter((row) => row.timeline_s === null)
+                .slice(0, 24)
+                .map((row, i) => (
+                  <li key={i}>
+                    {row.original_at ??
+                      (row.original_seconds == null
+                        ? "原始时间未知"
+                        : timeLabel(row.original_seconds, track.basis))}{" "}
+                    · {rowLabel(row)}
+                  </li>
+                ))}
+            </ul>
+          </details>
+        ))}
+      </section>
+    </section>
+  );
+}

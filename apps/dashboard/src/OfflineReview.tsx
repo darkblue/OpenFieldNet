@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 const API = "/api/v1/review";
 
-function useArchive<T>(url: string) {
+export function useArchive<T>(url: string) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState(false);
   const [revision, reload] = useState(0);
@@ -122,7 +122,7 @@ export function StationObservations() {
   );
 }
 
-type Meta = {
+export type Meta = {
   log_id: string;
   experiment_id: string;
   vehicle_id: string;
@@ -139,26 +139,46 @@ type Meta = {
 };
 type Point = { seconds: number | null; topic: string; fields: Record<string, unknown> };
 
-function Plot({ points, label }: { points: [number, number][]; label: string }) {
+export function Plot({ points, label, cursor }: {
+  points: [number, number][]; label: string; cursor?: number;
+}) {
   const trace = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const context = trace.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, 640, 180);
-    if (points.length < 2) return;
-    const x = points.map((point) => point[0]), y = points.map((point) => point[1]);
-    const scale = (n: number, values: number[]) => (n - Math.min(...values)) / (Math.max(...values) - Math.min(...values) || 1);
-    context.strokeStyle = "#265853";
+    if (!points.length) return;
+    const x = points.map(([value]) => value), y = points.map(([,value]) => value);
+    const minX = Math.min(...x), maxX = Math.max(...x);
+    const minY = Math.min(...y), maxY = Math.max(...y);
+    const toX = (n: number) => 24 + (n - minX) / (maxX - minX || 1) * 592;
+    const toY = (n: number) => 148 - (n - minY) / (maxY - minY || 1) * 119;
+    context.strokeStyle = "#97aaa6";
+    context.lineWidth = 1;
     context.beginPath();
-    points.forEach(([a,b], i) => {
-      const px = 12 + scale(a, x) * 616;
-      const py = 168 - scale(b, y) * 156;
-      if (i === 0) context.moveTo(px, py);
-      else context.lineTo(px, py);
-    });
+    context.moveTo(24, 29);
+    context.lineTo(24, 150);
+    context.lineTo(616, 150);
     context.stroke();
-  }, [points]);
-  return <canvas ref={trace} aria-label={label} width={640} height={180} style={{ maxWidth: "100%" }} />;
+    context.fillStyle = "#45605e";
+    context.font = "13px sans-serif";
+    context.fillText(maxY.toFixed(1), 29, 19);
+    context.fillText(minY.toFixed(1), 29, 171);
+    context.strokeStyle = "#24776d";
+    context.lineWidth = 2.5;
+    context.beginPath();
+    points.forEach(([a,b], i) => i === 0 ? context.moveTo(toX(a), toY(b)) : context.lineTo(toX(a), toY(b)));
+    context.stroke();
+    if (cursor !== undefined && cursor >= minX && cursor <= maxX) {
+      context.strokeStyle = "#a74836";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(toX(cursor), 25);
+      context.lineTo(toX(cursor), 150);
+      context.stroke();
+    }
+  }, [points, cursor]);
+  return <canvas ref={trace} width={640} height={180} aria-label={label} />;
 }
 
 function track(points: Point[]): [number, number][] {

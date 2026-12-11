@@ -1,0 +1,28 @@
+# Phase 7.3 仿真输入与综合回放
+
+基线 b108db5。GitHub 确认 Phase 7.2 PR #13 已合并，默认云端、原生边缘及 ArduCopter CI 在基线通过。变更前 97 项 pytest 通过。项目负责人报告两台树莓派初测通过、长测在进行；本轮不改写台架结果。
+
+| 既有入口 | 职责 |
+| --- | --- |
+| Event Replay | 浏览中心近期业务遥测历史。 |
+| Log Review | 使用现有 ULog、DataFlash、TLog 和 JSON 提供器，浏览文件、导出 CSV、配置时间锚点。 |
+| MAVLink Inspector | 报文计数、原始帧及协议来源。 |
+| Dynamic Topology 与 Station Observation | 历史拓扑、站点观察及接收证据。站点来源时钟独立。 |
+| Live Video、FieldMap、SimulationConsole、ExperimentArchive | 实时媒体及地图、原有模拟运维、Python 实验及历史。 |
+
+新增本地 Controller Inspector、只读时间轴、MapLibre 历史轨迹、既有 Canvas 曲线、站点拓扑、异常事件与 HTTP 文件录像。授权单步写入 Python 实验档案。中心实时投影、MQTT 和 SITL 命令链路保持各自边界。
+
+## 验证范围
+
+- 本地 Chromium 实际播放 VP9 样例，覆盖播放、暂停、跳转、倍速、下一帧、拓扑事件及录像缺失。
+- Gamepad 通过浏览器注入验证连接、重连、失焦及历史只读。Mock 提供器通过实验室 API 执行显式单步。后端拒绝历史提交、物理标识、过期和未授权请求。
+- Python 用例验证三类日志字段的统一格式、锚点范围、原始时间、未知时基、只读投影、8 MiB 上限、独立文件 HTTP Range。TLog 样例保留 60 条 PX4 SIH 原始帧，接收时间是人工合成的。
+- Windows USB 真机与 Mission Planner GUI 日志验收保留人工路径。
+
+日志维持既有资源上限。使用越界样例验证拒绝，对解析结果按主题分页和时间降采样。原生 ULog 和 DataFlash 从对应的隔离 SITL 作业产生。
+
+## 三维评估
+
+当前二维 MapLibre 负责 WGS 84 轨迹，原有 Scene Registration 用已知合成点和姿态验证坐标轴约定。地图俯仰不能作为三维模型姿态证据。CesiumJS 可用于地球尺度场景与 glTF，后续需要明确高程基准、复核模型朝向，并量化下载和渲染开销。
+
+[架构决策](../adr/0016-unified-flight-review.md) · [中文手册](../deployment/flight-review.zh-CN.md) · [样例来源](../../fixtures/flight-review/README.md)

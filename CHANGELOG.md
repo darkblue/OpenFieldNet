@@ -47,3 +47,7 @@ Added isolated edge diagnostics, reasoned SQLite loss and retention counters, re
 ## 0.1 development · Physical Raspberry Pi bench preparation
 
 Phase 7.2 adds separate bench acceptance dimensions, completed-run SQLite and process evidence, report review, candidate build receipts and a Chinese Raspberry Pi quickstart. The Python distribution remains 0.1.0. Diagnostic probes now distinguish pending timeout, stale evidence and shutdown failure.
+
+## 0.1 development · Simulation input and unified flight review
+
+Add a browser-local Controller Inspector, an explicitly granted virtual-clock step and input archive, and a read-only multi-source Flight Review workbench. Existing native log parsers provide bounded replay series and explicit clock anchors. Archived WebM and MP4 recordings use authenticated HTTP file playback.

@@ -105,7 +105,7 @@ class SimulationController:
                 link.submit(json.dumps(packet, separators=(",", ":")).encode(), at, deliver)
                 if navigation is not None:
                     evidence = [
-                        row.model_dump(mode="json")
+                        row.model_dump(mode="json") | {"simulation_time_s": at}
                         for station in self.station_nodes
                         for row in self.observation_provider.observe(station, node, at)
                     ]

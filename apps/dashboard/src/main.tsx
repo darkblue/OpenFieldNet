@@ -8,6 +8,8 @@ import {
   VideoPanel,
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
+import { ControllerInspector } from "./ControllerInspector";
+import { FlightReview } from "./FlightReview";
 import { LiveVideo } from "./LiveVideo";
 import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
 import DynamicTopology from "./DynamicTopology";
@@ -166,6 +168,8 @@ function App() {
               "GCS Compatibility",
               "Station Observation",
               "Log Review",
+              "Flight Review",
+              "Controller Inspector",
               "Scene Registration",
             ].map((name) => (
               <button
@@ -203,6 +207,10 @@ function App() {
         {snapshot && page === "GCS Compatibility" && <GcsCompatibility />}
         {snapshot && page === "Station Observation" && <StationObservations />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
+        {snapshot && page === "Flight Review" && (
+          <FlightReview operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />
+        )}
+        {snapshot && page === "Controller Inspector" && <ControllerInspector operator={snapshot.operator} />}
         {snapshot && page === "Scene Registration" && <SceneRegistration />}
         <div
           className="layout"

@@ -2,12 +2,16 @@
 
 import json
 import os
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from uuid import UUID
 
+from ofn_protocol.operations import OperatorStep
+
 from .experiments import ExperimentArchive, export_csv
 from .scenario import Scenario, SimulationController
+from .world import PythonWorld
 
 
 def restore(report: dict) -> SimulationController:
@@ -58,6 +62,8 @@ class Lab(HTTPServer):
         }
 
     def dispatch(self, action: str, data: dict) -> dict:
+        if action == "controller-input":
+            return self.controller_input(OperatorStep.model_validate(data))
         fresh = action in {"load", "reset", "duplicate"}
         match action:
             case "duplicate":
@@ -87,8 +93,51 @@ class Lab(HTTPServer):
                 UUID(self.saved["experiment_id"]),
                 self.saved["created_at"],
                 self.saved["environment"],
+                self.saved.get("controller_inputs", []),
             )
         return self.report()
+
+    def controller_input(self, sample: OperatorStep) -> dict:
+        now = datetime.now(UTC)
+        if not (
+            isinstance(self.controller.world, PythonWorld)
+            and sample.valid_at(now)
+            and str(sample.experiment_id) == self.saved["experiment_id"]
+            and any(
+                node.device_id == sample.device_id and node.kind == "aircraft"
+                for node in self.controller.scenario.nodes
+            )
+        ):
+            raise ValueError("invalid isolated experiment input")
+        records = self.saved.get("controller_inputs", [])
+        data = sample.model_dump(mode="json")
+        for record in records:
+            if record["request_id"] == data["request_id"]:
+                if any(record[key] != value for key, value in data.items()):
+                    raise ValueError("conflicting controller request")
+                return record
+        if len(records) >= 256:
+            raise ValueError("experiment input archive is full")
+        before = self.controller.clock_s
+        self.controller.advance(min(before + 0.25, self.controller.scenario.duration_s))
+        event = data | {
+            "recorded_at": now.isoformat(),
+            "scope": "SIMULATION",
+            "feedback": {
+                "previous_time_s": before,
+                "time_s": self.controller.clock_s,
+                "state": self.controller.state,
+                "backend": self.controller.world.version,
+            },
+        }
+        self.saved = self.archive.save(
+            self.controller,
+            sample.experiment_id,
+            self.saved["created_at"],
+            self.saved["environment"],
+            [*records, event],
+        )
+        return event
 
 
 class Handler(BaseHTTPRequestHandler):

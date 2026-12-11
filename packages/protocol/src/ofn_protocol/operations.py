@@ -61,6 +61,32 @@ class Command(Intent):
     actor: str = Field(min_length=1, max_length=64)
 
 
+Axis = Annotated[float, Field(ge=-1, le=1, allow_inf_nan=False)]
+
+
+class ControllerStep(Contract):
+    """One explicit virtual-clock step from a focused, non-replay provider."""
+
+    request_id: UUID
+    experiment_id: UUID
+    device_id: Aircraft
+    source: Literal["gamepad", "mock"]
+    controller: str = Field(min_length=1, max_length=100)
+    axes: list[Axis] = Field(max_length=16)
+    buttons: list[bool] = Field(max_length=32)
+    observed_at: AwareDatetime
+    expires_at: AwareDatetime
+
+    def valid_at(self, now: datetime) -> bool:
+        return now - TTL <= self.observed_at <= now + timedelta(seconds=2) and (
+            now < self.expires_at <= now + TTL and self.expires_at > self.observed_at
+        )
+
+
+class OperatorStep(ControllerStep):
+    actor: str = Field(min_length=1, max_length=64)
+
+
 class Patrol(Contract):
     phase: Literal["running", "paused", "ended"] = "running"
     mode: Literal["survey", "inspection"] = "survey"
