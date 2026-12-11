@@ -22,9 +22,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - run: |
           sudo apt-get update -qq
@@ -60,7 +60,7 @@ jobs:
         run: |
           jq -c '.results |= map(del(.metrics.delivery_sample,.metrics.windows))' /tmp/ofn-historical-transports.json | sed 's/^/HISTORICAL_REPORT /'
           jq -c '{qos: .results[2].mqtt_qos, results: [.results[] | select(.mqtt_qos != null) | {mode, samples: .sample_count, deliveries: .metrics.received_unique, delay_ms: .metrics.delay_ms}]}' /tmp/ofn-mqtt-qos-*.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: phase-05-transports
           path: |
@@ -79,9 +79,9 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - run: uv sync --locked --all-packages --extra zenoh
       - run: .venv/bin/python scripts/check_zenoh.py

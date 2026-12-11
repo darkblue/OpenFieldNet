@@ -21,7 +21,7 @@ jobs:
         target: [media, media-srt]
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: {node-version: '22'}
       - run: make ${{ matrix.target }}
       - name: Verify internal H.264 RTSP and streaming permissions
@@ -33,7 +33,7 @@ jobs:
           npx playwright test --config playwright.media.config.ts
       - name: Record media resource sample
         run: docker stats --no-stream openfieldnet-media-source-1 openfieldnet-media-server-1 openfieldnet-api-1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: phase-05-media-competition-${{ matrix.target }}
           path: apps/dashboard/test-results/**/media-competition.json

@@ -27,9 +27,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - name: Prepare pinned ArduCopter SITL executable
         run: |
@@ -75,7 +75,7 @@ jobs:
         if: failure()
         run: |
           for log in /tmp/ofn-ardu-*observed/*.log; do test ! -f "$log" || tail -50 "$log"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: arducopter-evidence
@@ -90,7 +90,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: {node-version: '22'}
       - run: make ardupilot
       - run: python3 scripts/check_sitl_compose.py --source arducopter
@@ -123,7 +123,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.review.config.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: phase-51-stations-and-resources

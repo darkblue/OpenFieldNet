@@ -11,9 +11,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - run: uv sync --locked --all-packages
       - name: Measure 100 synthetic sources for 60 seconds on an isolated TLS broker
@@ -22,7 +22,7 @@ jobs:
         run: |
           uv run --locked --all-packages python scripts/benchmark_matrix.py --nodes 100 --rate 2 --seconds 60 --output "$RUNNER_TEMP/phase-07-4-mqtt-100.json"
           jq -c '.trials[] | {nodes,duration_s,original_offers,stored_unique,missing_original_fraction,center_receive_to_commit_ms,projection_reopen_matches}' "$RUNNER_TEMP/phase-07-4-mqtt-100.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: phase-07-4-mqtt-100
           path: ${{ runner.temp }}/phase-07-4-mqtt-100.json
