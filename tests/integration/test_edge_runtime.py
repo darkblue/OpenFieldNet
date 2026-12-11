@@ -116,7 +116,10 @@ def test_low_disk_preserves_service(tmp_path):
     path.write_text(path.read_text().replace("min_free_bytes=0", "min_free_bytes=1099511627776"))
     status = run(path, "run", "--samples", "1")
     assert status.returncode == 0, status.stderr
-    assert json.loads(status.stdout)["storage"] == "LOW_DISK"
+    view = json.loads(status.stdout)
+    assert view["storage"] == "LOW_DISK"
+    assert view["storage_details"]["counters"]["dropped_low_disk"] > 0
+    assert view["storage_details"]["sqlite_state"] == "UNKNOWN"
 
 
 def test_diagnostics_auth_offline_crash_recovery(tmp_path):
@@ -148,7 +151,8 @@ def test_diagnostics_auth_offline_crash_recovery(tmp_path):
                         timeout=1,
                     ) as response:
                         view = json.load(response)
-                        break
+                        if view["connectivity"]["center_https"] != "UNKNOWN":
+                            break
                 except HTTPError as not_ready:
                     assert not_ready.code == 503
             except URLError:
@@ -199,3 +203,276 @@ def test_mavlink_serial_retains_valid_bytes_across_chunk_boundaries():
     frame = parser.read(raw[5:])["samples"][0]
     assert frame["raw_hex"] == raw.hex() and frame["system_id"] == 7
     assert frame["normalized"]["backend"] == "LINUX_SERIAL"
+
+
+def test_slow_media_hardware_and_center_keep_recording(tmp_path, monkeypatch):
+    from threading import Event, Timer
+
+    from ofn_edge import runtime
+
+    blocked = Event()
+    entered = {name: Event() for name in ("media", "hardware", "center")}
+
+    def block(name):
+        entered[name].set()
+        blocked.wait(3)
+        raise OSError("simulated failure")
+
+    monkeypatch.setattr(runtime.media, "inspect", lambda config: block("media"))
+    monkeypatch.setattr(runtime, "center_health", lambda address: block("center"))
+    monkeypatch.setattr(MockProvider, "sample", lambda self: block("hardware"))
+    conf = load(config(tmp_path, '[communication]\ncenter_https="https://127.0.0.1/health"\n'))
+    conf.state.mkdir(mode=0o700)
+    edge = runtime.Runtime(conf, Event())
+    started = time.monotonic()
+    timer = Timer(1.3, blocked.set)
+    timer.start()
+    try:
+        edge.run(2)
+        assert time.monotonic() - started < 1
+        assert all(event.is_set() for event in entered.values())
+        assert edge.view["storage"] == "AVAILABLE"
+        assert edge.view["media"]["last_valid_at"] is None
+        assert edge.view["connectivity"]["center_https"] == "UNKNOWN"
+        assert edge.view["hardware"]["state"] == "UNKNOWN"
+        assert edge.view["events_written"] >= 3
+    finally:
+        blocked.set()
+        timer.cancel()
+
+
+def test_sqlite_write_failure_survives_disk_recheck_and_recovers(tmp_path):
+    from contextlib import closing
+    from sqlite3 import connect
+    from threading import Event
+
+    from ofn_edge.runtime import Runtime
+
+    conf = load(config(tmp_path))
+    conf.state.mkdir(mode=0o700)
+    edge = Runtime(conf, Event())
+    try:
+        edge.tick()
+        with closing(connect(conf.state / "edge.db")) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            edge.tick()
+            edge.tick()
+            assert edge.view["storage"] == "DEGRADED"
+            state = edge.view["storage_details"]
+            assert state["disk_state"] == "AVAILABLE"
+            assert state["sqlite_state"] == "DEGRADED"
+            assert state["counters"]["dropped_sqlite"] == 2
+            lock.rollback()
+        edge.tick()
+        assert edge.view["storage"] == "AVAILABLE"
+    finally:
+        edge.run(0)
+    restarted = run(config(tmp_path), "run", "--samples", "1")
+    assert restarted.returncode == 0, restarted.stderr
+    report = json.loads(restarted.stdout)
+    assert report["storage_details"]["counters"]["dropped_sqlite"] == 2
+
+
+def test_runtime_storage_limits_and_keep_oversize_metadata(tmp_path):
+    from ofn_edge.journal import RuntimeJournal
+
+    path = tmp_path / "edge.db"
+    journal = RuntimeJournal(path, 2, 60)
+    one, two, three = (str(uuid4()) for _ in range(3))
+    now = "2026-01-01T00:01:00+00:00"
+    assert journal.write(one, '{"first":true}', "mqtt", now)
+    assert journal.write(two, json.dumps("x" * 9000), "oversize", now)
+    assert not journal.write(three, "{}", "mqtt", now)
+    first = journal.stats()
+    assert first["pending"] == first["local_retained"] == 1
+    assert first["wal_bytes"] > 0
+    assert first["last_persisted_at"] == now
+    journal.confirm(one)
+    assert not journal.write(three, "{}", "mqtt", now)
+    assert journal.write(three, "{}", "mqtt", "2026-01-01T00:03:00+00:00")
+    journal.close()
+    restored = RuntimeJournal(path, 2, 60)
+    assert restored.stats()["records"] == 2
+    assert [row[0] for row in restored.records("events", 2, pending=True)] == [three]
+    restored.close()
+
+
+def test_lowered_journal_quota_keeps_pending_and_prunes_atomically(tmp_path):
+    from ofn_edge.journal import RuntimeJournal
+
+    path = tmp_path / "edge.db"
+    at = "2026-01-01T00:00:00+00:00"
+    with_store = RuntimeJournal(path, 4, 0)
+    ids = [str(uuid4()) for _ in range(5)]
+    for key in ids[:4]:
+        assert with_store.write(key, "{}", "mqtt", at)
+    with_store.confirm(ids[0])
+    with_store.close()
+
+    smaller = RuntimeJournal(path, 2, 0)
+    try:
+        assert not smaller.write(ids[4], "{}", "local", at)
+        assert smaller.stats()["records"] == 4
+        smaller.confirm(ids[1])
+        smaller.confirm(ids[2])
+        assert smaller.write(ids[4], "{}", "local", at)
+        assert smaller.stats()["records"] == 2
+        assert smaller.records("events", 2, pending=True) == [(ids[3], "{}")]
+    finally:
+        smaller.close()
+
+
+def test_stationary_nmea_readonly_pty_and_disconnect():
+    import tty
+
+    from ofn_edge.hardware import LinuxProvider
+
+    master, slave = os.openpty()
+    tty.setraw(slave)
+    provider = LinuxProvider(Path(os.ttyname(slave)), protocol="nmea")
+
+    def send(body):
+        checksum = 0
+        for byte in body.encode():
+            checksum ^= byte
+        return f"${body}*{checksum:02X}\r\n".encode()
+
+    try:
+        assert provider.sample()["serial_input"]["reason"] == "no_data"
+        raw = send("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,")
+        os.write(master, raw[:15])
+        assert provider.sample()["serial_input"]["gnss"]["quality"] == "UNKNOWN"
+        os.write(master, raw[15:])
+        fix = provider.sample()["serial_input"]["gnss"]
+        assert fix["source"] == "LINUX_SERIAL_NMEA" and fix["satellites"] == 8
+        assert fix["captured_at"] is None and fix["receiver_utc_time_of_day"] == "123519"
+        assert fix["vertical_datum"] == "MSL"
+        assert fix["position"]["latitude_deg"] == pytest.approx(48.1173)
+        assert fix["raw_observation"].encode() == raw[:-1]
+        os.write(master, raw[:-4] + b"00\r\n")
+        assert provider.sample()["serial_input"]["gnss"]["invalid_sentences"] == 1
+        os.write(master, send("GNGGA,123520,,,,,0,00,99.99,,,,,,"))
+        no_fix = provider.sample()["serial_input"]["gnss"]
+        assert no_fix["validity"] == "invalid" and no_fix["position"] is None
+        os.close(master)
+        master = -1
+        assert provider.sample()["serial_input"]["state"] == "NOT_AVAILABLE"
+    finally:
+        provider.close()
+        if master >= 0:
+            os.close(master)
+        os.close(slave)
+
+
+def test_archive_provenance_stays_out_of_live_projection(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from fastapi.testclient import TestClient
+    from ofn_center.api import create_app
+    from ofn_center.edge_history import EdgeArchive
+    from ofn_center.store import Store, metadata
+    from ofn_edge.history import topic
+    from ofn_transport import Frame, MockTransport
+
+    url = "sqlite:///" + str(tmp_path / "archive.db")
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("OFN_VIEWER_TOKEN", "phase071-viewer-test-token")
+    monkeypatch.setenv("OFN_EDGE_HISTORY", "1")
+    monkeypatch.setattr("ofn_center.ingest.MqttTransport", lambda _: MockTransport())
+    store = Store(url)
+    metadata.create_all(store.engine)
+    archive = EdgeArchive(store.engine, MockTransport())
+    now = datetime.now(UTC)
+    for source in ("LINUX", "MOCK"):
+        node = f"lab-edge-{source.lower()}"
+        sample = {
+            "id": str(uuid4()),
+            "node_id": node,
+            "session_id": str(uuid4()),
+            "source": source,
+            "kind": "observation",
+            "at": now.isoformat(),
+            "data": {"navigation": {"source": "REPLAY", "quality": "UNKNOWN"}},
+        }
+        frame = Frame(topic(node, "record"), json.dumps(sample).encode(), now)
+        assert archive.persist(frame) == archive.persist(frame)
+        assert archive.summary(node, 10) == [sample]
+    with TestClient(create_app()) as client:
+        assert client.post(
+            "/api/v1/session", json={"token": "phase071-viewer-test-token"}
+        ).is_success
+        saved = client.get("/api/v1/edge-history", params={"node_id": "lab-edge-linux"}).json()
+        assert saved["mode"] == "REPLAY" and saved["records"][0]["source"] == "LINUX"
+        response = client.get("/api/v1/state")
+        assert response.is_success
+        assert not any(
+            device["device_id"].startswith("lab-edge-") for device in response.json()["devices"]
+        )
+
+
+def test_pi_acceptance_cloud_smoke_has_no_physical_pass(tmp_path):
+    output = tmp_path / "smoke.jsonl"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/edge_pi_bench.py",
+            "--level",
+            "3",
+            "--reference",
+            "3B",
+            "--storage",
+            str(tmp_path),
+            "--pid",
+            f"test={os.getpid()}",
+            "--smoke-seconds",
+            "0.25",
+            "--output",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    report = json.loads(result.stdout)
+    assert report["status"] == "NOT_RUN" and report["mode"] == "CLOUD_SMOKE"
+    assert report["reference_test_complete"] is False
+    assert len(output.read_text().splitlines()) >= 3
+    assert "**NOT_RUN**" in output.with_suffix(".md").read_text()
+
+
+def test_uvc_queries_open_only_readonly(monkeypatch):
+    import fcntl
+    import struct
+
+    from ofn_edge.uvc import inspect
+
+    def ioctl(fd, command, data):
+        assert fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY
+        request = command & 0xFF
+        if struct.unpack_from("=I", data)[0] != 0:
+            raise OSError(22, "end of enumeration")
+        if request == 2:
+            assert len(data) == 64
+            struct.pack_into("=I", data, 44, int.from_bytes(b"MJPG", "little"))
+        elif request == 74:
+            assert len(data) == 44
+            struct.pack_into("=3I", data, 8, 1, 640, 480)
+        else:
+            assert request == 75 and len(data) == 52
+            struct.pack_into("=3I", data, 16, 1, 1, 30)
+
+    monkeypatch.setattr(fcntl, "ioctl", ioctl)
+    camera = inspect(Path("/dev/null"))
+    assert camera["formats"] == [
+        {
+            "fourcc": "MJPG",
+            "sizes": [
+                {
+                    "width": 640,
+                    "height": 480,
+                    "frame_rates": [{"fps_numerator": 30, "fps_denominator": 1}],
+                }
+            ],
+        }
+    ]

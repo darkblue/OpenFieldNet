@@ -2,19 +2,23 @@
 
 import re
 import sqlite3
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
+MAX_RECORD_BYTES = 65536
+
 
 class Journal:
-    def __init__(self, path: Path, quotas: dict[str, int]):
+    def __init__(self, path: Path, quotas: dict[str, int], *, timeout: float = 3):
         if not quotas or any(
             re.fullmatch(r"[a-z][a-z0-9_]{0,30}", table) is None or limit <= 0
             for table, limit in quotas.items()
         ):
             raise ValueError("Invalid journal channel or quota")
         self.quotas = dict(quotas)
-        self.db = sqlite3.connect(path, timeout=3)
+        self.db = sqlite3.connect(path, timeout=timeout)
         try:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("PRAGMA synchronous=FULL")
@@ -43,23 +47,41 @@ class Journal:
                 ).fetchone()[0]
             )
 
-    def append(self, table: str, identifier: UUID | str, payload: str, *, confirmed=False) -> bool:
+    def append(
+        self,
+        table: str,
+        identifier: UUID | str,
+        payload: str,
+        *,
+        confirmed=False,
+        retention_before: str | None = None,
+    ) -> bool:
         limit = self.quotas[table]
-        if len(payload.encode()) > 65536:
+        if len(payload.encode()) > MAX_RECORD_BYTES:
             raise ValueError("Journal record exceeds 64 KiB")
         key = str(identifier)
-        with self.db:
+        with nullcontext() if self.db.in_transaction else self.db:
             existing = self.db.execute(f"SELECT payload FROM {table} WHERE id=?", (key,)).fetchone()
             if existing:
                 if existing[0] != payload:
                     raise ValueError("Conflicting journal record")
                 return True
-            if self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] >= limit:
-                removed = self.db.execute(
-                    f"DELETE FROM {table} WHERE rowid=(SELECT rowid FROM {table} "
-                    "WHERE confirmed=1 ORDER BY rowid LIMIT 1)"
+            to_remove = self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] - limit + 1
+            if to_remove > 0:
+                retention = "AND stored_at <= ?" if retention_before is not None else ""
+                params = (
+                    (retention_before, to_remove) if retention_before is not None else (to_remove,)
                 )
-                if not removed.rowcount:
+                eligible = f"SELECT rowid FROM {table} WHERE confirmed=1 {retention} ORDER BY rowid LIMIT ?"
+                # A lowered quota can require removing more than one row. If there
+                # are too few eligible rows, leave the entire old archive intact.
+                self.db.execute(
+                    f"WITH eligible AS MATERIALIZED ({eligible}) DELETE FROM {table} "
+                    "WHERE rowid IN eligible AND (SELECT count(*) FROM eligible) = ?",
+                    (*params, to_remove),
+                )
+                # SQLite reports -1 for a DELETE with a CTE; changes() counts that statement.
+                if self.db.execute("SELECT changes()").fetchone()[0] != to_remove:
                     return False
             self.db.execute(
                 f"INSERT INTO {table}(id,payload,confirmed) VALUES (?,?,?)",
@@ -92,3 +114,93 @@ class Journal:
 
     def close(self) -> None:
         self.db.close()
+
+
+class RuntimeJournal(Journal):
+    """Add archive policy and accounting to the existing standalone events table."""
+
+    def __init__(self, path: Path, quota: int, min_retention: int):
+        super().__init__(path, {"events": quota}, timeout=0.075)
+        self.path = path
+        self.min_retention = min_retention
+        try:
+            with self.db:
+                self.db.execute("PRAGMA wal_autocheckpoint=128")
+                self.db.execute("PRAGMA journal_size_limit=1048576")
+                columns = {row[1] for row in self.db.execute("PRAGMA table_info(events)")}
+                for name in ("stored_at", "route"):
+                    if name not in columns:
+                        self.db.execute(f"ALTER TABLE events ADD COLUMN {name} TEXT")
+                # Older records retain their identity and payload. Give them a conservative
+                # retention floor starting at migration when one was not recorded before.
+                self.db.execute(
+                    "UPDATE events SET stored_at=? WHERE stored_at IS NULL",
+                    (datetime.now(UTC).isoformat(),),
+                )
+                self.db.execute(
+                    "CREATE TABLE IF NOT EXISTS runtime_stats ("
+                    "name TEXT PRIMARY KEY, value INTEGER NOT NULL)"
+                )
+        except sqlite3.Error:
+            self.close()
+            raise
+
+    def write(self, key: str, payload: str, route: str, now: str) -> bool:
+        cutoff = (
+            (datetime.fromisoformat(now) - timedelta(seconds=self.min_retention)).isoformat()
+            if self.min_retention
+            else None
+        )
+        with self.db:
+            # Acquire the write transaction before reading the count. The ACK connection
+            # may also write, but never deletes or inserts events.
+            self.db.execute("BEGIN IMMEDIATE")
+            if not self.append(
+                "events", key, payload, confirmed=route != "mqtt", retention_before=cutoff
+            ):
+                return False
+            self.db.execute("UPDATE events SET route=?, stored_at=? WHERE id=?", (route, now, key))
+            self.db.execute(
+                "INSERT INTO runtime_stats VALUES ('last_write_ms', ?) "
+                "ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                (int(datetime.fromisoformat(now).timestamp() * 1000),),
+            )
+        return True
+
+    def add_counts(self, counts: dict[str, int]) -> None:
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO runtime_stats VALUES (?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET value=value+excluded.value",
+                counts.items(),
+            )
+
+    def stats(self) -> dict:
+        total, pending, local, archived, legacy = self.db.execute(
+            "SELECT count(*), count(CASE WHEN NOT confirmed THEN 1 END), "
+            "count(CASE WHEN route IN ('local', 'oversize') THEN 1 END), "
+            "count(CASE WHEN route='mqtt' AND confirmed THEN 1 END), "
+            "count(CASE WHEN route IS NULL AND confirmed THEN 1 END) FROM events"
+        ).fetchone()
+        counts = dict(self.db.execute("SELECT name,value FROM runtime_stats"))
+        last = counts.pop("last_write_ms", None)
+
+        def size(path: Path) -> int:
+            try:
+                return path.stat().st_size
+            except FileNotFoundError:
+                return 0
+
+        return {
+            "records": total,
+            "pending": pending,
+            "local_retained": local,
+            "archive_confirmed": archived,
+            "legacy_unclassified": legacy,
+            "db_bytes": size(self.path),
+            "wal_bytes": size(self.path.with_name(self.path.name + "-wal")),
+            "counters": counts,
+            "last_persisted_at": datetime.fromtimestamp(last / 1000, UTC).isoformat()
+            if last is not None
+            else None,
+        }

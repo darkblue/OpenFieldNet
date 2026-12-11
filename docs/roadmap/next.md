@@ -19,3 +19,13 @@
 5.2 阶段新增 SITL 动态地面站。后续验证物理独立网络与受限边缘节点的长时缓存，并评估在线证书轮换和跨进程部署。[动态站点架构](../architecture/dynamic-stations.md)
 
 第六阶段新增独立边缘 wheel 和两种 OCI 镜像。第七阶段验证真实 ARM Linux 台架、硬件读取权限与功耗，复测长时离线恢复。[台架计划](../deployment/phase-07-hardware-bench.md)
+
+## Phase 7.2 reference bench
+
+Start with Phase 7.1 ARM64 candidate and Level 0–3 on Raspberry Pi OS Lite 64-bit.
+Verify Pi 3B Lite for 24 hours and Pi 4B Standard/Extended for 72 hours.
+Capture USB/serial reconnect, static GNSS, UVC and independent media, SSD writes,
+systemd/Docker deployment, power, thermal observations, and store recovery.
+Windows Mission Planner GUI and signed release provenance have separate acceptance records.
+
+[Bench plan](../deployment/phase-07-hardware-bench.md) · [Release staging](../deployment/phase-07-1-release.md)

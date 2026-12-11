@@ -9,20 +9,24 @@
 
 ## 安装与配置
 
-使用 ARM64 CI 的 ofn-edge-arm64 artifact 中的 pi-arm64 wheelhouse。该包已在原生 aarch64 runner 进行关闭包索引的完整安装，并实际导入 Paho、Zenoh、pymavlink 与 SQLite。Raspberry Pi OS 自带 Python 版本因镜像发行版而异。本项目使用 Python 3.12，可通过用户级 uv 获取，不改系统解释器。使用可信渠道获得校验清单后，在 wheelhouse 中执行 sha256sum -c SHA256SUMS。最小 wheel 可按 Linux 部署文档安装；有 MQTT/Zenoh 需求时在专用 Python 3.12 环境使用完整离线 wheelhouse。
+从本次原生 ARM64 CI 下载 `ofn-edge-arm64`，在解压后的 `pi-arm64` 目录使用随包脚本和配置。软件包需要 ARM64 Raspberry Pi OS Lite 和独立的 Python 3.12。系统 Python 版本随镜像发行版变化，可以通过用户级 uv 安装 Python 3.12。网络隔离前先准备 Python；wheel 的安装与回滚可离线执行。
 
+    # 在包目录中运行。启动安装前核对 release.json 的 Git SHA。
     uv python install 3.12
-    uv venv --python 3.12 ~/.local/share/openfieldnet-station/.venv
-    uv pip install --python ~/.local/share/openfieldnet-station/.venv/bin/python --no-index --find-links /path/to/pi-arm64 'ofn-edge[network,integrity]' ofn-mavlink
-    python3 scripts/edge_pi_config.py --preset lite --role fixed-station --id station-lab-pi3 --state ~/.local/state/ofn-pi --output ~/.config/openfieldnet/edge.toml
+    uv run --no-project --python 3.12 python scripts/edge_install.py verify --bundle .
+    uv run --no-project --python 3.12 python scripts/edge_pi_config.py --preset lite --role fixed-station --id station-lab-pi3 --state ~/.local/state/ofn-pi --output ~/.config/openfieldnet/edge.toml
+    uv run --no-project --python 3.12 python scripts/edge_install.py --config ~/.config/openfieldnet/edge.toml install --bundle . --features station
+    ~/.local/share/openfieldnet-edge/current/bin/ofn-edge --config ~/.config/openfieldnet/edge.toml validate
 
-按需追加 'ofn-transport[zenoh]' 以装 SDK。MQTT 仍服务于中心成员注册及确认，Zenoh 的实际自动化项目为独立传输和存在实验。普通本地角色使用 ofn-edge 读取 TOML。参加 Phase 5.2 组网的站点使用单独的认证身份 JSON 和 ofn-edge-station.service，变量示例见 configs/edge/raspberry-pi/station.env.example。先由实验管理者签发站点证书及注册；保持观测和回传权限分离。
+`release.json` 将包版本、Git 提交、架构及 wheel 的 SHA-256 绑定到同一次 CI。下载时核对 GitHub Actions 运行的提交 SHA 和产物摘要。校验摘要用于检测损坏；当前包标记 `UNSIGNED`。生产签名与自动发布尚未启用。角色可切换，切换时使用独立配置和适合各自权限的身份。`--features core` 安装单轮最小 Agent；`station` 额外安装 MQTT、完整性和 MAVLink 组件；`zenoh` 追加可选 Zenoh SDK。MQTT 仍提供成员及历史确认。升级使用新包再次运行 install，回滚执行同一脚本的 rollback，卸载卸掉软件发布目录与激活链接，状态目录由用户保留。
 
-4B 可改用 --preset standard 或 --preset extended，在配置中显式选择磁盘、可读 tty 和媒体源。串口被台架预先配置后设置 hardware.serial 和 hardware.serial_protocol = "mavlink"，使用已装 ofn-mavlink 的环境；默认仅读字节或做设备发现。UVC 初期做枚举，实际编码、码率与 WebRTC 使用现有独立媒体栈。带 GNSS 的串口适配请先核对厂家协议，非 MAVLink GNSS 的实时测量解析仍需台架工作。远程诊断默认关闭，启用后使用回环与私密令牌。切换角色使用新的配置与适用身份，避免覆盖仍需保留的旧日志。
+普通本地角色由 ofn-edge 读取 TOML。连接 Phase 5.2 的独立 MQTT 站点使用注册证书和真实站点身份 JSON，配置示例位于 `configs/edge/raspberry-pi/station.env.example`。站点用户单元使用独立前缀中的 venv；可将模板中的程序路径调整为离线安装器产物的绝对路径。部署人员自行复制到用户 systemd 并启用；确认用户会话和存储路径后再启动。Pi 4B 可设置 Standard 或 Extended，USB SSD 由管理员预先挂载。
 
-普通用户安装 systemd 单元，也可使用独立的机器人或站点容器。Pi 3B 优先用户服务；Pi 4B 的 USB SSD 状态目录需由系统管理员预先挂载并设为本地账号可读写。软件安装器和监控脚本不分区、不重新挂载存储、不加入设备权限组。
+    uv run --no-project --python 3.12 python scripts/edge_install.py --config ~/.config/openfieldnet/edge.toml preflight --storage ~/.local/state --bundle . --program ~/.local/share/openfieldnet-edge/current/bin/ofn-edge
 
-## 台架采样
+预检检查架构、系统、内存、空间、普通用户权限、依赖 wheel、配置及所选设备权限。空间不足先检查目标分区；选中的设备拒绝访问时由台架管理员审批读取权限。对于普通 USB GNSS，显式设置 `hardware.serial = "/dev/ttyUSB0"` 和 `hardware.serial_protocol = "nmea"`。仅接收标准 GGA 记录，保留原始字节、定位状态、卫星数和 MSL 基准；接收器只提供 UTC 日内时间时保留完整日期未知。MAVLink 选择 `"mavlink"`。可设 `hardware.camera = "/dev/video0"` 查询 UVC 格式、分辨率和帧率。编码和播放使用独立媒体栈。诊断仅使用回环和私密令牌。
+
+## 分级台架采样
 
 在实际参考机上启动所需服务后运行。所有输入为操作者显式选择的用户服务、容器或 PID。每个服务独立 cgroup，并为 SQLite 指定实际状态目录。四类服务分轮次记录；包括基线、broker、媒体和联合负载。记录 Raspberry Pi OS Lite 镜像发行版本、CPU 调频策略、物理 SSD、温度环境与服务版本。
 
@@ -33,4 +37,8 @@
 
 [Linux 部署](edge-linux.md) · [下一阶段台架](phase-07-hardware-bench.md)
 
-[ARM64 离线安装包](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815/artifacts/16421665813) · [原生 ARM64 验证](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815)
+[当前边缘工作流产物](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) · [Phase 06 历史包](https://github.com/darkblue/OpenFieldNet/actions/runs/48579308815/artifacts/16421665813)
+
+Level 0 使用 `--level 0 --bundle . --config … --program …`；Level 1 在服务启动后加 `--unit` 或 `--container` 检查正在运行的主进程和已安装程序。Level 2 使用 `--diagnostics-url http://127.0.0.1:PORT --token-file PATH` 检查指定外设证据。意外出现设备权限禁止或无数据时保留 BLOCKED。Level 3 使用 `--short-seconds 300` 采样。Level 4 是默认值，需要 24／72 小时。对独立站点数据库可额外指定 `--database station=/path/to/station.db`。每次用新的输出文件，脚本同时生成同名 Markdown。实际试验请记录包、配置、设备型号和服务配置。实物插拔、功耗、USB SSD 和实际视频由操作者按 [Phase 7.2 计划](phase-07-hardware-bench.md) 单列。
+
+候选 0.1.0 已通过原生离线安装。解压的 `pi-arm64` 目录可直接按本文执行。[Phase 7.1 ARM64 安装包](https://github.com/darkblue/OpenFieldNet/actions/runs/48675808859/artifacts/16468134245)

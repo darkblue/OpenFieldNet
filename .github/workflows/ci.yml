@@ -32,3 +32,44 @@ jobs:
       - run: docker run --rm ofn-runtime:arm64 python -c 'import platform, ofn_center.api, ofn_simulator.station; assert platform.machine()=="aarch64"'
       - run: docker build --build-arg OFN_REVIEW=1 -f deployments/python.Dockerfile -t ofn-review:arm64 .
       - run: docker run --rm -i ofn-review:arm64 python - < scripts/check_scene_registration.py
+  postgres-reliability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: isolated-ci-only
+          POSTGRES_DB: lab
+        options: >-
+          --health-cmd "pg_isready -U lab -d lab"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+        ports: ['5432/tcp']
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v6
+        with: {version: '0.13.9'}
+      - name: Measure and verify the isolated durable archive
+        shell: bash
+        env:
+          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab
+        run: |
+          uv sync --locked --all-packages
+          uv run --no-sync python scripts/check_postgres_batches.py
+          OFN_POSTGRES_TRIAL=load uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/postgres-load.json"
+          service="${{ job.services.postgres.id }}"
+          docker restart "$service"
+          for attempt in $(seq 1 30); do
+            if docker exec "$service" pg_isready -h 127.0.0.1 -U lab -d lab; then break; fi
+            sleep 1
+          done
+          port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$service")
+          export DATABASE_URL="postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:$port/lab"
+          OFN_POSTGRES_TRIAL=reopen uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/postgres-reopen.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postgres-phase-07-1-evidence
+          path: ${{ runner.temp }}/postgres-*.json

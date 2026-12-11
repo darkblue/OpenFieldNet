@@ -3,9 +3,10 @@
 import json
 import logging
 import resource
-import shutil
 import sqlite3
 import time
+from collections import Counter
+from contextlib import closing
 from datetime import UTC, datetime
 from http.client import HTTPException, HTTPSConnection
 from logging.handlers import RotatingFileHandler
@@ -14,11 +15,12 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from . import gnss, media, package_version
+from . import gnss, media, package_version, uvc
 from .config import Config
+from .diagnostic_probe import DiagnosticProbe, utc_now
 from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
-from .journal import Journal
+from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
 
 
@@ -43,7 +45,9 @@ class Runtime:
         self.id = RuntimeIdentity(config.node_id)
         self.stop = stopped
         self.hardware = provider_for(config)
-        self.journal = Journal(config.state / "edge.db", {"events": config.quota})
+        self.journal = RuntimeJournal(
+            config.state / "edge.db", config.quota, config.min_retention_seconds
+        )
         self.log = logging.getLogger(f"ofn_edge.runtime.{self.id.session}")
         self.log.setLevel(logging.INFO)
         self.log.propagate = False
@@ -54,126 +58,309 @@ class Runtime:
         self.view: dict[str, Any] = {}
         self.recent: list[dict[str, Any]] = []
         self.written = 0
-        self.storage_state = (
-            "LOW_DISK"
-            if shutil.disk_usage(config.state).free < config.reserve_bytes
-            else "AVAILABLE"
-        )
-        self.link = "UNKNOWN"
-        self.media_status: dict[str, Any] = {"state": "UNKNOWN"}
-        self.next_probe = 0.0
+        self.storage_error: str | None = None
+        self.last_successful_write: str | None = None
+        self.quota_blocked = False
+        self.disk: dict[str, Any] = {}
+        self.archive: dict[str, Any] = {}
+        self.next_archive_stats = 0.0
+        self.last_valid_disk_at: str | None = None
+        self.unflushed: Counter[str] = Counter()
         self.cpu_start = time.process_time()
         self.sync: HistorySync | None = None
-        self.local_only_oversize = 0
+        self.history_journal: Journal | None = None
+        self.link = "UNKNOWN"
+        self.previous_hardware: dict[str, Any] | None = None
+        self.hardware_probe = DiagnosticProbe(
+            "hardware",
+            self.observe_hardware,
+            interval=config.seconds,
+            deadline=1,
+            start=self.hardware.start,
+            close=self.hardware.close,
+            log=self.log,
+        )
+        self.center_probe = DiagnosticProbe(
+            "center",
+            lambda: {"state": center_health(config.center)},
+            interval=10,
+            deadline=2,
+            initial="NOT_CONFIGURED" if not config.center else "UNKNOWN",
+            log=self.log,
+        )
+        self.media_probe = DiagnosticProbe(
+            "media",
+            lambda: media.inspect(config),
+            interval=10,
+            deadline=4,
+            initial="DISABLED" if config.media == "none" else "UNKNOWN",
+            log=self.log,
+        )
+        self.integrity_probe = DiagnosticProbe(
+            "sqlite_integrity",
+            self.check_integrity,
+            interval=300,
+            deadline=1,
+            log=self.log,
+        )
+        self.camera_probe = DiagnosticProbe(
+            "camera",
+            lambda: uvc.inspect(config.camera) if config.camera else {"state": "DISABLED"},
+            interval=10,
+            deadline=2,
+            initial="DISABLED" if not config.camera else "UNKNOWN",
+            log=self.log,
+        )
+        self.history_probe: DiagnosticProbe | None = None
         if config.mqtt_host and config.mqtt_certs:
             try:
                 from ofn_transport.mqtt import MqttTransport
             except ImportError as error:
                 raise ValueError("Install the ofn-edge network extra to use MQTT") from error
-            self.sync = HistorySync(
-                MqttTransport(
-                    config.node_id,
-                    host=config.mqtt_host,
-                    port=config.mqtt_port,
-                    certs=str(config.mqtt_certs),
-                ),
+            transport = MqttTransport(
                 config.node_id,
-                self.journal,
+                host=config.mqtt_host,
+                port=config.mqtt_port,
+                certs=str(config.mqtt_certs),
             )
-        self.previous_hardware: dict[str, Any] | None = None
 
-    def event(self, kind: str, data: dict[str, Any]) -> None:
-        identifier = str(uuid4())
-        record = {
-            "id": identifier,
-            "node_id": self.id.node_id,
-            "session_id": str(self.id.session),
-            "at": datetime.now(UTC).isoformat(),
-            "source": self.hardware.source,
-            "kind": kind,
-            "data": data,
-        }
-        if self.storage_state == "LOW_DISK":
-            return
-        try:
-            payload = json.dumps(record, allow_nan=False)
-            pending = bool(self.sync and len(payload.encode()) <= MAX_WIRE_BYTES)
-            if self.sync and not pending:
-                self.local_only_oversize += 1
-            if not self.journal.append("events", identifier, payload, confirmed=not pending):
-                self.storage_state = "DEGRADED"
-                self.log.warning("journal_full_pending_history")
-                return
-            self.written += 1
-            self.recent = (self.recent + [record])[-8:]
-        except (sqlite3.Error, ValueError) as exc:
-            self.storage_state = "DEGRADED"
-            self.log.warning("%s %s", "journal_append_failed", type(exc).__name__)
+            def start_history() -> None:
+                journal = Journal(config.state / "edge.db", {"events": config.quota}, timeout=0.075)
+                sync = HistorySync(transport, config.node_id, journal)
+                try:
+                    sync.start()
+                except Exception:
+                    journal.close()
+                    raise
+                self.history_journal, self.sync = journal, sync
 
-    def tick(self) -> None:
-        host = resources(self.config.state)
-        old = self.storage_state
-        self.storage_state = (
-            "LOW_DISK" if host["disk_free_bytes"] < self.config.reserve_bytes else "AVAILABLE"
-        )
-        if old != self.storage_state:
-            # Diagnostics remain available even when recording is suspended.
-            self.log.warning("storage_transition %s", self.storage_state)
-        now = time.monotonic()
-        if now >= self.next_probe:
-            self.next_probe = now + 10
-            link = center_health(self.config.center)
-            if link != self.link:
-                self.event("backhaul_state", {"state": link})
-            self.link = link
-            self.media_status = media.inspect(self.config)
-        try:
-            observed = self.hardware.sample()
-        except (OSError, ValueError, TypeError) as exc:
-            self.log.warning("hardware_observation_unavailable %s", type(exc).__name__)
-            observed = {"state": "NOT_AVAILABLE"}
-        topology = {key: observed.get(key) for key in ("serial", "usb", "camera", "network")}
-        if topology != self.previous_hardware:
-            self.event("hardware_or_network_change", topology)
-            self.previous_hardware = topology
+            self.history_probe = DiagnosticProbe(
+                "history",
+                self.exchange_history,
+                interval=min(config.seconds, 1),
+                deadline=1,
+                start=start_history,
+                close=self.close_history,
+                log=self.log,
+            )
+
+    def exchange_history(self) -> dict[str, Any]:
+        assert self.sync is not None
+        self.sync.exchange()
+        return {"state": "AVAILABLE" if self.sync.ready else "NOT_AVAILABLE"}
+
+    def close_history(self) -> None:
+        if self.sync and self.history_journal:
+            try:
+                self.sync.stop()
+            finally:
+                self.history_journal.close()
+
+    def observe_hardware(self) -> dict[str, Any]:
+        value = self.hardware.sample()
         navigation: dict[str, Any] = {"quality": "UNKNOWN", "source": self.hardware.source}
         if self.config.gnss_replay:
             try:
                 navigation = gnss.recorded(self.config.gnss_replay)
                 navigation["integrity"] = gnss.assess_recorded(navigation, datetime.now(UTC))
             except (OSError, KeyError, TypeError, ValueError) as exc:
+                navigation["reason"] = "recorded_gnss_unavailable"
                 self.log.warning("gnss_replay_unavailable %s", type(exc).__name__)
+        live_navigation = value.get("serial_input", {}).get("gnss")
+        if live_navigation:
+            navigation = live_navigation
+        return {"state": "AVAILABLE", "value": value, "navigation": navigation}
+
+    def check_integrity(self) -> dict[str, Any]:
+        path = (self.config.state / "edge.db").absolute().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(path, uri=True, timeout=0.075)) as db:
+            deadline = time.monotonic() + 0.25
+            db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+            good = db.execute("PRAGMA quick_check(1)").fetchall() == [("ok",)]
+        return {
+            "state": "AVAILABLE" if good else "DEGRADED",
+            "sqlite_check": "OK" if good else "FAILED",
+        }
+
+    @property
+    def disk_state(self) -> str:
+        free = self.disk.get("disk_free_bytes")
+        if free is None:
+            return "UNKNOWN"
+        return "LOW_DISK" if free < self.config.reserve_bytes else "AVAILABLE"
+
+    @property
+    def storage_state(self) -> str:
+        if self.disk_state != "AVAILABLE":
+            return self.disk_state
+        if self.storage_error or self.quota_blocked:
+            return "DEGRADED"
+        return "AVAILABLE"
+
+    def event(self, kind: str, data: dict[str, Any]) -> None:
+        if self.disk_state != "AVAILABLE":
+            reason = "low_disk" if self.disk_state == "LOW_DISK" else "disk_unknown"
+            self.unflushed[f"dropped_{reason}"] += 1
+            return
+        identifier = str(uuid4())
+        record: dict[str, Any] = {
+            "id": identifier,
+            "node_id": self.id.node_id,
+            "session_id": str(self.id.session),
+            "at": utc_now(),
+            "source": self.hardware.source,
+            "kind": kind,
+            "data": data,
+        }
+        try:
+            payload = json.dumps(record, allow_nan=False)
+            size = len(payload.encode())
+        except (TypeError, ValueError):
+            self.unflushed["dropped_invalid_record"] += 1
+            return
+        if size > MAX_RECORD_BYTES:
+            self.unflushed["dropped_oversize"] += 1
+            return
+        route = "mqtt" if self.history_probe else "local"
+        if route == "mqtt" and size > MAX_WIRE_BYTES:
+            route = "oversize"
+        try:
+            if not self.journal.write(identifier, payload, route, record["at"]):
+                self.unflushed["dropped_protected_quota"] += 1
+                self.quota_blocked = True
+                return
+        except sqlite3.Error as exc:
+            self.unflushed["dropped_sqlite"] += 1
+            self.storage_error = type(exc).__name__
+            return
+        if route == "oversize":
+            self.unflushed["local_only_oversize"] += 1
+        self.quota_blocked = False
+        self.storage_error = None
+        self.last_successful_write = record["at"]
+        self.written += 1
+        self.recent = (self.recent + [record])[-8:]
+
+    def read_disk(self) -> None:
+        try:
+            values = resources(self.config.state)
+            self.last_valid_disk_at = utc_now()
+            self.disk = {**values, "observed_at": self.last_valid_disk_at}
+        except OSError as exc:
+            self.disk = {
+                "source": "LINUX_PROCESS",
+                "observed_at": utc_now(),
+                "reason": type(exc).__name__,
+            }
+
+    def refresh_archive(self, *, force: bool = False) -> None:
+        now = time.monotonic()
+        if now < self.next_archive_stats and not force:
+            return
+        self.next_archive_stats = now + 1
+        try:
+            if self.unflushed and self.disk_state == "AVAILABLE":
+                self.journal.add_counts(dict(self.unflushed))
+                self.unflushed.clear()
+            self.archive = {**self.journal.stats(), "observed_at": utc_now()}
+        except (sqlite3.Error, OSError) as exc:
+            self.archive = {"observed_at": utc_now(), "reason": type(exc).__name__}
+            self.storage_error = type(exc).__name__
+
+    def tick(self, *, force_stats: bool = False) -> None:
+        old = self.storage_state
+        self.read_disk()
+        center = self.center_probe.view()
+        link = center["state"]
+        if link != self.link:
+            self.event("backhaul_state", center)
+        self.link = link
+        hardware = self.hardware_probe.view()
+        observed = hardware.get("value", {"state": hardware["state"]})
+        if hardware["state"] == "AVAILABLE":
+            topology = {key: observed.get(key) for key in ("serial", "usb", "camera", "network")}
+            if topology != self.previous_hardware:
+                self.event("hardware_or_network_change", topology)
+                self.previous_hardware = topology
+        navigation = hardware.get(
+            "navigation", {"quality": "UNKNOWN", "source": self.hardware.source}
+        )
+        media_status = self.media_probe.view()
         self.event(
             "observation",
-            {"hardware": observed, "navigation": navigation, "media": self.media_status},
+            {
+                "hardware": observed,
+                "hardware_observed_at": hardware["observed_at"],
+                "navigation": navigation,
+                "media": media_status,
+            },
         )
-        if self.sync:
-            self.sync.exchange()
+        self.refresh_archive(force=force_stats)
+        if old != self.storage_state:
+            self.log.warning("storage_transition %s", self.storage_state)
+        self.publish_view(center, hardware, observed, navigation, media_status)
+
+    def publish_view(self, center, hardware, observed, navigation, media_status) -> None:
+        counters = Counter(self.archive.get("counters", {})) + self.unflushed
+        history = self.history_probe.view() if self.history_probe else {"state": "NOT_CONFIGURED"}
         self.view = {
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),
             "profile": self.config.profile,
             "source": self.hardware.source,
-            "observed_at": datetime.now(UTC).isoformat(),
+            "observed_at": utc_now(),
             "uptime_s": self.id.uptime_s,
             "hardware": observed,
-            "resources": host,
-            "media": self.media_status,
+            "resources": self.disk,
+            "media": media_status,
+            "camera_capabilities": self.camera_probe.view(),
             "navigation": navigation,
             "storage": self.storage_state,
+            "storage_details": {
+                **self.archive,
+                "counters": dict(counters),
+                "unpersisted_counters": dict(self.unflushed),
+                "disk_state": self.disk_state,
+                "disk_free_bytes": self.disk.get("disk_free_bytes"),
+                "last_persisted_at": self.last_successful_write
+                or self.archive.get("last_persisted_at"),
+                "sqlite_state": "DEGRADED"
+                if self.storage_error
+                else (
+                    "AVAILABLE"
+                    if self.last_successful_write or self.archive.get("last_persisted_at")
+                    else "UNKNOWN"
+                ),
+                "write_error": self.storage_error,
+                "quota_blocked": self.quota_blocked,
+                "integrity": self.integrity_probe.view(),
+                "disk_last_valid_at": self.last_valid_disk_at,
+                "record_limit": self.config.quota,
+                "minimum_retention_seconds": self.config.min_retention_seconds,
+                "wire_limit_bytes": MAX_WIRE_BYTES if self.history_probe else None,
+                "record_limit_bytes": MAX_RECORD_BYTES,
+            },
+            "diagnostic_observations": {
+                "hardware": {
+                    key: hardware.get(key)
+                    for key in ("state", "observed_at", "last_valid_at", "reason")
+                },
+                "center_https": center,
+                "history": history,
+            },
             "connectivity": {
                 "center_https": self.link,
-                "mqtt": ("CONNECTED" if self.sync.ready else "DISCONNECTED")
-                if self.sync
+                "mqtt": ("CONNECTED" if self.sync and self.sync.ready else "DISCONNECTED")
+                if self.history_probe
                 else "NOT_CONFIGURED",
                 "zenoh": "NOT_CONFIGURED",
             },
             "configuration": "VALID",
             "version": package_version(),
             "historical": {
-                "service": "MQTT_ARCHIVE" if self.sync else "LOCAL_ARCHIVE",
-                "remote_pending": self.journal.backlog() if self.sync else None,
-                "local_only_oversize": self.local_only_oversize,
+                "service": "MQTT_ARCHIVE" if self.history_probe else "LOCAL_ARCHIVE",
+                "remote_pending": self.archive.get("pending") if self.history_probe else None,
+                "local_only_oversize": counters["local_only_oversize"],
             },
             "events_written": self.written,
             "process": {
@@ -183,24 +370,42 @@ class Runtime:
         }
 
     def run(self, samples: int | None) -> None:
+        probes = [
+            self.hardware_probe,
+            self.center_probe,
+            self.media_probe,
+            self.integrity_probe,
+            self.camera_probe,
+        ]
+        if self.history_probe:
+            probes.append(self.history_probe)
         try:
-            if self.sync:
-                self.sync.start()
-            self.hardware.start()
+            for probe in probes:
+                probe.thread.start()
+            # A shared and small startup allowance for fast local probes. An external
+            # service cannot extend it or keep the runtime from starting.
+            warmup = time.monotonic() + 0.05
+            for probe in probes:
+                probe.first.wait(max(0, warmup - time.monotonic()))
+            self.read_disk()
             self.log.info("runtime_started %s %s", self.id.node_id, self.hardware.source)
             self.event("session_started", {"profile": self.config.profile})
             tick = 0
             while not self.stop.is_set() and (samples is None or tick < samples):
-                self.tick()
+                self.tick(force_stats=samples is not None and tick + 1 == samples)
                 tick += 1
                 if samples is None or tick < samples:
                     self.stop.wait(self.config.seconds)
         finally:
+            for probe in probes:
+                probe.stop.set()
             self.event("session_stopped", {})
+            self.refresh_archive(force=True)
             self.log.info("runtime_stopped %s", self.id.node_id)
-            self.hardware.close()
-            if self.sync:
-                self.sync.stop()
+            shutdown = time.monotonic() + 0.25
+            for probe in probes:
+                if probe.thread.ident is not None:
+                    probe.thread.join(max(0, shutdown - time.monotonic()))
             self.journal.close()
             self.log.removeHandler(self.log_file)
             self.log_file.close()

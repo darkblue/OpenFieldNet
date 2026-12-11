@@ -27,3 +27,4 @@ done
   python --version
   uv --version
 } > "$output/environment.txt"
+python scripts/edge_install.py manifest --bundle "$output" --commit "$(git rev-parse HEAD)"

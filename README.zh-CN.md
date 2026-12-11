@@ -99,3 +99,7 @@ make sitl
 使用 docker compose -f compose.edge.yaml up --build 启动离线 Mock 边缘机器人，也可安装独立 ofn-edge wheel。站点镜像复用既有 MQTT 成员管理与共享 SQLite 日志。[Linux 安装与升级](docs/deployment/edge-linux.md) · [站点配置](docs/deployment/station-profiles.md)
 
 树莓派参考部署使用 Raspberry Pi OS Lite 64-bit。3B 从 Lite 开始，4B 可使用 Standard 或 Extended。同一套软件可通过配置切换机器人或不同地面站角色。[树莓派安装包与验收](docs/deployment/raspberry-pi.md)
+
+### Phase 7.1 边缘安装与验收
+
+树莓派参考配置、ARM64 离线包、边缘诊断与五级验收工具见 [参考部署](docs/deployment/raspberry-pi.md)、[试验报告](docs/reviews/phase-07-1-review.md) 和 [Phase 7.2 台架计划](docs/deployment/phase-07-hardware-bench.md)。
