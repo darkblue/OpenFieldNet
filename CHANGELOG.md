@@ -53,3 +53,7 @@ Phase 7.2 adds separate bench acceptance dimensions, completed-run SQLite and pr
 Add a browser-local Controller Inspector, an explicitly granted virtual-clock step and input archive, and a read-only multi-source Flight Review workbench. Existing native log parsers provide bounded replay series and explicit clock anchors. Archived WebM and MP4 recordings use authenticated HTTP file playback.
 
 Extend controller diagnostics with standard and generic mappings, multiple device enumeration, connection-scoped stick calibration, deadzones, analog button evidence, and per-connection input curves in Flight Review. Document the Xbox 1708 USB and Bluetooth acceptance matrix.
+
+## 0.1 development · Multi-path observability and command consistency
+
+Add an isolated SQLite counter lab, per-path and per-session synthetic observations, time-bound coverage point evidence, separate latency and deadline workloads, and read-only unified replay tracks. Add mTLS MQTT and Zenoh synthetic LAN tools and a Raspberry Pi bench guide.

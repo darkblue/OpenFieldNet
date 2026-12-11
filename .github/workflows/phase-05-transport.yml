@@ -11,6 +11,8 @@ on:
       - "scripts/*zenoh*.py"
       - "scripts/check_router_recovery.py"
       - "scripts/benchmark_mavlink.py"
+      - "scripts/phase74_lan.py"
+      - "scripts/check_phase74_lan.py"
       - "scripts/benchmark_formats.py"
       - "packages/protocol/pyproject.toml"
 permissions: {contents: read}
@@ -39,6 +41,8 @@ jobs:
         run: .venv/bin/python scripts/check_zenoh_presence.py | tee /tmp/ofn-zenoh-presence.json
       - name: Verify router stop and restoration
         run: .venv/bin/python scripts/check_router_recovery.py > /tmp/ofn-router-recovery.json
+      - name: Exercise the Phase 7.4 LAN evidence CLI on both loopback transports
+        run: .venv/bin/python scripts/check_phase74_lan.py --output /tmp/phase-07-4-lan-loopback.json
       - name: Compare raw historical SITL bytes and structured observations
         run: |
           .venv/bin/python scripts/benchmark_mavlink.py --zenoh --seconds 1 --hz 40 --capture fixtures/mavlink/px4-phase04.raw --output /tmp/ofn-historical-transports.json
@@ -67,6 +71,7 @@ jobs:
             /tmp/ofn-mqtt-qos-*.json
             /tmp/ofn-impairment-matrix.json
             /tmp/ofn-formats.json
+            /tmp/phase-07-4-lan-loopback.json
       - if: failure()
         run: docker compose -f compose.zenoh.yaml --profile zenoh logs --tail 40
   arm64-zenoh:

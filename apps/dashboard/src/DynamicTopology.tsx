@@ -76,6 +76,7 @@ export default function DynamicTopology() {
     <section className="panel research">
       <h2>Dynamic Topology Lab</h2>
       <p>{replay ? "REPLAY · 合成拓扑 · " + replay.at : "SITL · ArduCopter 被动观测"}</p>
+      <p>观测和回传分别显示。逻辑连接可共用 Broker、主机或网卡。单站状态只说明该站的可观测性。</p>
       {replay && <button onClick={() => { ++replayRequest.current; setReplay(undefined); setSelectedEvent(undefined); }}>返回实时拓扑</button>}
       {error && <p role="alert">无法取得当前拓扑。显示最近成功取得的记录。</p>}
       {!!positions.length && <div style={{ position: "relative", minHeight: 210, border: "1px solid #617779", marginBottom: 16 }} aria-label="合成 ENU 站点示意">

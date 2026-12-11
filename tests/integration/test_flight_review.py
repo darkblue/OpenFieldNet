@@ -294,3 +294,30 @@ def test_analog_controller_evidence_is_optional_validated_and_read_only(workbenc
     assert observation["original_at"] == accepted.json()["observed_at"]
     assert observation["timeline_s"] == 0.25
     assert http.get("/api/v1/state").json()["devices"] == previous_live
+
+
+def test_communication_report_is_authenticated_and_replay_is_read_only(workbench):
+    http, lab = workbench
+    report_url = "/api/v1/review/communication"
+    flight = "/api/v1/review/flight"
+    assert http.get(report_url).status_code == 401
+    assert http.post(flight, json={"source": "comm:multipath"}).status_code == 401
+    assert http.post("/api/v1/session", json={"token": "isolated-fixture-viewer"}).is_success
+    report = http.get(report_url).json()
+    assert report["scope"] == "SYNTHETIC_SOFTWARE_ONLY"
+    clock = lab.controller.clock_s
+    live = http.get("/api/v1/state").json()["devices"]
+    first = http.post(flight, json={"source": "comm:multipath"}).json()
+    second = http.post(flight, json={"source": "comm:multipath"}).json()
+    assert first == second and first["mode"] == "REPLAY"
+    assert {"station-receptions", "counter-receipt", "counter-transaction"} <= {
+        item["key"] for item in first["tracks"]
+    }
+    unknown = http.post(flight, json={"source": "comm:unknown-clock"}).json()["tracks"]
+    unrelated = next(item for item in unknown if item["key"] == "unrelated-source-clock")
+    assert unrelated["alignment"] == "unrelated"
+    assert all(row["timeline_s"] is None for row in unrelated["rows"])
+    assert http.post(flight, json={"source": "comm:unknown"}).status_code == 404
+    assert http.post(report_url, json=first).status_code == 405
+    assert http.get("/api/v1/state").json()["devices"] == live
+    assert lab.controller.clock_s == clock

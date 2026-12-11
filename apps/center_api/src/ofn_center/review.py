@@ -20,7 +20,7 @@ from ofn_mavlink.logs import MAX_BYTES, Format
 from ofn_mavlink.registration import FrameName, SceneReference, coordinates, model_direction_enu
 from pydantic import BaseModel, ConfigDict
 
-from . import recorded_media
+from . import communication_archive, recorded_media
 from .flight_replay import (
     DEMO_ID,
     FlightSelection,
@@ -150,6 +150,11 @@ def routes(
     router = APIRouter(prefix="/api/v1/review")
     router.include_router(recorded_media.routes(require, operator, lambda: root() / "media"))
 
+    @router.get("/communication")
+    def communication(request: Request):
+        require(request)
+        return communication_archive.report()
+
     @router.post("/flight")
     def flight(request: Request, selection: FlightSelection):
         require(request)
@@ -160,6 +165,9 @@ def routes(
             data = demo()
             tracks = fixture_tracks(data)
             recording = data["recording"]
+        elif source.startswith("comm:"):
+            tracks = communication_archive.scenario_tracks(source.removeprefix("comm:"))
+            recording = None
         elif source == "center":
             master["timestamp_basis"] = "utc"
             tracks = center_tracks(request.app, selection.device)

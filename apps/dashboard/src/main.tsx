@@ -9,6 +9,7 @@ import {
 } from "./ResearchPanels";
 import { SimulationConsole } from "./SimulationConsole";
 import { ControllerInspector } from "./ControllerInspector";
+import { CommunicationLabs, communicationPages } from "./CommunicationLabs";
 import { FlightReview } from "./FlightReview";
 import { LiveVideo } from "./LiveVideo";
 import { NetworkTopology, ProtocolLab } from "./ProtocolLab";
@@ -111,6 +112,7 @@ function Telemetry({
 }
 function App() {
   const [page, setPage] = useState("Operations");
+  const [replaySource, setReplaySource] = useState<string>();
   const { snapshot, state, now, reload } = useFeed(),
     [selected, select] = useState("sim-01"),
     [switching, setSwitching] = useState(false);
@@ -160,6 +162,7 @@ function App() {
               "Network",
               "Dynamic Topology",
               "Protocol Lab",
+              ...communicationPages,
               "Simulation Lab",
               "Terrain",
               "Event Replay",
@@ -175,7 +178,10 @@ function App() {
               <button
                 key={name}
                 aria-current={name === page ? "page" : undefined}
-                onClick={() => setPage(name)}
+                onClick={() => {
+                  if (name === "Flight Review") setReplaySource(undefined);
+                  setPage(name);
+                }}
               >
                 {name}
               </button>
@@ -196,6 +202,12 @@ function App() {
           </>
         )}
         {snapshot && page === "Protocol Lab" && <ProtocolLab />}
+        {snapshot && communicationPages.some((name) => name === page) && (
+          <CommunicationLabs key={page} page={page} openReplay={(key) => {
+            setReplaySource(key);
+            setPage("Flight Review");
+          }} />
+        )}
         {snapshot && page === "Terrain" && <TerrainPanel />}
         {snapshot && page === "Event Replay" && <ReplayPanel />}
         {snapshot && page === "MAVLink Inspector" && <MavlinkInspector />}
@@ -208,7 +220,8 @@ function App() {
         {snapshot && page === "Station Observation" && <StationObservations />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
         {snapshot && page === "Flight Review" && (
-          <FlightReview operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />
+          <FlightReview initialSource={replaySource} key={replaySource ?? "default"}
+            operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />
         )}
         {snapshot && page === "Controller Inspector" && <ControllerInspector operator={snapshot.operator} />}
         {snapshot && page === "Scene Registration" && <SceneRegistration />}

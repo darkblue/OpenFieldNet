@@ -1,0 +1,61 @@
+{
+  "mock_input": [
+    {
+      "axis": 0.2,
+      "input_to_dom_ms": 1
+    },
+    {
+      "axis": -0.4,
+      "input_to_dom_ms": 3.0999999940395355
+    },
+    {
+      "axis": 0.6,
+      "input_to_dom_ms": 1.2999999970197678
+    },
+    {
+      "axis": -0.8,
+      "input_to_dom_ms": 0.6000000089406967
+    },
+    {
+      "axis": 1,
+      "input_to_dom_ms": 1
+    }
+  ],
+  "mock_input_method": "local mock slider input event to first observed controller DOM change",
+  "method": "local Chromium performance.now from lab-tab activation/resource responseEnd to first observed DOM update",
+  "browser": "156.0.8078.79",
+  "clock": "one browser monotonic timeline",
+  "source": "synthetic archived samples",
+  "samples": [
+    {
+      "mode": "normal",
+      "interaction_ms": 44.5,
+      "response_to_dom_ms": 12.200000002980232
+    },
+    {
+      "mode": "normal",
+      "interaction_ms": 38.79999999701977,
+      "response_to_dom_ms": 8.099999994039536
+    },
+    {
+      "mode": "normal",
+      "interaction_ms": 133.29999999701977,
+      "response_to_dom_ms": 100.5
+    },
+    {
+      "mode": "event-loop-work",
+      "interaction_ms": 48.20000000298023,
+      "response_to_dom_ms": 18.299999997019768
+    },
+    {
+      "mode": "event-loop-work",
+      "interaction_ms": 72.90000000596046,
+      "response_to_dom_ms": 5.700000002980232
+    },
+    {
+      "mode": "event-loop-work",
+      "interaction_ms": 39.79999999701977,
+      "response_to_dom_ms": 7.100000008940697
+    }
+  ]
+}

@@ -97,6 +97,7 @@ function rowLabel(row: Sample) {
       item.actor,
       item.action ??
         item.event ??
+        item.status ??
         item.detail ??
         (item.assessment as { state?: string } | undefined)?.state,
       item.outcome,
@@ -116,12 +117,16 @@ function timeLabel(seconds: number | null, basis?: string) {
   return seconds.toFixed(2) + " s";
 }
 
-function ReplayMap({
+export function ReplayMap({
   path,
   current,
+  markers,
+  label = "历史二维轨迹",
 }: {
   path: Coordinate[];
   current?: Geo | null;
+  markers?: { position: Coordinate; status: string }[];
+  label?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map>(null);
@@ -142,6 +147,10 @@ function ReplayMap({
               type: "geojson",
               data: { type: "FeatureCollection", features: [] },
             },
+            evidence: {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: [] },
+            },
             aircraft: {
               type: "geojson",
               data: { type: "FeatureCollection", features: [] },
@@ -158,6 +167,27 @@ function ReplayMap({
               type: "line",
               source: "route",
               paint: { "line-color": "#36786f", "line-width": 3 },
+            },
+            {
+              id: "evidence",
+              type: "circle",
+              source: "evidence",
+              paint: {
+                "circle-color": [
+                  "match",
+                  ["get", "status"],
+                  "COVERED",
+                  "#2c7565",
+                  "DEGRADED",
+                  "#b17b27",
+                  "OUTAGE",
+                  "#ab493b",
+                  "#788782",
+                ],
+                "circle-radius": 8,
+                "circle-stroke-width": 2,
+                "circle-stroke-color": "#fff",
+              },
             },
             {
               id: "aircraft",
@@ -194,9 +224,10 @@ function ReplayMap({
   useEffect(() => {
     if (!ready || !map.current) return;
     const instance = map.current;
-    if (path.length) {
-      const bounds = new maplibregl.LngLatBounds(path[0], path[0]);
-      path.forEach((p) => bounds.extend(p));
+    const visible = markers?.map((marker) => marker.position) ?? path;
+    if (visible.length) {
+      const bounds = new maplibregl.LngLatBounds(visible[0], visible[0]);
+      visible.forEach((p) => bounds.extend(p));
       instance.fitBounds(bounds, { padding: 46, maxZoom: 16, duration: 0 });
     }
     (instance.getSource("route") as maplibregl.GeoJSONSource).setData({
@@ -212,7 +243,15 @@ function ReplayMap({
             ]
           : [],
     });
-  }, [ready, path]);
+    (instance.getSource("evidence") as maplibregl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: (markers ?? []).map(({ position, status }) => ({
+        type: "Feature",
+        properties: { status },
+        geometry: { type: "Point", coordinates: position },
+      })),
+    });
+  }, [ready, path, markers]);
   useEffect(() => {
     if (!ready || !map.current) return;
     (map.current.getSource("aircraft") as maplibregl.GeoJSONSource).setData({
@@ -232,10 +271,12 @@ function ReplayMap({
     });
   }, [ready, current]);
   return (
-    <div className="flight-map" role="region" aria-label="历史二维轨迹">
+    <div className="flight-map" role="region" aria-label={label}>
       <div ref={container} className="flight-map-surface" />
       {failed && <p>地图渲染不可用，坐标和曲线仍可查看。</p>}
-      {!path.length && !failed && <p>当前轨道没有可绘制的 WGS 84 位置。</p>}
+      {!path.length && !markers?.length && !failed && (
+        <p>当前轨道没有可绘制的 WGS 84 位置。</p>
+      )}
     </div>
   );
 }
@@ -325,9 +366,11 @@ function VideoPlayback({
 export function FlightReview({
   operator,
   deviceIds,
+  initialSource = demo,
 }: {
   operator: boolean;
   deviceIds: string[];
+  initialSource?: string;
 }) {
   const archives = useArchive<{ enabled: boolean; logs: Meta[] }>(
     api + "/logs",
@@ -338,7 +381,10 @@ export function FlightReview({
   const catalogue = useArchive<{ recordings: Recording[] }>(
     api + "/recordings",
   );
-  const [source, setSource] = useState(demo);
+  const communication = useArchive<{ runs: { scenario: string }[] }>(
+    api + "/communication",
+  );
+  const [source, setSource] = useState(initialSource);
   const [device, setDevice] = useState("sim-01");
   const [compare, setCompare] = useState<string[]>([]);
   const [replay, setReplay] = useState<Replay>();
@@ -348,6 +394,8 @@ export function FlightReview({
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [traceKey, setTraceKey] = useState("");
+  const [eventTrack, setEventTrack] = useState("");
+  const [eventDetail, setEventDetail] = useState<Sample>();
   const [asset, setAsset] = useState("");
   const [videoAnchor, setVideoAnchor] = useState<VideoAnchor>();
   const [anchors, setAnchors] = useState<
@@ -361,6 +409,8 @@ export function FlightReview({
     setReplay(undefined);
     setError("");
     setTraceKey("");
+    setEventTrack("");
+    setEventDetail(undefined);
     fetch(api + "/flight", {
       method: "POST",
       signal: abort.signal,
@@ -478,9 +528,31 @@ export function FlightReview({
       ),
     ),
   ].sort((a, b) => a - b);
-  const events = tracks.filter((track) =>
-    ["station", "topology", "risk", "operation"].includes(track.kind),
+  const events = tracks.filter(
+    (track) =>
+      [
+        "station",
+        "topology",
+        "risk",
+        "operation",
+        "communication",
+        "coverage",
+      ].includes(track.kind) ||
+      (source.startsWith("comm:") && track.kind === "telemetry"),
   );
+  const eventRows = events
+    .filter((track) => !eventTrack || track.key === eventTrack)
+    .flatMap((track) =>
+      track.rows
+        .filter((row) => row.timeline_s !== null)
+        .map((row) => ({ track, row })),
+    )
+    .sort((a, b) => a.row.timeline_s! - b.row.timeline_s!);
+  const atCursor = eventRows.findIndex(({ row }) => row.timeline_s! >= cursor);
+  const eventStart =
+    atCursor < 0
+      ? Math.max(0, eventRows.length - 15)
+      : Math.max(0, atCursor - 15);
   const topology = new Map<string, string>();
   for (const track of events.filter((item) => item.kind === "topology"))
     for (const row of track.rows) {
@@ -607,6 +679,11 @@ export function FlightReview({
             >
               <option value={demo}>合成回放样例</option>
               <option value="center">中心接收历史</option>
+              {communication.data?.runs.map(({ scenario }) => (
+                <option key={scenario} value={"comm:" + scenario}>
+                  通信实验 · {scenario}
+                </option>
+              ))}
               {!!experiments.data?.experiments.length && (
                 <optgroup label="归档实验">
                   {experiments.data.experiments.map((item) => (
@@ -1079,30 +1156,55 @@ export function FlightReview({
                 .join("  /  ")}
             </p>
           )}
+          {events.length > 1 && (
+            <label>
+              历史事件轨道{" "}
+              <select
+                aria-label="历史事件轨道"
+                value={eventTrack}
+                onChange={(e) => {
+                  setEventTrack(e.target.value);
+                  setEventDetail(undefined);
+                }}
+              >
+                <option value="">全部轨道</option>
+                {events.map((track) => (
+                  <option key={track.key} value={track.key}>
+                    {track.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <ul>
-            {events
-              .flatMap((track) =>
-                track.rows
-                  .filter((row) => row.timeline_s !== null)
-                  .map((row) => ({ track, row })),
-              )
-              .sort((a, b) => a.row.timeline_s! - b.row.timeline_s!)
-              .slice(0, 120)
+            {eventRows
+              .slice(eventStart, eventStart + 120)
               .map(({ track, row }, index) => (
                 <li
                   key={track.key + index}
                   data-past={row.timeline_s! <= cursor}
                 >
-                  <button onClick={() => seek(row.timeline_s!)}>
+                  <button
+                    onClick={() => {
+                      setEventDetail(row);
+                      seek(row.timeline_s!);
+                    }}
+                  >
                     {timeLabel(row.timeline_s!, timeBasis)} · {rowLabel(row)}
                   </button>
                   <small>{track.label}</small>
                 </li>
               ))}
           </ul>
-          {events.every((track) =>
-            track.rows.every((row) => row.timeline_s === null),
-          ) && <p>时间轴内没有已关联事件。</p>}
+          {!eventRows.length && <p>时间轴内没有已关联事件。</p>}
+          {eventDetail && (
+            <details open>
+              <summary>所选事件证据</summary>
+              <pre className="comm-detail">
+                {JSON.stringify(eventDetail.fields, null, 2)}
+              </pre>
+            </details>
+          )}
         </section>
       </div>
       {controllerHistory.length > 0 && (

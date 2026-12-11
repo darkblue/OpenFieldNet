@@ -62,3 +62,8 @@ review: prepare
 	npm --prefix apps/dashboard run build
 	$(COMPOSE) -f compose.yaml -f compose.review.yaml build api web
 	$(COMPOSE) -f compose.yaml -f compose.review.yaml up -d --no-build --wait --wait-timeout 150
+
+.PHONY: communication-lab
+OFN_COMMUNICATION_OUTPUT ?= .local/phase-07-4.json
+communication-lab:
+	$(UV) run --locked --all-packages python scripts/run_phase_74_labs.py --output "$(OFN_COMMUNICATION_OUTPUT)"
