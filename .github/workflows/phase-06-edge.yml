@@ -31,9 +31,9 @@ jobs:
     defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
       - name: Test edge and existing station behavior
         run: |
@@ -141,7 +141,7 @@ jobs:
           for image in openfieldnet-edge:dev openfieldnet-edge-station:dev; do
             docker image inspect --format '{{.RepoTags}} {{.Architecture}} {{.Size}}' "$image"
           done | tee "$RUNNER_TEMP/ofn-edge/images.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ofn-edge-${{ matrix.platform }}
           path: |
