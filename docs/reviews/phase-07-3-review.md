@@ -47,6 +47,6 @@ GitHub Actions 保存用于测试的原始文件及解析摘要。Actions 样例
 
 ## 扩展 · Xbox Wireless Controller Model 1708
 
-基线 main a322df2，Phase 7.3 PR #14 已合并。基线 102 项 pytest 及原有 Gamepad 重连用例通过。扩展后在 Linux 云端开发机执行 103 项 pytest 和 5 项 Chromium 156 回归，包含标准与非标准映射、两台设备枚举、范围与可调死区、断开与同槽位重连、窗口失焦、模拟扳机归档及回放。Ruff、mypy、TypeScript 和 Vite 构建通过。校准和模拟幅值存入原有显式虚拟单步事件，旧归档继续支持按钮布尔值回放。
+基线 main a322df2，Phase 7.3 PR #14 已合并。基线 102 项 pytest 及原有 Gamepad 重连用例通过。扩展后在 Linux 云端开发机执行 103 项 pytest 和 5 项 Chromium 156 回归，包含标准与非标准映射、两台设备枚举、范围与可调死区、断开与同槽位重连、窗口失焦、模拟扳机归档及回放。390 与 1280 像素宽度的实际预览探测确认手柄控件可见、设备名未撑出面板。Ruff、mypy、TypeScript 和 Vite 构建通过。校准和模拟幅值存入原有显式虚拟单步事件，旧归档继续支持按钮布尔值回放。
 
 Windows 11 Chrome／Edge 的 Micro USB 与蓝牙四组实体测试均为 NOT_RUN。自动化证据来自 Mock 与浏览器注入。[1708 人工验收](../deployment/xbox-1708-acceptance.zh-CN.md) · [适配及校准 ADR](../adr/0017-controller-provider-and-calibration.md)

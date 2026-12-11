@@ -341,4 +341,12 @@ test("standard mapping, two devices and calibration are scoped to the browser co
   });
   expect(await picker.inputValue()).not.toBe(reconnected);
   await expect(status).toContainText("已连接");
+
+  await page.setViewportSize({ width: 390, height: 840 });
+  await expect(picker).toBeVisible();
+  expect(
+    await page
+      .locator(".controller-inspector")
+      .evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1),
+  ).toBe(true);
 });
