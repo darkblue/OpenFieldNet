@@ -103,3 +103,7 @@ make sitl
 ### Phase 7.1 边缘安装与验收
 
 树莓派参考配置、ARM64 离线包、边缘诊断与五级验收工具见 [参考部署](docs/deployment/raspberry-pi.md)、[试验报告](docs/reviews/phase-07-1-review.md) 和 [Phase 7.2 台架计划](docs/deployment/phase-07-hardware-bench.md)。
+
+### 仿真输入与综合回放
+
+Controller Inspector 提供本地手柄检查和经授权的 Python 虚拟单步。Flight Review 提供合成轨迹、站点历史、事件、曲线和同步录像。使用 make review 启用 ULog、DataFlash、TLog 与授权历史录像的导入工作区。[中文操作手册](docs/deployment/flight-review.zh-CN.md)

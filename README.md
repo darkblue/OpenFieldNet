@@ -78,3 +78,9 @@ Raspberry Pi 3B, 4B and their interchangeable roles share the native ARM64 wheel
 ### Phase 7.1 edge installation and acceptance
 
 The Raspberry Pi reference profiles, offline ARM64 bundle, and staged diagnostic tools are covered in the [reference deployment](docs/deployment/raspberry-pi.md), [Phase 7.1 results](docs/reviews/phase-07-1-review.md), and [Phase 7.2 bench plan](docs/deployment/phase-07-hardware-bench.md).
+
+### Simulation input and flight review
+
+Controller Inspector provides browser-local Gamepad diagnostics and explicit virtual steps in the Python experiment lab. Flight Review includes a bundled synchronized map, telemetry, event and video demo. Enable the offline review profile with make review to import logs and approved recordings.
+
+[Flight Review guide (Chinese)](docs/deployment/flight-review.zh-CN.md) · [Evidence and limits](docs/reviews/phase-07-3-review.md)

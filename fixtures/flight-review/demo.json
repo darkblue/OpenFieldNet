@@ -1,0 +1,871 @@
+{
+  "tracks": [
+    {
+      "key": "fixture-telemetry",
+      "kind": "telemetry",
+      "label": "合成遥测",
+      "points": [
+        {
+          "time_s": 0.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0,
+              "lat": 0.004,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 30.0,
+            "speed_mps": 3.2,
+            "roll_deg": 0.0,
+            "yaw_deg": 0.0,
+            "pitch_deg": 3.0
+          }
+        },
+        {
+          "time_s": 0.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0006526,
+              "lat": 0.0039658,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 30.711,
+            "speed_mps": 3.252,
+            "roll_deg": 0.65,
+            "yaw_deg": 7.5,
+            "pitch_deg": 2.97
+          }
+        },
+        {
+          "time_s": 0.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0012941,
+              "lat": 0.0038637,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 31.418,
+            "speed_mps": 3.304,
+            "roll_deg": 1.29,
+            "yaw_deg": 15.0,
+            "pitch_deg": 2.9
+          }
+        },
+        {
+          "time_s": 0.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0019134,
+              "lat": 0.0036955,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 32.115,
+            "speed_mps": 3.353,
+            "roll_deg": 1.91,
+            "yaw_deg": 22.5,
+            "pitch_deg": 2.77
+          }
+        },
+        {
+          "time_s": 1.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0025,
+              "lat": 0.0034641,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 32.8,
+            "speed_mps": 3.4,
+            "roll_deg": 2.5,
+            "yaw_deg": 30.0,
+            "pitch_deg": 2.6
+          }
+        },
+        {
+          "time_s": 1.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0030438,
+              "lat": 0.0031734,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 33.468,
+            "speed_mps": 3.444,
+            "roll_deg": 3.04,
+            "yaw_deg": 37.5,
+            "pitch_deg": 2.38
+          }
+        },
+        {
+          "time_s": 1.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0035355,
+              "lat": 0.0028284,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 34.114,
+            "speed_mps": 3.483,
+            "roll_deg": 3.54,
+            "yaw_deg": 45.0,
+            "pitch_deg": 2.12
+          }
+        },
+        {
+          "time_s": 1.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0039668,
+              "lat": 0.002435,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 34.737,
+            "speed_mps": 3.517,
+            "roll_deg": 3.97,
+            "yaw_deg": 52.5,
+            "pitch_deg": 1.83
+          }
+        },
+        {
+          "time_s": 2.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0043301,
+              "lat": 0.002,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 35.332,
+            "speed_mps": 3.546,
+            "roll_deg": 4.33,
+            "yaw_deg": 60.0,
+            "pitch_deg": 1.5
+          }
+        },
+        {
+          "time_s": 2.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0046194,
+              "lat": 0.0015307,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 35.898,
+            "speed_mps": 3.57,
+            "roll_deg": 4.62,
+            "yaw_deg": 67.5,
+            "pitch_deg": 1.15
+          }
+        },
+        {
+          "time_s": 2.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0048296,
+              "lat": 0.0010353,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 36.432,
+            "speed_mps": 3.586,
+            "roll_deg": 4.83,
+            "yaw_deg": 75.0,
+            "pitch_deg": 0.78
+          }
+        },
+        {
+          "time_s": 2.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0049572,
+              "lat": 0.0005221,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 36.933,
+            "speed_mps": 3.597,
+            "roll_deg": 4.96,
+            "yaw_deg": 82.5,
+            "pitch_deg": 0.39
+          }
+        },
+        {
+          "time_s": 3.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.005,
+              "lat": 0.0,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 37.4,
+            "speed_mps": 3.6,
+            "roll_deg": 5.0,
+            "yaw_deg": 90.0,
+            "pitch_deg": 0.0
+          }
+        },
+        {
+          "time_s": 3.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0049572,
+              "lat": -0.0005221,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 37.833,
+            "speed_mps": 3.597,
+            "roll_deg": 4.96,
+            "yaw_deg": 97.5,
+            "pitch_deg": -0.39
+          }
+        },
+        {
+          "time_s": 3.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0048296,
+              "lat": -0.0010353,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 38.232,
+            "speed_mps": 3.586,
+            "roll_deg": 4.83,
+            "yaw_deg": 105.0,
+            "pitch_deg": -0.78
+          }
+        },
+        {
+          "time_s": 3.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0046194,
+              "lat": -0.0015307,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 38.598,
+            "speed_mps": 3.57,
+            "roll_deg": 4.62,
+            "yaw_deg": 112.5,
+            "pitch_deg": -1.15
+          }
+        },
+        {
+          "time_s": 4.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0043301,
+              "lat": -0.002,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 38.932,
+            "speed_mps": 3.546,
+            "roll_deg": 4.33,
+            "yaw_deg": 120.0,
+            "pitch_deg": -1.5
+          }
+        },
+        {
+          "time_s": 4.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0039668,
+              "lat": -0.002435,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 39.237,
+            "speed_mps": 3.517,
+            "roll_deg": 3.97,
+            "yaw_deg": 127.5,
+            "pitch_deg": -1.83
+          }
+        },
+        {
+          "time_s": 4.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0035355,
+              "lat": -0.0028284,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 39.514,
+            "speed_mps": 3.483,
+            "roll_deg": 3.54,
+            "yaw_deg": 135.0,
+            "pitch_deg": -2.12
+          }
+        },
+        {
+          "time_s": 4.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0030438,
+              "lat": -0.0031734,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 39.768,
+            "speed_mps": 3.444,
+            "roll_deg": 3.04,
+            "yaw_deg": 142.5,
+            "pitch_deg": -2.38
+          }
+        },
+        {
+          "time_s": 5.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0025,
+              "lat": -0.0034641,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.0,
+            "speed_mps": 3.4,
+            "roll_deg": 2.5,
+            "yaw_deg": 150.0,
+            "pitch_deg": -2.6
+          }
+        },
+        {
+          "time_s": 5.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0019134,
+              "lat": -0.0036955,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.215,
+            "speed_mps": 3.353,
+            "roll_deg": 1.91,
+            "yaw_deg": 157.5,
+            "pitch_deg": -2.77
+          }
+        },
+        {
+          "time_s": 5.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0012941,
+              "lat": -0.0038637,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.418,
+            "speed_mps": 3.304,
+            "roll_deg": 1.29,
+            "yaw_deg": 165.0,
+            "pitch_deg": -2.9
+          }
+        },
+        {
+          "time_s": 5.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0006526,
+              "lat": -0.0039658,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.611,
+            "speed_mps": 3.252,
+            "roll_deg": 0.65,
+            "yaw_deg": 172.5,
+            "pitch_deg": -2.97
+          }
+        },
+        {
+          "time_s": 6.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": 0.0,
+              "lat": -0.004,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.8,
+            "speed_mps": 3.2,
+            "roll_deg": 0.0,
+            "yaw_deg": 180.0,
+            "pitch_deg": -3.0
+          }
+        },
+        {
+          "time_s": 6.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0006526,
+              "lat": -0.0039658,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 40.989,
+            "speed_mps": 3.148,
+            "roll_deg": -0.65,
+            "yaw_deg": 187.5,
+            "pitch_deg": -2.97
+          }
+        },
+        {
+          "time_s": 6.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0012941,
+              "lat": -0.0038637,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 41.182,
+            "speed_mps": 3.096,
+            "roll_deg": -1.29,
+            "yaw_deg": 195.0,
+            "pitch_deg": -2.9
+          }
+        },
+        {
+          "time_s": 6.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0019134,
+              "lat": -0.0036955,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 41.385,
+            "speed_mps": 3.047,
+            "roll_deg": -1.91,
+            "yaw_deg": 202.5,
+            "pitch_deg": -2.77
+          }
+        },
+        {
+          "time_s": 7.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0025,
+              "lat": -0.0034641,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 41.6,
+            "speed_mps": 3.0,
+            "roll_deg": -2.5,
+            "yaw_deg": 210.0,
+            "pitch_deg": -2.6
+          }
+        },
+        {
+          "time_s": 7.25,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0030438,
+              "lat": -0.0031734,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 41.832,
+            "speed_mps": 2.956,
+            "roll_deg": -3.04,
+            "yaw_deg": 217.5,
+            "pitch_deg": -2.38
+          }
+        },
+        {
+          "time_s": 7.5,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0035355,
+              "lat": -0.0028284,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 42.086,
+            "speed_mps": 2.917,
+            "roll_deg": -3.54,
+            "yaw_deg": 225.0,
+            "pitch_deg": -2.12
+          }
+        },
+        {
+          "time_s": 7.75,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0039668,
+              "lat": -0.002435,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 42.363,
+            "speed_mps": 2.883,
+            "roll_deg": -3.97,
+            "yaw_deg": 232.5,
+            "pitch_deg": -1.83
+          }
+        },
+        {
+          "time_s": 8.0,
+          "topic": "survey",
+          "fields": {
+            "device_id": "sim-01",
+            "source": "synthetic"
+          },
+          "pose": {
+            "position": {
+              "lon": -0.0043301,
+              "lat": -0.002,
+              "alt_m": null,
+              "altitude_datum": null,
+              "crs": "EPSG:4326"
+            },
+            "height_agl_m": 42.668,
+            "speed_mps": 2.854,
+            "roll_deg": -4.33,
+            "yaw_deg": 240.0,
+            "pitch_deg": -1.5
+          }
+        }
+      ],
+      "frame": "EPSG:4326 / AGL"
+    },
+    {
+      "key": "fixture-station",
+      "kind": "station",
+      "label": "合成站点观测",
+      "points": [
+        {
+          "time_s": 1.5,
+          "topic": "station_observation",
+          "fields": {
+            "station_id": "station-fixed-01",
+            "detail": "观测建立"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 4,
+          "topic": "station_observation",
+          "fields": {
+            "station_id": "station-mobile-01",
+            "detail": "移动站确认观测"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 7,
+          "topic": "station_observation",
+          "fields": {
+            "station_id": "station-fixed-01",
+            "detail": "复核完成"
+          },
+          "pose": null
+        }
+      ],
+      "frame": null
+    },
+    {
+      "key": "fixture-topology",
+      "kind": "topology",
+      "label": "合成站点历史",
+      "points": [
+        {
+          "time_s": 0,
+          "topic": "join",
+          "fields": {
+            "station_id": "station-fixed-01",
+            "event": "join"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 2.5,
+          "topic": "join",
+          "fields": {
+            "station_id": "station-mobile-01",
+            "event": "join"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 6.5,
+          "topic": "leave",
+          "fields": {
+            "station_id": "station-mobile-01",
+            "event": "leave"
+          },
+          "pose": null
+        }
+      ],
+      "frame": null
+    },
+    {
+      "key": "fixture-event",
+      "kind": "risk",
+      "label": "合成质量事件",
+      "points": [
+        {
+          "time_s": 3.5,
+          "topic": "GNSS",
+          "fields": {
+            "detail": "合成定位质量下降"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 5.5,
+          "topic": "GNSS",
+          "fields": {
+            "detail": "合成定位质量恢复"
+          },
+          "pose": null
+        }
+      ],
+      "frame": null
+    },
+    {
+      "key": "fixture-video",
+      "kind": "video",
+      "label": "合成录像元数据",
+      "points": [
+        {
+          "time_s": 0,
+          "topic": "video_start",
+          "fields": {
+            "detail": "共用合成时钟起点"
+          },
+          "pose": null
+        },
+        {
+          "time_s": 8,
+          "topic": "video_end",
+          "fields": {
+            "detail": "录像结束"
+          },
+          "pose": null
+        }
+      ],
+      "frame": null
+    }
+  ],
+  "recording": {
+    "id": "synthetic-flight-demo",
+    "source": "FFmpeg 合成测试图 · 共用虚拟时钟",
+    "device": "sim-01",
+    "format": "webm",
+    "width": 512,
+    "height": 288,
+    "start_s": 0,
+    "end_s": 8,
+    "basis": "presentation",
+    "sha256": "275655c7fa8f7d16f298e4b25b86a49d8234a9d56f7bd5ef5f05ae6468af2ebb",
+    "availability": "available",
+    "scope": "REPLAY",
+    "metadata_provenance": "generated_with_fixture_clock"
+  }
+}

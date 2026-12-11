@@ -57,3 +57,47 @@ test("replay actual SITL membership changes and label last known positions", asy
   await page.getByRole("combobox", { name: "站点", exact: true }).selectOption("station-lab-vehicle");
   await expect(page.getByRole("row").filter({ hasText: "成员身份" })).toContainText("REVOKED");
 });
+
+test("align two imported logs independently and hide out-of-window pose readings", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("访问令牌").fill(process.env.OFN_OPERATOR_TOKEN!);
+  await page.getByRole("button", { name: "进入监测台" }).click();
+  await expect(page.getByRole("button", { name: "Flight Review" })).toBeVisible();
+
+  const imports: string[] = [];
+  for (const name of ["anchor-one", "anchor-two"]) {
+    const query = new URLSearchParams({ source: name, experiment: "bounded clocks", vehicle: "sim-01" });
+    const result = await page.request.post("/api/v1/review/logs/event?" + query, {
+      data: JSON.stringify([100, 101, 105].map((time_s) => ({
+        time_s,
+        position_valid: true,
+        position: { latitude_deg: 1, longitude_deg: 2, altitude_m: 10 },
+      }))),
+    });
+    expect(result.status()).toBe(201);
+    imports.push((await result.json()).log_id);
+  }
+
+  await page.getByRole("button", { name: "Flight Review" }).click();
+  const additional = page.getByLabel("附加日志");
+  await additional.selectOption(imports[0]);
+  await additional.selectOption(imports[1]);
+  const form = page.locator("details").filter({ has: page.getByText("为附加日志设置时间锚点", { exact: true }) });
+  for (const [index, id] of imports.entries()) {
+    await form.locator("summary").click();
+    await form.getByLabel("锚点日志").selectOption(id);
+    await form.getByLabel("附加日志原始秒数").fill("100");
+    await form.getByLabel("主来源起点相对秒数").fill(String(index + 2));
+    await form.getByLabel("有效半径 s").fill("1");
+    await form.getByLabel("不确定度 s").fill("0.05");
+    await form.getByLabel("锚点依据").fill("synthetic shared event");
+    await form.getByRole("button", { name: "应用日志锚点" }).click();
+    await expect(page.getByText(new RegExp("anchor-" + (index ? "two" : "one") + ".*显式锚点"))).toBeVisible();
+  }
+  await expect(page.getByText(/anchor-one.*显式锚点/)).toBeVisible();
+  await page.getByLabel("轨迹来源").selectOption(imports[0]);
+  await expect(page.getByText("播放头超出该轨迹可同步区间。")).toBeVisible();
+  await page.getByLabel("跳转秒数").fill("2.5");
+  await page.getByRole("button", { name: "跳转", exact: true }).click();
+  await expect(page.getByText("播放头超出该轨迹可同步区间。")).toHaveCount(0);
+});

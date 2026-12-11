@@ -57,7 +57,8 @@ jobs:
         run: |
           flightlog=$(find /tmp/ofn-ardu-mavproxy/logs -iname '*.bin' -print -quit)
           test -s "$flightlog"
-          .venv/bin/python scripts/check_flight_logs.py --dataflash "$flightlog" --tlog /tmp/ofn-ardu-observed/mavproxy.tlog | tee /tmp/ofn-ardu-observed/log-review.json
+          cp "$flightlog" /tmp/ofn-ardu-observed/flight.bin
+          .venv/bin/python scripts/check_flight_logs.py --dataflash /tmp/ofn-ardu-observed/flight.bin --tlog /tmp/ofn-ardu-observed/mavproxy.tlog | tee /tmp/ofn-ardu-observed/log-review.json
       - name: Verify QGroundControl vehicle discovery with ArduCopter
         run: |
           curl --retry 2 -fsSL https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-x86_64.AppImage -o /tmp/ofn-qgc.AppImage
@@ -82,6 +83,7 @@ jobs:
             /tmp/ofn-ardu-*observed/result.json
             /tmp/ofn-ardu-observed/log-review.json
             /tmp/ofn-ardu-observed/*.tlog
+            /tmp/ofn-ardu-observed/flight.bin
             /tmp/ofn-ardu-mavproxy/logs/*.BIN
   compose:
     runs-on: ubuntu-24.04

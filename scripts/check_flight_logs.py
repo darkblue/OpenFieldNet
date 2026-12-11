@@ -3,10 +3,12 @@
 import argparse
 import json
 import platform
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
+from ofn_center.flight_replay import build, log_track
 from ofn_mavlink.logs import Format, scan
 
 TOPICS: dict[Format, set[str]] = {
@@ -23,7 +25,15 @@ def inspect(path: Path, format: Format) -> dict:
     assert result["parsing_status"] in {"parsed", "partial"}, result
     assert TOPICS[format] <= by_topic.keys(), (format, sorted(by_topic))
     assert before == result["file_hash"] == sha256(path.read_bytes()).hexdigest()
-    assert any(point.seconds is not None for point in result.pop("points"))
+    points = result.pop("points")
+    assert any(point.seconds is not None for point in points)
+    master = {key: result[key] for key in ("log_id", "timestamp_basis")}
+    source = log_track(result | {"points": [asdict(point) for point in points]}, True)
+    review = build(master, [source], [])
+    assert review["mode"] == "REPLAY" and review["start_s"] is not None
+    assert any(
+        row["timeline_s"] is not None and row["pose"] for row in review["tracks"][0]["rows"]
+    ), format
     return {
         "file": path.name,
         "bytes": path.stat().st_size,
@@ -36,6 +46,12 @@ def inspect(path: Path, format: Format) -> dict:
             name: by_topic[name]["sample_count"] for name in sorted(TOPICS[format])
         },
         "topic_count": len(by_topic),
+        "flight_review": {
+            "mode": review["mode"],
+            "start_s": review["start_s"],
+            "end_s": review["end_s"],
+            "points": len(review["tracks"][0]["rows"]),
+        },
     }
 
 

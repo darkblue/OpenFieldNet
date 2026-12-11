@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket,
 from ofn_mavlink.backends import ARDU, PX4, SITLSource
 from ofn_mavlink.evidence import STATIONS, StationId
 from ofn_protocol.observation import StationObservation
-from ofn_protocol.operations import Intent
+from ofn_protocol.operations import ControllerStep, Intent
 from ofn_transport.mqtt import MqttTransport
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import AwareDatetime, BaseModel, Field
@@ -181,8 +181,6 @@ def create_app() -> FastAPI:
             raise HTTPException(403, "origin_mismatch")
         if grant_for(request.cookies.get(OP_COOKIE)) is None:
             raise HTTPException(403, "operator_session_required")
-
-    app.include_router(review_routes(require, review_operator))
 
     def snapshot(operator_cookie: str | None = None):
         grant = grant_for(operator_cookie)
@@ -379,6 +377,19 @@ def create_app() -> FastAPI:
             raise HTTPException(exc.code, "invalid_scenario_or_transition") from exc
         except (URLError, TimeoutError) as exc:
             raise HTTPException(503, "simulation_controller_unavailable") from exc
+
+    app.include_router(review_routes(require, review_operator, lab_call))
+
+    @app.post("/api/v1/lab/controller-input")
+    def controller_input(sample: ControllerStep, request: Request):
+        require(request)
+        review_operator(request)
+        grant = grant_for(request.cookies.get(OP_COOKIE))
+        if grant is None or sample.device_id not in grant.devices:
+            raise HTTPException(403, "insufficient_grant")
+        if not sample.valid_at(datetime.now(UTC)):
+            raise HTTPException(422, "stale_controller_input")
+        return lab_call("controller-input", sample.model_dump(mode="json") | {"actor": grant.actor})
 
     @app.get("/api/v1/lab")
     def lab_state(request: Request):

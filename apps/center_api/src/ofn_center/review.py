@@ -20,6 +20,18 @@ from ofn_mavlink.logs import MAX_BYTES, Format
 from ofn_mavlink.registration import FrameName, SceneReference, coordinates, model_direction_enu
 from pydantic import BaseModel, ConfigDict
 
+from . import recorded_media
+from .flight_replay import (
+    DEMO_ID,
+    FlightSelection,
+    build,
+    center_tracks,
+    demo,
+    experiment_tracks,
+    fixture_tracks,
+    log_track,
+)
+
 ARCHIVE_LOCK = Lock()
 MAX_FILES = 16
 
@@ -67,7 +79,7 @@ def save(
     folder = directory / str(identifier)
     with ARCHIVE_LOCK:
         directory.mkdir(parents=True, exist_ok=True)
-        if len(list(directory.iterdir())) >= MAX_FILES:
+        if sum(path.is_dir() and path.name != "media" for path in directory.iterdir()) >= MAX_FILES:
             raise HTTPException(409, "review_archive_quota")
         folder.mkdir()
     original = folder / "original"
@@ -130,8 +142,57 @@ def save(
     return result
 
 
-def routes(require: Callable[[Request], None], operator: Callable[[Request], None]) -> APIRouter:
+def routes(
+    require: Callable[[Request], None],
+    operator: Callable[[Request], None],
+    lab_archive: Callable[..., dict],
+) -> APIRouter:
     router = APIRouter(prefix="/api/v1/review")
+    router.include_router(recorded_media.routes(require, operator, lambda: root() / "media"))
+
+    @router.post("/flight")
+    def flight(request: Request, selection: FlightSelection):
+        require(request)
+        source = selection.source
+        master = {"log_id": source, "timestamp_basis": "simulation"}
+        devices: list[str] = []
+        if source == DEMO_ID:
+            data = demo()
+            tracks = fixture_tracks(data)
+            recording = data["recording"]
+        elif source == "center":
+            master["timestamp_basis"] = "utc"
+            tracks = center_tracks(request.app, selection.device)
+            recording = None
+        elif source.startswith("experiment:"):
+            try:
+                experiment = UUID(source.removeprefix("experiment:"))
+            except ValueError as exc:
+                raise HTTPException(422, "invalid_experiment") from exc
+            archived = lab_archive(f"experiments/{experiment}")
+            devices = [
+                node["device_id"]
+                for node in archived["config"]["nodes"]
+                if node["kind"] == "aircraft"
+            ]
+            tracks = experiment_tracks(archived, selection.device)
+            recording = None
+        else:
+            try:
+                identifier = UUID(source)
+            except ValueError as exc:
+                raise HTTPException(422, "invalid_replay_source") from exc
+            report = report_for(identifier)
+            master = {"log_id": str(identifier), "timestamp_basis": report["timestamp_basis"]}
+            tracks = [log_track(report, True)]
+            recording = None
+        for identifier in dict.fromkeys(selection.compare_logs):
+            if str(identifier) != master["log_id"]:
+                tracks.append(log_track(report_for(identifier), False))
+        return build(master, tracks, selection.anchors) | {
+            "recording": recording,
+            "devices": devices,
+        }
 
     @router.get("/gcs")
     def gcs(request: Request):
@@ -167,9 +228,9 @@ def routes(require: Callable[[Request], None], operator: Callable[[Request], Non
         root()
         body = bytearray()
         async for chunk in request.stream():
-            body.extend(chunk)
-            if len(body) > MAX_BYTES:
+            if len(body) + len(chunk) > MAX_BYTES:
                 raise HTTPException(413, "log_too_large")
+            body.extend(chunk)
         if not body:
             raise HTTPException(422, "log_empty")
         return await anyio.to_thread.run_sync(
@@ -189,6 +250,7 @@ def routes(require: Callable[[Request], None], operator: Callable[[Request], Non
         topic: Annotated[str | None, Query(max_length=128)] = None,
         limit: Annotated[int, Query(ge=1, le=1000)] = 500,
         near: Annotated[float | None, Query(allow_inf_nan=False)] = None,
+        offset: Annotated[int, Query(ge=0, le=20000)] = 0,
     ):
         require(request)
         report = report_for(identifier)
@@ -200,7 +262,14 @@ def routes(require: Callable[[Request], None], operator: Callable[[Request], Non
                 (point for point in points if point["seconds"] is not None),
                 key=lambda point: abs(point["seconds"] - near),
             )
-        return {"mode": "REPLAY", "metadata": report, "points": points[:limit]}
+        end = offset + limit
+        return {
+            "mode": "REPLAY",
+            "metadata": report,
+            "points": points[offset:end],
+            "next_offset": end if end < len(points) else None,
+            "point_count": len(points),
+        }
 
     @router.get("/logs/{identifier}/csv")
     def export(request: Request, identifier: UUID, topic: Annotated[str, Query(max_length=128)]):

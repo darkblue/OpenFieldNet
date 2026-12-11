@@ -103,6 +103,7 @@ jobs:
             /tmp/ofn-sitlr/result.json
             /tmp/ofn-sitlr/log-review.json
             /tmp/ofn-sitlr/flight.ulg
+            /tmp/ofn-sitlr/mavproxy.tlog
             /tmp/ofn-sitlr/mavproxy.tlog.raw
             /tmp/ofn-qgcr/*.log
             /tmp/ofn-qgcr/result.json
