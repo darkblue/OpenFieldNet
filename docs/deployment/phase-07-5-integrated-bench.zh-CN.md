@@ -112,6 +112,12 @@ Edge Runtime 可按独立前缀和状态目录运行。Pi 3B 使用 Lite，Pi 4B
 
 每台节点保留 STATE / RUN / ROLE 下的 report.json、receipts.sqlite（接收节点）、ready 文件及本轮服务日志。向实验操作者提交三份 report.json。只在证据审查需要时提供脱敏日志和原始接收库。不要把证书、私钥或系统账户数据放入报表目录。
 
+先在本机验证报告格式和原始文件摘要。
+
+~~~sh
+"$PY" -B "$BUNDLE/scripts/phase75_bench.py" validate --report "$STATE/$RUN/$ROLE/report.json"
+~~~
+
 在云端启动现有 Review 部署。用操作员身份打开 Communication Quality → 台架报告 → 导入报告，分别提交三份文件。以相同 UUID 选择实验、节点和「打开台架回放」。同一原始文件重复导入会显示已归档；相同角色或身份的异版报告会被拒绝。可用普通查看者检查已归档报告。未验证时钟的日志各保留本机时间，并在 Flight Review 显示为未同步。若关联为 UNKNOWN，检查采集窗口、发布会话、构建、协议和接收库完整性。已接受但账本未见表示应用层证据缺口。队列溢出、采集窗口和连接状态需要共同解释。
 
 ## 5. 外设与持续实验

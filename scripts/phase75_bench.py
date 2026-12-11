@@ -1,6 +1,7 @@
 """Run a three-Pi bench role from an isolated, verified edge installation."""
 
 import argparse
+import hashlib
 import importlib.util
 import ipaddress
 import json
@@ -18,6 +19,8 @@ from uuid import UUID, uuid4
 
 # Keep exclusive, hashed offline bundles free of interpreter cache files.
 sys.dont_write_bytecode = True
+from ofn_protocol.bench import MAX_REPORT_BYTES, BenchReport
+
 from edge_install import package_identity, verify, verify_receipt, wheel_versions
 from phase74_lan import run
 
@@ -162,6 +165,8 @@ def capture(args, plan: dict, build: dict) -> dict:
     keys = (
         "offered",
         "accepted_by_adapter",
+        "callback_received",
+        "queued",
         "received",
         "duplicate",
         "reordered",
@@ -212,6 +217,7 @@ def capture(args, plan: dict, build: dict) -> dict:
             "disk_free_bytes": shutil.disk_usage(folder).free,
         },
     }
+    BenchReport.model_validate(report)
     partial = folder / "report.partial"
     with partial.open("x") as stream:
         json.dump(report, stream, indent=2, allow_nan=False)
@@ -224,16 +230,39 @@ def capture(args, plan: dict, build: dict) -> dict:
 
 def main() -> int:
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("preflight", "run"))
-    cli.add_argument("--plan", required=True, type=Path)
-    cli.add_argument("--role", choices=ROLES, required=True)
-    cli.add_argument("--bundle", required=True, type=Path)
-    cli.add_argument("--certs", required=True, type=Path)
-    cli.add_argument("--state", required=True, type=Path)
+    cli.add_argument("action", choices=("preflight", "run", "validate"))
+    cli.add_argument("--plan", type=Path)
+    cli.add_argument("--role", choices=ROLES)
+    cli.add_argument("--bundle", type=Path)
+    cli.add_argument("--certs", type=Path)
+    cli.add_argument("--state", type=Path)
+    cli.add_argument("--report", type=Path)
     cli.add_argument("--physical-lan", action="store_true")
     cli.add_argument("--tcp-diagnostic", action="store_true", help="sample TCP connect only")
     args = cli.parse_args()
     try:
+        if args.action == "validate":
+            if args.report is None:
+                cli.error("validate requires --report")
+            with args.report.open("rb") as stream:
+                original = stream.read(MAX_REPORT_BYTES + 1)
+            if len(original) > MAX_REPORT_BYTES:
+                raise ValueError("report exceeds 64 KiB")
+            report = BenchReport.model_validate_json(original)
+            print(
+                json.dumps(
+                    {
+                        "status": "PASS",
+                        "run_status": report.status,
+                        "source": report.source,
+                        "experiment": str(report.experiment),
+                        "sha256": hashlib.sha256(original).hexdigest(),
+                    }
+                )
+            )
+            return 0
+        if not all((args.plan, args.role, args.bundle, args.certs, args.state)):
+            cli.error("preflight and run require --plan, --role, --bundle, --certs and --state")
         plan = settings(args.plan, args.role)
         build = preflight(args, plan)
         if args.action == "preflight":

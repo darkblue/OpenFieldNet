@@ -11,7 +11,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import Empty, Full, Queue
-from threading import Event
+from threading import Event, Lock
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -153,6 +153,8 @@ def run(args: argparse.Namespace) -> dict:
         protocol = ZenohTransport(identity, f"tls/{args.host}:{args.port or 7447}", args.certs)
     queue: Queue = Queue(maxsize=256)
     dropped = 0
+    queued = 0
+    ingress_lock = Lock()
     ready = Event()
     connection_events: list[dict] = []
 
@@ -163,11 +165,13 @@ def run(args: argparse.Namespace) -> dict:
             ready.set()
 
     def on_receive(frame: Frame):
-        nonlocal dropped
-        try:
-            queue.put_nowait((frame, time.monotonic()))
-        except Full:
-            dropped += 1
+        nonlocal dropped, queued
+        with ingress_lock:
+            try:
+                queue.put_nowait((frame, time.monotonic()))
+                queued += 1
+            except Full:
+                dropped += 1
 
     before_bytes = interface_bytes(args.interface)
     cpu, start = time.process_time(), time.monotonic()
@@ -218,6 +222,12 @@ def run(args: argparse.Namespace) -> dict:
                 )
     finally:
         protocol.stop()
+    if args.role == "receive":
+        results.update(
+            callback_received=queued + dropped,
+            queued=queued,
+            queue_remaining_at_stop=queue.qsize(),
+        )
     after = interface_bytes(args.interface)
     return {
         "status": "OBSERVED",

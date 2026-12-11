@@ -5,6 +5,8 @@ const api = "/api/v1/review/physical-bench";
 type Metrics = {
   offered: number | null;
   accepted_by_adapter: number | null;
+  callback_received: number | null;
+  queued: number | null;
   received: number | null;
   duplicate: number | null;
   reordered: number | null;
@@ -144,6 +146,8 @@ export function PhysicalBench({
             {Object.entries({
               "发送尝试": counts.offered,
               "适配器接受": counts.accepted_by_adapter,
+              "接收回调": counts.callback_received,
+              "接收入队": counts.queued,
               "持久化接收记录": counts.received,
               "唯一原始事件": counts.received === null || counts.duplicate === null
                 ? null : counts.received - counts.duplicate,
