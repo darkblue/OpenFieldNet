@@ -1,12 +1,14 @@
 """Evaluate the same versioned evidence during collection and offline review."""
 
 import math
+import re
 from collections import Counter
 from typing import Any
 
 SCHEMA = 2
 LIMITS = {"3B": (150_000_000, 350_000_000), "4B": None}
 HOURS = {"3B": 24, "4B": 72}
+PERIPHERALS = ("serial", "gnss", "camera", "ssd", "media")
 STATUS = ("FAIL", "BLOCKED", "NOT_RUN", "PASS", "NOT_APPLICABLE")
 DIMENSIONS = (
     "environment",
@@ -43,6 +45,16 @@ class SamplingEvidence:
         self.interval = header["sample_interval_s"]
         if not 0.25 <= self.interval <= 600 or len(self.services) > 16 or len(self.databases) > 16:
             raise ValueError("Invalid evidence sampling parameters")
+        if (
+            len(set(self.databases)) != len(self.databases)
+            or any(
+                not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", name)
+                for name in (*self.services, *self.databases)
+            )
+            or set(self.services.values()) - {"runtime", "station", "broker", "media", "any"}
+            or set(header["requested_peripherals"]) - set(PERIPHERALS)
+        ):
+            raise ValueError("Invalid required service, database or peripheral evidence")
         self.samples = 0
         self.last = 0.0
         self.max_gap = 0.0
@@ -208,17 +220,20 @@ class SamplingEvidence:
 
         peripherals = header["requested_peripherals"]
         final_peripherals = ended.get("peripherals", {}) if ended else {}
+        peripheral_results = dict.fromkeys(PERIPHERALS, "NOT_RUN")
         if level == 2 or level >= 3:
-            dimensions["peripheral"] = verdict(
-                combine(
+            for name in peripherals:
+                peripheral_results[name] = combine(
                     required(rows.get(name, {}).get("status", "NOT_RUN"))
                     for rows in (header["peripherals"], final_peripherals)
-                    for name in peripherals
                 )
+            dimensions["peripheral"] = verdict(
+                combine(peripheral_results[name] for name in peripherals)
                 if peripherals
                 else "NOT_APPLICABLE",
                 "requested USB serial, GNSS, UVC, SSD or media evidence",
             )
+        dimensions["peripheral"]["devices"] = peripheral_results
         if level == 1 or level >= 3:
             service_failed = any(self.restarts.values()) or bool(self.role_errors)
             health = (
@@ -306,6 +321,8 @@ class SamplingEvidence:
             status = "NOT_RUN"
             for name, check in dimensions.items():
                 if check["status"] != "NOT_APPLICABLE":
+                    if name == "peripheral":
+                        check = {**check, "devices": dict.fromkeys(PERIPHERALS, "NOT_RUN")}
                     dimensions[name] = {
                         **check,
                         "diagnostic_status": check["status"],

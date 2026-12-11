@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 # Running directly out of a verified bundle must leave its file set unchanged.
 sys.dont_write_bytecode = True
-from edge_bench_evidence import HOURS, SCHEMA, SamplingEvidence
+from edge_bench_evidence import HOURS, PERIPHERALS, SCHEMA, SamplingEvidence
 from edge_install import digest_file, package_identity, preflight, verify
 
 HERTZ = os.sysconf("SC_CLK_TCK")
@@ -603,6 +603,10 @@ def measure(args, targets: dict) -> dict:
     return conclusion
 
 
+class EvidenceMismatch(ValueError):
+    """A bounded public explanation when the supplied evidence identity differs."""
+
+
 def import_evidence(args) -> dict:
     expected = verify(args.bundle)
     identity = package_identity(args.bundle, expected)
@@ -621,7 +625,7 @@ def import_evidence(args) -> dict:
         if not header or header.get("kind") != "environment" or header.get("schema") != SCHEMA:
             raise ValueError("Unrecognized acceptance report")
         if header["reference"] != args.reference:
-            raise ValueError("Evidence selected a different reference board")
+            raise EvidenceMismatch("selected reference board differs")
         if header["mode"] not in {"PHYSICAL_REFERENCE", "CLOUD_SMOKE", "NON_REFERENCE"}:
             raise ValueError("Unknown evidence mode")
         if header["level"] not in range(5):
@@ -643,10 +647,12 @@ def import_evidence(args) -> dict:
         if header["mode"] == "PHYSICAL_REFERENCE" and not board_match:
             header["preflight"]["checks"]["reference"] = {"status": "FAIL"}
         supplied = header["preflight"].get("package") or {}
-        if any(supplied.get(key) != value for key, value in identity.items()) or header[
-            "preflight"
-        ].get("configuration_sha256") != config_digest(args.config):
-            raise ValueError("Evidence does not match the supplied candidate or configuration")
+        if any(supplied.get(key) != value for key, value in identity.items()):
+            raise EvidenceMismatch("package provenance does not match the supplied candidate")
+        if header["preflight"].get("configuration_sha256") != config_digest(args.config):
+            raise EvidenceMismatch(
+                "configuration SHA-256 does not match the supplied configuration"
+            )
         header["preflight"]["package"] = {
             **identity,
             "installed_python": supplied.get("installed_python"),
@@ -692,6 +698,12 @@ def import_evidence(args) -> dict:
     safe["acceptance"] = {
         name: {"status": result["status"]} for name, result in evaluated["acceptance"].items()
     }
+    for dimension, detail in (("database_integrity", "databases"), ("peripheral", "devices")):
+        values = evaluated["acceptance"][dimension].get(detail)
+        if values is not None:
+            safe["acceptance"][dimension][detail] = values
+    safe["restart_count"] = sum(evaluated["process_restarts"].values())
+    safe["missing_service_samples"] = evaluated["missing_service_samples"]
     safe["package"] = identity
     safe["source_sha256"] = digest_file(args.import_report)
     safe["attachments"] = attachments
@@ -728,7 +740,7 @@ def main() -> None:
         "--require-peripheral",
         action="append",
         default=[],
-        choices=("serial", "gnss", "camera", "ssd", "media"),
+        choices=PERIPHERALS,
     )
     cli.add_argument("--ssd", type=Path)
     cli.add_argument("--import-report", type=Path)
@@ -769,6 +781,8 @@ def main() -> None:
         print(json.dumps(summary, indent=2))
         if summary["status"] in {"FAIL", "BLOCKED"}:
             cli.exit(2)
+    except EvidenceMismatch as exc:
+        cli.exit(2, f"Evidence import rejected: {exc}\n")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         if args.import_report:
             cli.exit(2, "Evidence import rejected: input is unreadable, incomplete or mismatched\n")
