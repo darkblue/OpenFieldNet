@@ -2,6 +2,7 @@
 
 ## Phase 7.7
 
+- Fixed an Nginx redirect loop that hid the recording catalogue and prevented selecting clips for historical video alignment.
 - Scheduled recorder samples by monotonic deadline. Retained immutable volumes, missed slots, clock evidence and capture diagnostics.
 - Added Ground Test Monitor, browser-only OSD, independent desktop media input and a hardware evidence manifest.
 - Connected series playback, raw sample statistics, scoped exports and segmented media sidecars to Flight Review.

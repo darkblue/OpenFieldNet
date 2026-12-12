@@ -550,7 +550,17 @@ test("viewer exports an independent subtitle only within an accepted video ancho
     .getByRole("button", { name: "Flight Review", exact: true })
     .click();
   const panel = page.locator(".flight-media");
-  await panel.locator("select").first().selectOption({ index: 1 });
+  const catalogue = await page.request.get("/api/v1/review/recordings", {
+    maxRedirects: 0,
+  });
+  expect(catalogue.status()).toBe(200);
+  expect((await catalogue.json()).recordings).toContainEqual(
+    expect.objectContaining({
+      id: "synthetic-flight-demo",
+      availability: "available",
+    }),
+  );
+  await panel.locator("select").first().selectOption("synthetic-flight-demo");
   await panel.getByText("设置录像时间锚点").click();
   await panel.locator('[name="media"]').fill("2");
   await panel.locator('[name="primary"]').fill("2");
@@ -570,4 +580,70 @@ test("viewer exports an independent subtitle only within an accepted video ancho
   await page.getByLabel("跳转秒数").fill("2");
   await page.getByRole("button", { name: "跳转", exact: true }).click();
   await expect(panel.getByText(/随时间轴播放/)).toBeVisible();
+});
+
+test("authorized video import preserves the file and metadata without automatic alignment", async ({
+  page,
+}) => {
+  const { readFile } = await import("node:fs/promises");
+  const { createHash, randomUUID } = await import("node:crypto");
+  const bytes = await readFile(
+    new URL("../../../fixtures/flight-review/clock.webm", import.meta.url),
+  );
+  const experiment = randomUUID();
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Flight Review", exact: true })
+    .click();
+  const panel = page.locator(".flight-media");
+  await panel.getByText("导入授权录像").click();
+  await panel
+    .locator('input[name="file"]')
+    .setInputFiles({
+      name: "clock.webm",
+      mimeType: "video/webm",
+      buffer: bytes,
+    });
+  const fields = {
+    source: "fixture-clock",
+    device: "cloud-test",
+    experiment,
+    series: randomUUID(),
+    segment: "1",
+    width: "512",
+    height: "288",
+    frame_rate: "15",
+    duration_s: "8",
+    original_start_s: "120",
+  };
+  for (const [name, value] of Object.entries(fields))
+    await panel.locator('input[name="' + name + '"]').fill(value);
+  await panel.getByRole("button", { name: "保存录像" }).click();
+  await expect(panel.getByText(/录像已入库/)).toBeVisible();
+  await expect(panel.getByText(/录像未同步/)).toBeVisible();
+  await expect(panel.getByText(/前缺 1 卷/)).toBeVisible();
+  const sidecar = await panel.getByText("历史元数据").getAttribute("href");
+  const metadata = JSON.parse(decodeURIComponent(sidecar!.split(",")[1]));
+  expect(metadata.anchor).toBeNull();
+  expect(metadata.clip).toMatchObject({
+    experiment,
+    segment: 1,
+    original_start_s: 120,
+    original_end_s: 128,
+    frame_rate: 15,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  });
+  const url = await panel.getByText("原始视频").getAttribute("href");
+  const response = await page.request.get(url!, {
+    headers: { Range: "bytes=0-31" },
+  });
+  expect(response.status()).toBe(206);
+  expect((await response.body()).equals(bytes.subarray(0, 32))).toBeTruthy();
+  expect(
+    (
+      await (
+        await page.request.get("/api/v1/review/acceptance/" + experiment)
+      ).json()
+    ).media[0].id,
+  ).toBe(metadata.clip.id);
 });

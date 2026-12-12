@@ -22,6 +22,16 @@ Artifact downloads require repository access and expire under GitHub retention. 
 - The first new browser fixture omitted schema_version and gap_s. Validation correctly rejected it. The corrected fixture passed with validation unchanged. Docker Compose config validated the manual-camera overlay with review. No physical source was present.
 - [Measured workloads and commands](../benchmarks/phase-07-7/README.md) include 36k, 144k and 864k rows. The 24 h input took 114.98 s wall time. Two clients read across volume boundaries. No rows were missing in these inputs. External conditions remain unmeasured.
 
+### Recovery and deployed proxy verification
+
+The restored workspace matched PR #21 at dfd116d with no uncommitted files. The final short software capture had sealed 30 of 30 scheduled samples across three volumes, with zero missed slots and zero read errors. This exercise used the cloud Linux host and a browser file-handle fixture.
+
+The [push](https://github.com/darkblue/OpenFieldNet/actions/runs/48976870893) and [PR](https://github.com/darkblue/OpenFieldNet/actions/runs/48976904899) runs at dfd116d failed the subtitle test after 11 other cases passed. The direct API test had bypassed Nginx. In production routing, Nginx returned 301 for the slashless recording catalogue and FastAPI redirected the slash form back with 307. The player still received individual file ranges, masking the missing catalogue.
+
+An exact route now proxies the catalogue without modifying its path. The regression requires a direct authenticated 200 and a known recording ID. An unauthenticated request returned 401. The first isolated proxy harness could not serve its private frontend build (403), so the repeat used a fresh build with the same static-file readability as deployments/web.Dockerfile. The 12 existing tests then passed in 47.2 s behind Nginx. Timeouts were unchanged.
+
+A fresh TypeScript and Vite build served through the same proxy passed all 13 Chromium cases in 44.9 s. The new upload case verifies original content and byte ranges, metadata digest, experiment manifest, missing segment and unsynchronized playback.
+
 ## Acceptance scope
 
 | ID | Software status | Evidence and remaining boundaries |
