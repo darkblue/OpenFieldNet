@@ -242,3 +242,67 @@ def test_reject_invalid_archives(tmp_path):
             z.writestr("manifest.json", "{}")
         with pytest.raises(ValueError):
             recorder.verify_zip(path)
+
+
+def test_distinct_signals_and_dop_sampling(tmp_path):
+    data = tmp_path / "satellites.nmea"
+    data.write_bytes(
+        nmea("GAGSV,1,1,02,01,45,180,32,02,40,200,,7")
+        + nmea("GAGSV,1,1,01,02,35,201,42,1")
+        + nmea(",".join(["GLGSA", "A", "3", "01", "02"] + [""] * 10 + ["1", "0.8", "1.3"]))
+    )
+    out = tmp_path / "parts"
+    index = convert["segments"](data, config(), "nmea", out)
+    runs = [GroundRun.model_validate_json((out / e["file"]).read_bytes()) for e in index]
+    assert len(runs) == 3 and all(doc.basis == "unknown" for doc in runs)
+    assert analyze(runs[2])["stats"]["hdop"]["count"] == 1
+    assert runs[0].observations[0].azimuth_deg == 180
+    assert runs[0].observations[0].signal_id != runs[1].observations[0].signal_id
+
+
+def test_shutdown_recovery_preserves_partial_recording(tmp_path):
+    import time
+
+    folder = tmp_path / "interrupted"
+    recorder.create(folder, uuid4(), "test")
+    cmd = [sys.executable, "scripts/ground_recorder.py", str(folder)]
+    with subprocess.Popen([*cmd, "start", "--seconds", "30"]) as process:
+        try:
+            for _ in range(100):
+                if (folder / "recording").exists():
+                    break
+                time.sleep(0.05)
+            assert (folder / "recording").exists()
+            time.sleep(0.15)
+        finally:
+            process.kill()
+    report = json.loads(subprocess.check_output([*cmd, "check"]))["result"]
+    assert report["journal_ok"] and report["unclean_exit"]
+    recorder.seal(folder)
+    assert recorder.verify(folder)
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    assert events[0]["kind"] == "start" and events[-1]["kind"] == "unclean_exit"
+
+
+def test_review_rejects_low_confidence_overlay():
+    from ofn_center.flight_replay import build, row, track
+    from ofn_mavlink.alignment import Anchor
+
+    master = {"log_id": "a", "timestamp_basis": "simulation", "time_limit_s": 0.1}
+    second = track("b", "ground", "clock", "flight_boot", "REPLAY", [row("gps", {}, 1)])
+    anchor = Anchor(
+        source_log_id="b",
+        target_log_id="a",
+        source_basis="flight_boot",
+        target_basis="simulation",
+        source_seconds=1,
+        target_seconds=3,
+        uncertainty_seconds=0.2,
+        valid_radius_seconds=1,
+        provenance="fixture",
+    )
+    result = build(master, [second], [anchor])["tracks"][0]
+    assert result["low_confidence"] and result["rows"][0]["timeline_s"] is None
+    assert result["uncertainty_s"] == 0.2
+    master["time_limit_s"] = 0.3
+    assert build(master, [second], [anchor])["tracks"][0]["rows"][0]["timeline_s"] == 3

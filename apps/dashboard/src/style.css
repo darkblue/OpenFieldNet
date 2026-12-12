@@ -645,3 +645,11 @@ footer {
 .ground-files { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1rem; }
 .ground-review a { color:#18584e; font-size:.86rem; }
 @media(max-width: 950px){.ground-work {grid-template-columns:minmax(0,1fr)}}
+.ground-distributions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:1rem;margin-top:1rem}
+.ground-distributions div,.clock-node {background:#f2f6f4;padding:.85rem;border-radius:8px;font-size:.87rem;overflow-wrap:anywhere}
+.ground-distributions svg {width:100%;display:block;margin:.7rem 0}
+.clocks {margin-block:1rem;padding:.8rem;border:1px solid #d3e0d9;border-radius:8px}
+.clocks summary {cursor:pointer;font-weight:600}
+.clock-node {margin-top:.6rem}
+.time-reference {color:#30564e;font-size:.86rem}
+.ground-work select {max-width:100%}

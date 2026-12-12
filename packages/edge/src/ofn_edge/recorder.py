@@ -7,6 +7,7 @@ import re
 import resource
 import shutil
 import signal
+import struct
 import time
 import zipfile
 from contextlib import contextmanager
@@ -215,13 +216,19 @@ def record(folder: Path, seconds: int, interval: float, method: str, serial: Pat
                     else None,
                 )
                 previous, last = cpu, now
-                stop.wait(max(0, min(started + seconds, now + interval) - time.monotonic()))
+                until = min(started + seconds, now + interval)
+                while not stop.is_set() and not (folder / "stop").exists():
+                    remaining = until - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    stop.wait(min(remaining, 0.25))
             add(store, "stop")
         finally:
             if raw:
                 raw.close()
             provider.close()
-            marker.unlink(missing_ok=True)
+        if marker.exists():
+            marker.unlink()
 
 
 def seal(folder: Path):
@@ -229,6 +236,8 @@ def seal(folder: Path):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if any(p.name.endswith(".partial") for p in folder.iterdir()):
             raise ValueError("incomplete attachment")
+        if (folder / "recording").exists():
+            add(store, "unclean_exit")
         events = folder / "events.jsonl"
         with events.open("xb") as out:
             for (payload,) in store.db.execute("SELECT payload FROM events ORDER BY rowid"):
@@ -254,6 +263,8 @@ def verify(folder: Path) -> dict:
         or not {"experiment.json", "events.jsonl"} <= files.keys() <= FILES
     ):
         raise ValueError("invalid file list")
+    if {k for k in FILES if (folder / k).exists()} != files.keys():
+        raise ValueError("unregistered evidence")
     if any((folder / k).is_symlink() or not (folder / k).is_file() for k in files):
         raise ValueError("unsafe entry")
     if sum((folder / k).stat().st_size for k in files) > LIMIT:
@@ -280,6 +291,27 @@ def bundle(folder: Path, output: Path):
 def verify_zip(path: Path):
     if path.stat().st_size > LIMIT + 65536:
         raise ValueError("oversized archive")
+    # This recorder writes small classic central directories without ZIP comments.
+    # Bound metadata before ZipFile allocates a ZipInfo per entry.
+    size = path.stat().st_size
+    if size < 22 or path.is_symlink():
+        raise ValueError("invalid archive")
+    with path.open("rb") as fp:
+        fp.seek(-22, os.SEEK_END)
+        signature, disk, start, local, total, length, offset, comment = struct.unpack(
+            "<4s4H2LH", fp.read(22)
+        )
+    if (
+        signature != b"PK\x05\x06"
+        or disk
+        or start
+        or comment
+        or local != total
+        or total > len(FILES) + 1
+        or length > 4096
+        or offset + length + 22 != size
+    ):
+        raise ValueError("unsupported central directory")
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         if (

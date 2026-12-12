@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import maplibregl from "maplibre-gl";
 import { Meta, useArchive } from "./OfflineReview";
+import {
+  ClockHistory,
+  ClockSample,
+  TimeReference,
+  Reference,
+} from "./ClockEvidence";
 import { ReplayMap } from "./ReplayMap";
 
 const api = "/api/v1/review/ground";
@@ -10,6 +16,9 @@ type Sample = {
   segment: number;
   flags: string[];
   valid?: boolean;
+  clock?: ClockSample;
+  quality?: string;
+  reference?: Reference;
   lon?: number;
   lat?: number;
   heading_deg?: number;
@@ -18,6 +27,15 @@ type Sample = {
 };
 export type GroundMeta = {
   session: string;
+  series_id?: string;
+  part: number;
+  epoch: number;
+  topic?: string;
+  firmware?: string;
+  mounting?: string;
+  converter?: string;
+  log_sha256?: string;
+  config_sha256?: string;
   experiment: string;
   environment: string;
   source: string;
@@ -42,8 +60,9 @@ type Detail = {
   points: Sample[];
   stats: Record<string, Stats>;
   samples: number;
+  anomalies: number;
   distance_m: number;
-  duration_s: number;
+  duration_s: number | null;
   stopped_s: number;
   valid_positions: number;
   sha256: string;
@@ -98,9 +117,14 @@ export function color(p: Sample, mode: string, stats: Stats) {
   const v = p[mode];
   if (mode === "flags")
     return p.flags.includes("STOP") ? "#996311" : p.flags.length ? red : green;
+  if (mode === "fix") {
+    if (p.quality === "DEGRADED") return "#b77921";
+    if (["NO_FIX", "INVALID"].includes(p.quality ?? "")) return red;
+    return p.quality === "FIX_RECORDED" ? green : grey;
+  }
   if (v == null || v === "UNKNOWN") return grey;
   if (mode === "network_status") return v === "CONNECTED" ? green : red;
-  if (mode === "fix") return p.valid ? green : red;
+
   const f =
     typeof v === "number"
       ? (v - stats.minimum) / (stats.maximum - stats.minimum || 1)
@@ -124,12 +148,53 @@ export function GroundImport({
   logs: Meta[];
 }) {
   const [status, set] = useState("");
+  const [topics, showTopics] = useState<
+    { topic: string; epoch: number; count: number }[]
+  >([]);
+  const [fileId, chooseFile] = useState("");
+  async function listTopics(key: string) {
+    chooseFile(key);
+    showTopics([]);
+    if (!key) return;
+    try {
+      const response = await fetch(api + "/logs/" + key + "/topics");
+      if (!response.ok) throw Error();
+      const items = await response.json();
+      showTopics(items);
+      set(items.length ? "" : "没有支持的历史主题");
+    } catch {
+      set("无法读取主题");
+    }
+  }
+  async function upload(batch: File[]) {
+    if (!batch.length) return;
+    if (batch.length > 256) {
+      set("最多 256 个分卷");
+      return;
+    }
+    let first = "",
+      count = 0,
+      duplicates = 0;
+    try {
+      for (const file of batch) {
+        if (file.size > 8388608) throw Error("超过 8 MiB");
+        const result = await post("", file);
+        if (!first) first = result.session;
+        if (result.duplicate) duplicates++;
+        set("已处理 " + ++count + " / " + batch.length);
+      }
+      set("已读取 " + count + " 份，已有 " + duplicates + " 份");
+    } catch (err) {
+      set("第 " + (count + 1) + " 份失败 · " + String(err));
+    }
+    if (first) select(first);
+  }
   async function load(path: string, file?: File) {
     set("正在读取…");
     try {
       const result = await post(path, file);
       select((Array.isArray(result) ? result[0] : result).session);
-      set("已载入离线记录");
+      set(result.duplicate ? "重复原件 · 已打开既有会话" : "已载入离线记录");
     } catch (e) {
       set("无法归档 · " + String(e));
     }
@@ -144,25 +209,55 @@ export function GroundImport({
           <input
             type="file"
             accept=".json"
+            multiple
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) load("", file);
+              upload(
+                Array.from(e.target.files ?? []).filter(
+                  (f) => f.name !== "index.json",
+                ),
+              );
               e.target.value = "";
             }}
           />
         </label>
         {logs.length > 0 && (
           <select
-            aria-label="从归档日志提取位置"
-            value=""
-            onChange={(e) => load("/logs/" + e.target.value)}
+            aria-label="选择归档日志"
+            value={fileId}
+            onChange={(e) => listTopics(e.target.value)}
           >
             <option disabled value="">
-              从归档日志提取位置
+              选择归档日志
             </option>
             {logs.map((l) => (
               <option key={l.log_id} value={l.log_id}>
                 {l.vehicle_id} · {l.format} · {l.source_id}
+              </option>
+            ))}
+          </select>
+        )}
+        {topics.length > 0 && (
+          <select
+            aria-label="提取独立主题"
+            value=""
+            onChange={(e) => {
+              const item = topics[Number(e.target.value)];
+              load(
+                "/logs/" +
+                  fileId +
+                  "?topic=" +
+                  encodeURIComponent(item.topic) +
+                  "&epoch=" +
+                  item.epoch,
+              );
+            }}
+          >
+            <option value="" disabled>
+              提取独立主题
+            </option>
+            {topics.map((item, i) => (
+              <option key={i} value={i}>
+                {item.topic} · 时段 {item.epoch + 1} · {item.count} 条
               </option>
             ))}
           </select>
@@ -358,7 +453,7 @@ function Curve({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     start = run.points[0].t,
-    span = run.duration_s || 1;
+    span = run.points.at(-1)!.t - start || 1;
   const { minimum: lo, maximum: hi } = run.stats[name];
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
@@ -367,7 +462,16 @@ function Curve({
     c.fillRect(0, 0, 1000, 92);
     c.fillStyle = "#214944";
     c.font = "15px sans-serif";
-    c.fillText(label + "   " + fmt(lo) + " – " + fmt(hi), 10, 17);
+    c.fillText(
+      (run.meta.basis === "unknown" ? "原件序号 · " : "") +
+        label +
+        "   " +
+        fmt(lo) +
+        " – " +
+        fmt(hi),
+      10,
+      17,
+    );
     c.strokeStyle = "#0d8071";
     c.lineWidth = 2;
     c.beginPath();
@@ -380,7 +484,8 @@ function Curve({
       }
       const x = (1000 * (p.t - start)) / span,
         y = 82 - (54 * (v - lo)) / (hi - lo || 1);
-      if (prior?.segment === p.segment) c.lineTo(x, y);
+      if (prior?.time_segment === p.time_segment && prior !== undefined)
+        c.lineTo(x, y);
       else c.moveTo(x, y);
       c.fillRect(x, y, 2, 2);
       prior = p;
@@ -509,6 +614,8 @@ const files = [
   "navigation-summary.csv",
   "experiment.json",
   "statistics.json",
+  "source-index.json",
+  "clock-evidence.json",
   "events.json",
   "time-anchors.json",
   "video-index.json",
@@ -559,7 +666,11 @@ export function GroundReview({
     [hi, end] = useState("");
   const [index, page] = useState(0);
   const [manual, pick] = useState<number>();
+  const [intervalData, setIntervalData] = useState<Detail[]>();
+  const [quality, chooseQuality] = useState("");
   const group = useMemo(() => (d ? [d, ...others] : []), [d, others]);
+  useEffect(() => setIntervalData(undefined), [group, lo, hi]);
+  const statistics = intervalData ?? group;
   const events = useMemo(
     () => d?.points.filter((p) => p.flags.length) ?? [],
     [d],
@@ -577,13 +688,16 @@ export function GroundReview({
   const current = at(d.points, time);
   const gap =
     current &&
+    sync &&
     time > current.t &&
-    d.points.find((p) => p.t > time)?.segment !== current.segment;
-  const matches = runs.filter((r) =>
-    filter
-      .toLowerCase()
-      .split(/\s+/)
-      .every((q) => Object.values(r).join(" ").toLowerCase().includes(q)),
+    d.points.find((p) => p.t > time)?.time_segment !== current.time_segment;
+  const matches = runs.filter(
+    (r) =>
+      (!quality || r.clock_quality === quality) &&
+      filter
+        .toLowerCase()
+        .split(/\s+/)
+        .every((q) => Object.values(r).join(" ").toLowerCase().includes(q)),
   );
   const toggle = (items: string[], item: string) =>
     items.includes(item) ? items.filter((k) => k !== item) : [...items, item];
@@ -609,6 +723,44 @@ export function GroundReview({
   if (lo) range.set("start", lo);
   if (hi) range.set("end", hi);
   const keys = Object.keys(d.stats);
+  const shared = others.some((x) =>
+    group.some(
+      (y) =>
+        x !== y && x.meta.log_sha256 && x.meta.log_sha256 === y.meta.log_sha256,
+    ),
+  );
+  const conditions = new Set(
+    group.map(({ meta: r }) =>
+      [
+        r.hardware,
+        r.gnss_id,
+        r.receiver_id,
+        r.band,
+        r.observation_height_m,
+        r.mounting,
+        unit(r, metric),
+      ].join("|"),
+    ),
+  );
+  const series = m.series_id
+    ? runs
+        .filter((r) => r.series_id === m.series_id)
+        .sort((a, b) => a.part - b.part)
+    : [];
+  async function intervalStats() {
+    const rows = [];
+    try {
+      for (const entry of group) {
+        const res = await fetch(api + "/" + entry.meta.session + "?" + range);
+        if (!res.ok) throw Error();
+        rows.push(await res.json());
+      }
+      setIntervalData(rows);
+      setMessage("");
+    } catch {
+      setMessage("统计区间无有效记录，请检查各会话的原始秒数");
+    }
+  }
   return (
     <section className="panel ground-review" aria-label="Ground Test Review">
       <div className="section-title">
@@ -622,6 +774,23 @@ export function GroundReview({
         · {sync ? "会话内时间" : "未同步 · 仅手动浏览"}　{d.points.length} /{" "}
         {d.samples} 条概览
       </p>
+      <p>
+        {m.topic ?? "历史记录"} · 时段 {(m.epoch ?? 0) + 1} · 异常记录{" "}
+        {d.anomalies} · {m.converter ?? "原始格式"}
+      </p>
+      {series.length > 1 && (
+        <label>
+          历史分卷{" "}
+          <select value={id} onChange={(e) => select(e.target.value)}>
+            {series.map((r) => (
+              <option key={r.session} value={r.session}>
+                卷 {r.part + 1} · {r.session.slice(-6)}
+              </option>
+            ))}
+          </select>
+          　导出仅限当前分卷，跨卷不连线
+        </label>
+      )}
       <div className="ground-summary">
         {[
           [fmt(d.duration_s), "记录时长 s"],
@@ -640,6 +809,16 @@ export function GroundReview({
       <div className="ground-work">
         <aside>
           <h3>历史记录</h3>
+          <select
+            aria-label="时钟质量筛选"
+            value={quality}
+            onChange={(e) => chooseQuality(e.target.value)}
+          >
+            <option value="">全部时钟质量</option>
+            {Array.from(new Set(runs.map((r) => r.clock_quality))).map((q) => (
+              <option key={q}>{q}</option>
+            ))}
+          </select>
           <input
             aria-label="筛选试验"
             placeholder="来源、设备、时间、协议…"
@@ -661,7 +840,7 @@ export function GroundReview({
                   onChange={() => other(r.session)}
                 />
                 <button title={r.experiment} onClick={() => select(r.session)}>
-                  {r.hardware} · {r.session.slice(-6)}
+                  {r.hardware} · {r.topic} · {r.session.slice(-6)}
                 </button>
               </div>
             ))}
@@ -681,7 +860,8 @@ export function GroundReview({
           <div className="ground-list">
             {events.slice(index, index + 40).map((p) => (
               <button key={p.i} onClick={() => change(p.t)}>
-                {fmt(p.t)} s · {p.flags.join(" / ")} {p.note}
+                {fmt(p.t)} {sync ? "s" : "原件序号"} · {p.flags.join(" / ")}{" "}
+                {p.note}
               </button>
             ))}
           </div>
@@ -721,8 +901,10 @@ export function GroundReview({
               </>
             ) : mode === "flags" ? (
               "红色事件 · 棕色停车"
+            ) : mode === "fix" ? (
+              "绿色有定位记录 · 橙色降级 · 红色无解 · 灰色质量未知"
             ) : (
-              "绿色有效 · 红色异常"
+              "绿色已连接 · 红色异常"
             )}
             　灰色缺测 · 断线无有效位置或记录中断
           </p>
@@ -768,7 +950,21 @@ export function GroundReview({
           )}
         </div>
         <aside>
-          <h3>原始观测 · {fmt(time)} s</h3>
+          <h3>
+            原始观测 · {fmt(time)} {sync ? "s" : "原件序号"}
+          </h3>
+          <TimeReference value={gap ? undefined : current?.reference} />
+          <p>
+            {gap
+              ? "缺口"
+              : current?.valid === false
+                ? "位置无效"
+                : current?.valid
+                  ? "位置有效"
+                  : "位置未知"}{" "}
+            · 定位类型 {current?.fix?.toString() ?? "未记录"} ·{" "}
+            {current?.quality ?? "质量未知"}
+          </p>
           <pre aria-label="地面观测详情">
             {gap ? "GAP · UNKNOWN" : JSON.stringify(current, null, 1)}
           </pre>
@@ -781,6 +977,18 @@ export function GroundReview({
           </details>
         </aside>
       </div>
+      <details className="clocks">
+        <summary>Clock Quality · 历史时钟证据</summary>
+        <p>时钟分辨率与同步精度分别记录。只有明确有效的锚点才提供 UTC 关联。</p>
+        {group.map(({ meta, points }) => (
+          <ClockHistory
+            key={meta.session}
+            name={meta.hardware + " / " + meta.session.slice(-6)}
+            basis={meta.basis}
+            clocks={points.flatMap((p) => (p.clock ? [p.clock] : []))}
+          />
+        ))}
+      </details>
       <h3>历史指标 · 独立纵轴</h3>
       <details>
         <summary>选择曲线</summary>
@@ -810,6 +1018,15 @@ export function GroundReview({
         ) : null,
       )}
       <h3>Multi-Run Analysis</h3>
+      {shared && (
+        <p role="alert">存在同一原件的分卷或派生版本，不能视为独立试验。</p>
+      )}
+      <p>
+        {conditions.size > 1
+          ? "设备、单位或安装条件不同 · 保持分组"
+          : "逐会话统计"}{" "}
+        · {intervalData ? "已选区间" : "完整分卷"}
+      </p>
       <label>
         比较指标{" "}
         <select
@@ -836,10 +1053,10 @@ export function GroundReview({
             </tr>
           </thead>
           <tbody>
-            {group.map(({ meta: r, stats }, i) => (
+            {statistics.map(({ meta: r, stats }, i) => (
               <tr key={r.session}>
                 <td title={r.session} style={{ color: palette[i] }}>
-                  {r.hardware} · {r.session.slice(-6)}
+                  {r.hardware} · {r.topic} · {r.session.slice(-6)}
                 </td>
                 <td>
                   {r.environment} / {r.gnss_id ?? "—"} / {r.receiver_id ?? "—"}{" "}
@@ -857,6 +1074,67 @@ export function GroundReview({
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="ground-distributions">
+        {statistics.map(({ meta, stats, points }, i) => {
+          const stat = stats[metric],
+            bins = stat.bins as unknown as number[] | undefined;
+          if (!bins) return null;
+          const max = Math.max(...bins, 1);
+          const path = points
+            .map((p, j) =>
+              typeof p[metric] === "number"
+                ? (j &&
+                  points[j - 1].time_segment === p.time_segment &&
+                  typeof points[j - 1][metric] === "number"
+                    ? "L"
+                    : "M") +
+                  (points.length === 1
+                    ? 0
+                    : (290 * (p.t - points[0].t)) /
+                      (points.at(-1)!.t - points[0].t || 1)) +
+                  "," +
+                  (61 -
+                    (56 * ((p[metric] as number) - stat.minimum)) /
+                      (stat.maximum - stat.minimum || 1))
+                : "",
+            )
+            .map((point) => (point.startsWith("M") ? point + "h0.5" : point))
+            .join(" ");
+          return (
+            <div key={meta.session}>
+              <b>
+                {meta.source} · {meta.session.slice(-6)}
+              </b>
+              　{fmt(stat.minimum)} – {fmt(stat.maximum)} {unit(meta, metric)}
+              <svg
+                viewBox="0 0 500 66"
+                role="img"
+                aria-label={metric + " 独立趋势与分布"}
+              >
+                <path
+                  stroke={palette[i]}
+                  fill="none"
+                  strokeWidth="2"
+                  d={path}
+                />
+                {bins.map((n, j) => (
+                  <rect
+                    key={j}
+                    x={308 + j * 19}
+                    y={64 - (60 * n) / max}
+                    width="16"
+                    height={(60 * n) / max}
+                    fill={palette[i]}
+                  >
+                    <title>{n} 条</title>
+                  </rect>
+                ))}
+              </svg>
+              <small>本卷独立时序 · 十等宽区间 · {stat.count} 条</small>
+            </div>
+          );
+        })}
       </div>
       <h3>Export Center</h3>
       <div className="research-actions">
@@ -878,7 +1156,8 @@ export function GroundReview({
             onChange={(e) => end(e.target.value)}
           />
         </label>
-        <button onClick={() => snapshot(group, metric, mode)}>
+        <button onClick={intervalStats}>按各卷原始秒数统计</button>
+        <button onClick={() => snapshot(statistics, metric, mode)}>
           轨迹、曲线及统计 PNG
         </button>
         <a

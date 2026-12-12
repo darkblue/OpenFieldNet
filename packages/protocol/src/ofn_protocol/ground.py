@@ -50,6 +50,8 @@ class Observation(StrictModel):
     time_gps_ms: Count | None = None
     gps_week: Count | None = None
     source_time_us: Count | None = None
+    elevation_deg: Positive | None = Field(default=None, le=90)
+    azimuth_deg: Positive | None = Field(default=None, le=360)
     signal_id: PublicID | None = None
     sigma_lat_m: Positive | None = None
     sigma_lon_m: Positive | None = None

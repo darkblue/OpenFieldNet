@@ -168,7 +168,7 @@ def routes(
     def flight(request: Request, selection: FlightSelection):
         require(request)
         source = selection.source
-        master = {"log_id": source, "timestamp_basis": "simulation"}
+        master: dict = {"log_id": source, "timestamp_basis": "simulation"}
         devices: list[str] = []
         if source == DEMO_ID:
             data = demo()
@@ -181,6 +181,7 @@ def routes(
                 raise HTTPException(422, "invalid_ground_session") from exc
             tracks = [ground.replay(root() / "ground", session)]
             master["timestamp_basis"] = tracks[0]["basis"]
+            master["time_limit_s"] = tracks[0]["time_limit_s"]
             recording = None
         elif source.startswith("comm:"):
             tracks = communication_archive.scenario_tracks(source.removeprefix("comm:"))

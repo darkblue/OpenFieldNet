@@ -10,7 +10,7 @@ from ofn_edge.gnss import gga
 from ofn_edge.nmea_history import decode
 from ofn_edge.recorder import digest, verify
 from ofn_protocol.bench import BenchReport
-from ofn_protocol.ground import GroundRun
+from ofn_protocol.ground import GroundRun, Observation
 from ofn_protocol.lineage import lineage
 
 
@@ -159,6 +159,8 @@ def nmea_stream(path: Path, audit):
             checksum = "OK"
             try:
                 topic, rows = decode(line, index)
+                for observation in rows:
+                    Observation.model_validate(observation)
             except (ValueError, IndexError, UnicodeError) as exc:
                 invalid_count += 1
                 checksum = "INVALID" if "checksum" in str(exc) else "UNKNOWN"
@@ -210,8 +212,12 @@ def nmea_stream(path: Path, audit):
                     last_error[topic] = invalid_count
                     previous[topic] = value
                     row["t"] += day[topic] * 86400
+                group = topic
+                if topic in {"GSV", "GSA"}:
+                    suffix = row.get("signal_id" if topic == "GSV" else "state_code") or "unknown"
+                    group = f"{topic}.{row['constellation']}.{suffix}"
                 yield (
-                    topic,
+                    group,
                     generation[topic],
                     row,
                     {
@@ -235,7 +241,7 @@ def recording_stream(path: Path, setup: dict):
     for index, item in enumerate(raw_lines(path)):
         if item["kind"] == "start":
             boot = item["boot_session"]
-        if item["kind"] not in {"sample", "note", "stop"}:
+        if item["kind"] not in {"sample", "note", "stop", "unclean_exit", "storage_limit"}:
             continue
         row = {"t": item["mono"], "timestamp": item["utc"], "raw_index": index}
         if item["kind"] == "sample":
@@ -256,6 +262,8 @@ def recording_stream(path: Path, setup: dict):
                         tx_bytes=network["tx_bytes"],
                         state_code=network["operstate"],
                     )
+        elif item["kind"] in {"storage_limit", "unclean_exit"}:
+            row.update(event="ALERT", note=item["kind"])
         else:
             row.update(
                 event="NOTE" if item["kind"] == "note" else "PHASE",
@@ -328,6 +336,8 @@ def segments(path: Path, setup: dict, kind: str, output: Path, limit: int = 5000
         else:
             raise ValueError(kind)
         for topic, epoch, row, extra in stream:
+            if topic not in contexts and len(contexts) >= 32:
+                raise ValueError("too many independent source streams")
             size = len(json.dumps(row, ensure_ascii=True))
             if topic in contexts and (
                 contexts[topic][0] != epoch

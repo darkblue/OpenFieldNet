@@ -23,6 +23,9 @@ GROUPS = {
         "yaw_deg",
     ],
     "gnss": [
+        "signal_id",
+        "elevation_deg",
+        "azimuth_deg",
         "pdop",
         "sigma_lat_m",
         "sigma_lon_m",
@@ -111,6 +114,7 @@ def analyze(run: GroundRun) -> dict:
     points = []
     metres = stopped = 0.0
     segment = 0
+    timed_segment = 0
     for index, item in enumerate(records):
         flags = []
         if index == 0:
@@ -145,8 +149,10 @@ def analyze(run: GroundRun) -> dict:
                 flags.append("CONNECTION_CHANGE")
             if previous.receiver_status != item.receiver_status:
                 flags.append("RECEIVER_CHANGE")
-            if dt > run.gap_s:
+            if run.basis != "unknown" and dt > run.gap_s:
                 flags.append("GAP")
+            if run.basis == "unknown" or "GAP" in flags or "RESTART" in flags:
+                timed_segment += 1
             if (
                 run.basis == "unknown"
                 or previous.valid is not True
@@ -161,7 +167,12 @@ def analyze(run: GroundRun) -> dict:
                     stopped += dt
         points.append(
             item.model_dump(exclude_none=True)
-            | {"i": index, "segment": segment, "flags": list(dict.fromkeys(flags))}
+            | {
+                "i": index,
+                "time_segment": timed_segment,
+                "segment": segment,
+                "flags": list(dict.fromkeys(flags)),
+            }
         )
         if run.anchors:
             points[-1]["reference"] = reference(
@@ -285,7 +296,7 @@ def project(format_name: str, topic: str, i: int, item: dict) -> Observation:
     fix = finite(fields.get("Status" if kind == "GPS" else "fix_type"))
     valid = None
     if kind in {"GPS", "GPS_RAW_INT", "sensor_gps", "vehicle_gps_position"} and fix is not None:
-        valid = fix >= 3
+        valid = fix >= 3 if fix in range(9) else None
     if kind == "vehicle_global_position" and fields.get("lat_lon_valid") in (True, False):
         valid = bool(fields["lat_lon_valid"])
 
@@ -365,7 +376,7 @@ def project(format_name: str, topic: str, i: int, item: dict) -> Observation:
     if valid and (data.get("lat") is None or data.get("lon") is None):
         valid = None
     data["valid"] = valid
-    if fix is not None:
+    if fix is not None and fix in range(9):
         data["quality"] = "FIX_RECORDED" if fix >= 3 else "DEGRADED" if fix == 2 else "NO_FIX"
     return Observation.model_validate(data)
 

@@ -137,7 +137,7 @@ def read(root: Path, key: UUID, lo: float | None = None, hi: float | None = None
 
 def replay(root: Path, key: UUID):
     meta, analysis, _, _ = read(root, key)
-    return replay_track(meta, analysis["points"])
+    return replay_track(meta, analysis["points"]) | {"time_limit_s": meta.get("time_limit_s", 1)}
 
 
 def parse_plan(data: bytes) -> dict:

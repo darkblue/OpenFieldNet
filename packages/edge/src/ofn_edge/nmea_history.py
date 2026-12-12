@@ -99,7 +99,12 @@ def decode(line: bytes, index: int) -> tuple[str, list[dict]]:
         )
         if len(parts) > 18:
             base["state_code"] = parts[18] or None
-        return topic, [base | {"satellite": sv} for sv in parts[3:15] if sv] or [base]
+        observations = [base | {"satellite": sv} for sv in parts[3:15] if sv]
+        # One DOP solution per sentence, regardless of the number of satellites.
+        for satellite in observations[1:]:
+            for field in ("pdop", "hdop", "vdop"):
+                satellite.pop(field)
+        return topic, observations or [base]
     else:
         fields = parts[4:]
         signal = fields.pop() if len(fields) % 4 == 1 else None
@@ -110,9 +115,20 @@ def decode(line: bytes, index: int) -> tuple[str, list[dict]]:
             signal_id=signal or None,
             satellites_visible=int(parts[3]) if parts[3] else None,
         )
-        return topic, [
-            base | {"satellite": fields[i], "cn0_dbhz": number(fields[i + 3])}
+        if signal and not re.fullmatch(r"[0-9A-Fa-f]", signal):
+            raise ValueError("invalid signal ID")
+        satellites = [
+            base
+            | {
+                "satellite": fields[i],
+                "cn0_dbhz": number(fields[i + 3]),
+                "elevation_deg": number(fields[i + 1]),
+                "azimuth_deg": number(fields[i + 2]),
+            }
             for i in range(0, len(fields), 4)
             if fields[i]
-        ] or [base]
+        ]
+        for satellite in satellites[1:]:
+            satellite.pop("satellites_visible")
+        return topic, satellites or [base]
     return topic, [base]
