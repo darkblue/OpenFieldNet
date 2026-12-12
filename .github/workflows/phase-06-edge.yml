@@ -11,6 +11,7 @@ on:
       - '.github/workflows/phase-06-edge.yml'
       - 'packages/edge/**'
       - 'packages/mavlink/**'
+      - 'packages/protocol/src/ofn_protocol/bench.py'
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
       - 'scripts/edge_*'
