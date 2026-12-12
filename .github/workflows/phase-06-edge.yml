@@ -117,7 +117,7 @@ jobs:
           sh scripts/edge_bundle.sh "$bundle"
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
-            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.6" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.7" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           installer="$bundle/scripts/edge_install.py"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$bundle" --features zenoh
           "$dest/offline/current/bin/python" -I -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
@@ -125,7 +125,7 @@ jobs:
           test "$("$program" --version)" = 0.1.0
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
-          python3 -B "$installer" manifest --stage 7.6 --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
+          python3 -B "$installer" manifest --stage 7.7 --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
@@ -140,7 +140,7 @@ jobs:
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --level 3 --pid edge="$candidate_pid"             --storage "$dest/state/robot" --config "$dest/edge.toml" --program "$program" --bundle "$bundle"             --output "$dest/candidate-cloud.jsonl" --interval 0.5 --smoke-seconds 2
           tail -1 "$dest/candidate-cloud.jsonl" | jq -e             '.status == "NOT_RUN" and .workload.local_runtime_observed and (.workload.phase52_station_agent_observed | not) and .checks.installed_provenance.status == "PASS" and .databases_final.runtime.integrity == "PASS"'
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --bundle "$bundle" --config "$dest/edge.toml"             --import-report "$dest/candidate-cloud.jsonl" --attachment markdown="$dest/candidate-cloud.md"             --output "$dest/candidate-import.json"
-          jq -e '.status == "NOT_RUN" and .package.stage == "7.6"' "$dest/candidate-import.json"
+          jq -e '.status == "NOT_RUN" and .package.stage == "7.7"' "$dest/candidate-import.json"
       - name: Verify offline evidence recording on both architectures
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
@@ -150,6 +150,7 @@ jobs:
           "$py" -B "$rec" "$dest/session" create "$(cat /proc/sys/kernel/random/uuid)" ci
           "$py" -B "$rec" "$dest/session" start --seconds 2 --interval 0.5
           "$py" -B "$rec" "$dest/session" seal
+          "$py" -B "$rec" "$dest/session" inspect | jq -e '.result.status=="PASS" and .result.actual==4'
           "$py" -B "$rec" "$dest/session" pack "$dest/check.zip"
           "$py" -B "$rec" "$dest/check.zip" verify
           "$py" -B "$bundle/scripts/ground_import.py" --help

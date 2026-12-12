@@ -45,4 +45,4 @@ if [ -n "${GITHUB_RUN_ID:-}" ]; then
 else
   set --
 fi
-python -B scripts/edge_install.py manifest --stage 7.6 --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"
+python -B scripts/edge_install.py manifest --stage 7.7 --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"
