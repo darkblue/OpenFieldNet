@@ -714,7 +714,12 @@ export function GroundReview({
       if (!res.ok) throw Error();
       const run: Detail = await res.json();
       compare((rows) =>
-        rows.length >= 5 || rows.some((r) => r.meta.session === key)
+        rows.length >= 5 ||
+        rows.some(
+          (r) =>
+            r.meta.session === key ||
+            (run.meta.series_id && r.meta.series_id === run.meta.series_id),
+        )
           ? rows
           : [...rows, run],
       );

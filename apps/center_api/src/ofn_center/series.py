@@ -33,6 +33,10 @@ def index(db, key: UUID):
     ):
         meta = json.loads(payload)
         identity = {k: v for k, v in meta.items() if k not in {"session", "part", "videos"}}
+        if not all(meta.get(k) for k in ("log_sha256", "config_sha256", "converter", "topic")) or (
+            meta["basis"] in {"monotonic", "flight_boot"} and not meta.get("boot_session")
+        ):
+            raise HTTPException(409, "missing_series_provenance")
         if condition is None:
             condition = identity
         if identity != condition or (
@@ -211,12 +215,17 @@ def routes(require, root):
             raise HTTPException(429, "export_busy")
         try:
             tmp = export(root(), key, start, end, metric)
-        except OSError as exc:
-            raise HTTPException(507, "export_disk") from exc
-        finally:
+        except BaseException as exc:
             EXPORT_SLOT.release()
+            if isinstance(exc, OSError):
+                raise HTTPException(507, "export_disk") from exc
+            raise
         size = tmp.seek(0, 2)
         tmp.seek(0)
+
+        def release():
+            tmp.close()
+            EXPORT_SLOT.release()
 
         def chunks():
             try:
@@ -232,7 +241,7 @@ def routes(require, root):
                 "Content-Disposition": f'attachment; filename="series-{key}.zip"',
                 "Content-Length": str(size),
             },
-            background=BackgroundTask(tmp.close),
+            background=BackgroundTask(release),
         )
 
     return router

@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from ofn_protocol.ground import SHA, PublicID
+from ofn_protocol.time_evidence import ClockEvidence
 from pydantic import TypeAdapter
 
 from . import ground, physical_bench
@@ -91,8 +92,15 @@ def project(data: dict, role: str, exp: UUID):
             status = "FAIL"
         if not {"experiment.json", "events.jsonl", "segments.json"} <= result["files"].keys():
             status = "FAIL"
+        if data.get("clock") is not None:
+            clock = ClockEvidence.model_validate_json(json.dumps(data["clock"]))
+            if clock.device_id != role or str(clock.boot_session) != result["boot_session"]:
+                raise ValueError("other clock")
+            result["clock"] = clock.model_dump(mode="json")
         if data.get("build") and data["build"].get("build_id"):
             result["package"] = package(data["build"])
+            if data["build"].get("architecture") != "aarch64" and status == "PASS":
+                status = "NOT_RUN"
         elif status == "PASS":
             status = "BLOCKED"
     elif "reference_test_complete" in data:
@@ -130,6 +138,13 @@ def project(data: dict, role: str, exp: UUID):
             raise ValueError("check")
         result["checks"] = checks
         result["configuration_sha256"] = digest.validate_python(data["configuration_sha256"])
+        for name in ("rss_peak_bytes", "cpu_peak_sample_pct_of_one_core", "temperature_peak_c"):
+            metric = data.get(name)
+            if metric is not None and (
+                type(metric) not in (int, float) or not math.isfinite(metric)
+            ):
+                raise ValueError("resource")
+            result[name] = metric
         peak = data.get("aggregate_cgroups_peak_bytes")
         if peak is not None:
             if type(peak) is not int or peak < 0:
@@ -141,6 +156,8 @@ def project(data: dict, role: str, exp: UUID):
             status = "NOT_RUN"
         elif (
             data["reference"] != ref
+            or data["model"] != ref
+            or data["package"]["architecture"] != "aarch64"
             or "FAIL" in checks.values()
             or data["restart_count"]
             or data["missing_sample_gaps"]
@@ -186,7 +203,7 @@ def project(data: dict, role: str, exp: UUID):
             ):
                 raise ValueError("clock")
             result["uncertainty_s"] = error
-    if (role == "windows") != (kind in MANUAL - {"clock", "camera"}):
+    if kind != "clock" and (role == "windows") != (kind in MANUAL - {"clock", "camera"}):
         raise ValueError("role")
     return result | {"kind": kind, "status": status, "role": role}
 
@@ -249,6 +266,7 @@ def manifest(root: Path, exp: UUID):
         + [("windows", k) for k in sorted(MANUAL - {"camera", "clock"})]
         + [("pi4-mobile", "camera")]
     )
+    expected.append(("windows", "clock"))
     checks = {f"{r}/{k}": "NOT_RUN" for r, k in expected}
     stamps = set()
     for item in evidence:
@@ -260,6 +278,36 @@ def manifest(root: Path, exp: UUID):
         if key:
             stamps.add(key)
     for role in ROLES:
+        capture = next((r for r in evidence if r["role"] == role and r["kind"] == "capture"), None)
+        if capture:
+            linked = [v for v in volumes if v.get("original_session") == capture["session"]]
+            checks[role + "/archive"] = (
+                "NOT_RUN"
+                if not linked
+                else (
+                    "PASS"
+                    if all(
+                        v.get("source") == role
+                        and v.get("boot_session") == capture["boot_session"]
+                        and v.get("git_commit") == capture.get("package", {}).get("git_commit")
+                        and v.get("build_id") == capture.get("package", {}).get("build_id")
+                        and v.get("log_sha256") == capture["files"].get("events.jsonl")
+                        and v.get("topic") == "resources"
+                        and v.get("evidence_files") == capture["files"]
+                        and v.get("kind") in {"STATIC_BENCH", "GROUND_MOBILE_OBSERVATION"}
+                        and v.get("evidence_scope") == "PHYSICAL_SENSOR_OBSERVATION"
+                        for v in linked
+                    )
+                    else "FAIL"
+                )
+            )
+            if linked and any(
+                not v.get("part_count")
+                or v["part_count"]
+                != len({l["part"] for l in linked if l["series_id"] == v["series_id"]})
+                for v in linked
+            ):
+                checks[role + "/archive"] = "FAIL"
         matches = [r for r in evidence if r["role"] == role and r.get("package")]
         if len({json.dumps(r["package"], sort_keys=True) for r in matches}) > 1:
             checks[role + "/provenance"] = "FAIL"

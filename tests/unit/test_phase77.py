@@ -195,3 +195,61 @@ def test_segmented_recordings_and_desktop_identity(tmp_path):
         assert response.status_code == 206 and response.content == clip[4:21]
     assert media.MediaMTX("localhost", "", True).metadata().source_type == "desktop_uvc"
     assert media.MediaMTX("localhost", "").metadata().stream_id == "synthetic"
+
+
+def test_capture_receipt_and_clock_lineage(tmp_path, monkeypatch):
+    import runpy
+
+    from ofn_center import acceptance, ground
+
+    exp = uuid4()
+    pkg = {
+        "manifest_sha256": "a" * 64,
+        "architecture": "aarch64",
+        "version": "0.1.0",
+        "git_commit": "b" * 40,
+        "build_id": "test",
+        "stage": "7.7",
+    }
+    monkeypatch.setattr(capture, "build_info", lambda: pkg)
+    raw = tmp_path / "raw"
+    role = "pi4-mobile"
+    recorder.create(raw, exp, role)
+    recorder.record(raw, 1, 0.25, "local", segment_samples=2)
+    recorder.seal(raw)
+    record = recorder.inspect(raw)
+    acceptance.store(
+        tmp_path, exp, role, json.dumps({"command": "inspect", "result": record}).encode()
+    )
+    acceptance.store(
+        tmp_path,
+        exp,
+        role,
+        json.dumps({"package": pkg, "installed": {"ofn-edge": "0.1.0"}}).encode(),
+    )
+    output = tmp_path / "volumes"
+    config = {
+        "schema_version": 1,
+        "experiment": str(exp),
+        "kind": "STATIC_BENCH",
+        "hardware": "Fixture",
+        "environment": "Software test",
+        "mounting": "fixture",
+        "observation_height_m": 1,
+        "git_commit": pkg["git_commit"],
+        "build_id": "test",
+        "started_at": "2026-01-01T00:00:00Z",
+        "ended_at": "2026-01-01T00:00:01Z",
+        "evidence_scope": "PHYSICAL_SENSOR_OBSERVATION",
+        "gap_s": 2,
+    }
+    parts = runpy.run_path("scripts/ground_import.py")["segments"](
+        raw, config, "recorder", output, 2
+    )
+    for part in parts:
+        ground.save(tmp_path / "ground", (output / part["file"]).read_bytes())
+    result = acceptance.manifest(tmp_path, exp)
+    assert result["checks"][role + "/archive"] == "PASS"
+    assert result["status"] == "PARTIAL"
+    assert result["reports"][0]["clock"]["uncertainty_s"] is None
+    assert result["checks"][role + "/clock"] == "NOT_RUN"
