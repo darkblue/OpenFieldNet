@@ -1,0 +1,25 @@
+{
+  "source": "SYNTHETIC_SOFTWARE_ONLY",
+  "generator": "testsrc2",
+  "clips": [
+    {
+      "sha256": "19b7d85fba58df0a6a2b011aa020a1da819c741d083d9538ee749ccd829a2f2f",
+      "bytes": 2912660,
+      "duration": 1800.0,
+      "frames": 3600,
+      "range": 206,
+      "import_and_range_s": 0.01968571200268343
+    },
+    {
+      "sha256": "59b28b23c0bcf0ac8a97225557a2bd8d36565c13afed3af7705a6dccaca66cff",
+      "bytes": 2912660,
+      "duration": 1800.0,
+      "frames": 3600,
+      "range": 206,
+      "import_and_range_s": 0.014389863004907966
+    }
+  ],
+  "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "wall_s": 2.5898948709946126,
+  "python_peak_rss_kib": 47592
+}

@@ -699,6 +699,10 @@ def import_evidence(args) -> dict:
         values = evaluated["acceptance"][dimension].get(detail)
         if values is not None:
             safe["acceptance"][dimension][detail] = values
+    # Aggregate numbers only. Local process labels may identify a user or service.
+    for metric in ("rss_peak_bytes", "cpu_peak_sample_pct_of_one_core"):
+        safe[metric] = max(evaluated[metric].values(), default=None)
+    safe["temperature_peak_c"] = max(evaluated["temperature_high_range_c"], default=None)
     safe["restart_count"] = sum(evaluated["process_restarts"].values())
     safe["missing_service_samples"] = evaluated["missing_service_samples"]
     safe["package"] = identity

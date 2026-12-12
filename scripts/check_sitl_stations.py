@@ -6,6 +6,7 @@ import subprocess
 import time
 from datetime import UTC, datetime
 from urllib.error import URLError
+from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 COMPOSE = [
@@ -40,8 +41,11 @@ def main() -> None:
     ):
         pass
 
-    def query():
-        with opener.open(BASE + "/sitl-stations?limit=100", timeout=5) as response:
+    def query(through=None):
+        params = {"limit": "100"}
+        if through is not None:
+            params["observed_through"] = through.isoformat()
+        with opener.open(BASE + "/sitl-stations?" + urlencode(params), timeout=5) as response:
             return json.load(response)
 
     def wait(predicate):
@@ -81,29 +85,31 @@ def main() -> None:
     finally:
         subprocess.run([*COMPOSE, "start", "api"], check=True, timeout=25)
 
+    recovered_ids = set()
+
     def restored_observations(report):
-        missing_before = [
-            row
-            for row in report["records"]
-            if outage <= datetime.fromisoformat(row["observed_at"]) <= restored
-        ]
+        # New traffic can push the entire outage out of the newest 100 observations.
+        # Check immutable evidence independently of the mobile station's current session.
+        if not recovered_ids:
+            recovered_ids.update(
+                row["record_id"]
+                for row in query(restored)["records"]
+                if outage <= datetime.fromisoformat(row["observed_at"]) <= restored
+            )
         new_mobile_session = any(
             row["station"]["station_id"] == "station-mobile-c"
             and row["station_session"] not in mobile
             for row in report["records"]
         )
-        return missing_before and new_mobile_session
+        return bool(recovered_ids) and new_mobile_session
 
     after = wait(restored_observations)
-    missing_before = sum(
-        outage <= datetime.fromisoformat(row["observed_at"]) <= restored for row in after["records"]
-    )
     print(
         json.dumps(
             {
                 "source": "ArduCopter 4.6.3 SITL",
                 "three_station_shared_events_before_outage": shared(before),
-                "recovered_reception_rows_in_offline_window": missing_before,
+                "recovered_reception_rows_in_offline_window": len(recovered_ids),
                 "station_mobile_restarted": True,
                 "station_counts": after["station_counts"],
                 "unique_events": after["unique_events"],

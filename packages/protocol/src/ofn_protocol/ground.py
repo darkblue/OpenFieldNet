@@ -41,6 +41,11 @@ class Observation(StrictModel):
     lon: Number | None = Field(default=None, ge=-180, le=180)
     valid: bool | None = None
     quality: Literal["NO_FIX", "DEGRADED", "FIX_RECORDED", "INVALID", "UNKNOWN"] | None = None
+    slot: Count | None = None
+    missed_before: Count | None = None
+    lateness_s: Positive | None = None
+    read_s: Positive | None = None
+    clock_probe: PublicID | None = None
     raw_index: Count | None = None
     checksum: Literal["OK", "INVALID", "UNKNOWN"] | None = None
     receiver_date: str | None = Field(default=None, pattern=r"^\d{6}$")
@@ -158,6 +163,7 @@ class GroundRun(StrictModel):
     basis: Basis
     evidence_files: dict[
         Literal[
+            "segments.json",
             "nmea.txt",
             "flight.bin",
             "flight.ulg",
@@ -171,6 +177,7 @@ class GroundRun(StrictModel):
         SHA,
     ] = Field(default_factory=dict)
     series_id: UUID | None = None
+    part_count: int | None = Field(default=None, ge=1, le=256)
     part: int = Field(default=0, ge=0, lt=256)
     epoch: Count = 0
     converter: PublicID | None = None
@@ -198,6 +205,8 @@ class GroundRun(StrictModel):
 
     @model_validator(mode="after")
     def ordered(self):
+        if self.part_count is not None and self.part >= self.part_count:
+            raise ValueError("part outside series")
         if not self.session.int or not self.experiment.int:
             raise ValueError("replace placeholder IDs")
         if self.kind in {"GROUND_MOBILE_OBSERVATION", "STATIC_BENCH"} and any(

@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse
 from .flight_replay import DEMO_ID, demo
 
 MAX_MEDIA_BYTES = 64 * 1024 * 1024
-MAX_RECORDINGS = 8
+MAX_RECORDINGS = 128
+TOTAL_BYTES = 1024**3
 LOCK = Lock()
 EXAMPLE = Path("fixtures/flight-review/clock.webm")
 TYPES = {"mp4": "video/mp4", "webm": "video/webm"}
@@ -53,6 +54,13 @@ def routes(
                 raise
         rows = [(demo()["recording"], EXAMPLE)]
         rows.extend((json.loads(path.read_text()), path.parent / "original") for path in paths)
+        rows.sort(key=lambda pair: (pair[0].get("series") or "", pair[0].get("segment", 0)))
+        previous: dict[str, int] = {}
+        for item, _ in rows:
+            key = item.get("series")
+            if key:
+                item["missing_before"] = item["segment"] - previous.get(key, -1) - 1
+                previous[key] = item["segment"]
         return {
             "mode": "REPLAY",
             "recordings": [
@@ -86,6 +94,11 @@ def routes(
         duration_s: Annotated[float, Query(gt=0, le=86400, allow_inf_nan=False)],
         width: Annotated[int, Query(ge=1, le=8192)],
         height: Annotated[int, Query(ge=1, le=8192)],
+        series: UUID | None = None,
+        segment: Annotated[int, Query(ge=0, le=9999)] = 0,
+        frame_rate: Annotated[float | None, Query(gt=0, le=480, allow_inf_nan=False)] = None,
+        interrupted: bool = False,
+        original_start_s: Annotated[float | None, Query(ge=0, le=1e12, allow_inf_nan=False)] = None,
     ):
         require(request)
         operator(request)
@@ -96,6 +109,20 @@ def routes(
             directory.mkdir(parents=True, exist_ok=True)
             if sum(1 for path in directory.iterdir() if path.is_dir()) >= MAX_RECORDINGS:
                 raise HTTPException(409, "recordings_quota")
+            if segment and not series:
+                raise HTTPException(422, "series_required")
+            reserved = sum(
+                (d / "original").stat().st_size
+                if (d / "media.json").exists() and (d / "original").exists()
+                else MAX_MEDIA_BYTES
+                for d in directory.iterdir()
+                if d.is_dir()
+            )
+            if (
+                reserved + MAX_MEDIA_BYTES > TOTAL_BYTES
+                or shutil.disk_usage(directory).free < 2 * MAX_MEDIA_BYTES
+            ):
+                raise HTTPException(507, "media_capacity")
             folder.mkdir()
         digest, size = sha256(), 0
         head = bytearray()
@@ -116,6 +143,15 @@ def routes(
                 raise HTTPException(422, "recording_format_mismatch")
             item = {
                 "id": identifier,
+                "series": str(series) if series else None,
+                "segment": segment,
+                "frame_rate": frame_rate,
+                "bytes": size,
+                "interrupted": interrupted,
+                "original_start_s": original_start_s,
+                "original_end_s": original_start_s + duration_s
+                if original_start_s is not None
+                else None,
                 "source": source,
                 "experiment": experiment,
                 "device": device,
@@ -131,7 +167,16 @@ def routes(
                 "scope": "REPLAY",
             }
             (folder / "media.pending").write_text(json.dumps(item, ensure_ascii=False))
-            (folder / "media.pending").replace(folder / "media.json")
+            with LOCK:
+                if series:
+                    for path in directory.glob("*/media.json"):
+                        other = json.loads(path.read_bytes())
+                        if other.get("series") == str(series) and (
+                            other["segment"] == segment
+                            or any(item[k] != other[k] for k in ("device", "source", "experiment"))
+                        ):
+                            raise HTTPException(409, "media_segment_conflict")
+                (folder / "media.pending").replace(folder / "media.json")
         finally:
             if not (folder / "media.json").is_file():
                 shutil.rmtree(folder)

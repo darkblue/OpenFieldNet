@@ -5,7 +5,7 @@ if [ "$#" -ne 1 ]; then
   echo "usage: sh scripts/edge_bundle.sh OUTPUT_DIRECTORY" >&2
   exit 2
 fi
-if [ -n "$(git status --porcelain --untracked-files=normal -- uv.lock pyproject.toml LICENSE NOTICE   packages/edge packages/mavlink packages/protocol packages/transport scripts/edge_bundle.sh   scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py scripts/phase75_bench.py scripts/phase74_lan.py scripts/ground_recorder.py scripts/ground_import.py configs/bench docs/deployment/phase-07-5-integrated-bench.zh-CN.md   configs/edge/raspberry-pi deployments/systemd docs/deployment/raspberry-pi.md   docs/deployment/phase-07-hardware-bench.md docs/deployment/raspberry-pi-quickstart.zh-CN.md)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=normal -- uv.lock pyproject.toml LICENSE NOTICE   packages/edge packages/mavlink packages/protocol packages/transport scripts/edge_bundle.sh   scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py scripts/phase75_bench.py scripts/phase74_lan.py scripts/ground_recorder.py scripts/ground_import.py configs/bench docs/deployment/phase-07-5-integrated-bench.zh-CN.md docs/deployment/phase-07-7-*.md docs/deployment/time-reference-bench.zh-CN.md docs/deployment/phase-07-6-*.md docs/deployment/xbox-1708-acceptance.zh-CN.md   configs/edge/raspberry-pi deployments/systemd docs/deployment/raspberry-pi.md   docs/deployment/phase-07-hardware-bench.md docs/deployment/raspberry-pi-quickstart.zh-CN.md)" ]; then
   echo "Commit candidate source inputs before attributing the wheelhouse to a Git commit" >&2
   exit 2
 fi
@@ -39,10 +39,10 @@ cp -r configs/edge/raspberry-pi "$output/configs/edge/"
 cp -r deployments/systemd "$output/deployments/"
 cp docs/deployment/raspberry-pi.md docs/deployment/phase-07-hardware-bench.md \
   docs/deployment/raspberry-pi-quickstart.zh-CN.md \
-  docs/deployment/phase-07-5-integrated-bench.zh-CN.md "$output/docs/"
+  docs/deployment/phase-07-5-integrated-bench.zh-CN.md docs/deployment/phase-07-7-*.md docs/deployment/time-reference-bench.zh-CN.md docs/deployment/phase-07-6-*.md docs/deployment/xbox-1708-acceptance.zh-CN.md "$output/docs/"
 if [ -n "${GITHUB_RUN_ID:-}" ]; then
   set -- --build-id "gha-$GITHUB_RUN_ID.${GITHUB_RUN_ATTEMPT:-1}"
 else
   set --
 fi
-python -B scripts/edge_install.py manifest --stage 7.6 --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"
+python -B scripts/edge_install.py manifest --stage 7.7 --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"

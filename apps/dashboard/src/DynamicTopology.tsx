@@ -14,7 +14,7 @@ type Station = {
 };
 type TopologyEvent = { id: number; at: string; station_id: string; event: string; payload: { report?: { session_id: string } } };
 type Snapshot = { mode: "REPLAY"; at: string; at_event: number; nodes: Station[] };
-type Topology = { nodes: Station[]; events: TopologyEvent[]; next_before: number | null };
+export type Topology = { nodes: Station[]; events: TopologyEvent[]; next_before: number | null };
 
 const dimensions: Record<string, string> = {
   membership: "成员身份", process: "进程健康", backhaul: "中心回传",

@@ -28,7 +28,7 @@ class MediaMetadata(BaseModel):
     camera_id: str = "synthetic-camera"
     stream_id: str = PATH
     session_id: UUID | None = None
-    source_type: Literal["synthetic", "recorded", "virtual_camera"] = "synthetic"
+    source_type: Literal["synthetic", "recorded", "virtual_camera", "desktop_uvc"] = "synthetic"
     codec: str = "H264"
     resolution: tuple[int, int] | None = None
     frame_rate: float | None = None
@@ -58,7 +58,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class MediaMTX:
-    def __init__(self, host: str, credential: str):
+    def __init__(self, host: str, credential: str, desktop: bool = False):
+        self.path = "desktop" if desktop else PATH
         self.host = host
         token = base64.b64encode(f"viewer-gateway:{credential}".encode()).decode()
         self.headers = {"Authorization": f"Basic {token}"}
@@ -75,27 +76,39 @@ class MediaMTX:
             return response.headers, body
 
     def status(self) -> MediaMetadata:
-        _, body = self._request(f"v3/paths/get/{PATH}", 9997)
+        _, body = self._request(f"v3/paths/get/{self.path}", 9997)
         info = json.loads(body)
         source = info.get("source") or {}
         session = UUID(source["id"]) if source.get("id") else None
-        return MediaMetadata(
-            session_id=session,
-            stream_status="ready" if info["ready"] else "unavailable",
-            status_observed_at=datetime.now(UTC),
-            data_provenance="mediamtx.path_status/ffmpeg.testsrc2",
+        return self.metadata().model_copy(
+            update={
+                "session_id": session,
+                "stream_status": "ready" if info["ready"] else "unavailable",
+                "status_observed_at": datetime.now(UTC),
+            }
         )
 
+    def metadata(self):
+        if self.path == "desktop":
+            return MediaMetadata(
+                device_id="bench",
+                camera_id="USB · 桌面",
+                stream_id=self.path,
+                source_type="desktop_uvc",
+                data_provenance="mediamtx.path_status/operator_declared_uvc",
+            )
+        return MediaMetadata(data_provenance="mediamtx.path_status/ffmpeg.testsrc2")
+
     def offer(self, payload: bytes) -> tuple[UUID, bytes]:
-        headers, answer = self._request(f"{PATH}/whep", 8889, "POST", payload)
+        headers, answer = self._request(f"{self.path}/whep", 8889, "POST", payload)
         location = urlsplit(headers["Location"])
-        prefix = f"/{PATH}/whep/"
+        prefix = f"/{self.path}/whep/"
         if location.netloc or not location.path.startswith(prefix):
             raise ValueError("Unexpected media session resource")
         return UUID(location.path.removeprefix(prefix)), answer
 
     def close(self, session: UUID) -> None:
-        self._request(f"{PATH}/whep/{session}", 8889, "DELETE")
+        self._request(f"{self.path}/whep/{session}", 8889, "DELETE")
 
 
 def configured_source() -> MediaMTX | None:
@@ -106,7 +119,7 @@ def configured_source() -> MediaMTX | None:
         credential = Path(os.environ["OFN_MEDIA_READER"]).read_text().strip()
     except (OSError, KeyError):
         return None
-    return MediaMTX(host, credential) if credential else None
+    return MediaMTX(host, credential, os.getenv("OFN_MEDIA_DESKTOP") == "1") if credential else None
 
 
 def routes(require: Callable[[Request], None]) -> APIRouter:
@@ -138,7 +151,7 @@ def routes(require: Callable[[Request], None]) -> APIRouter:
         try:
             return await call(request, source.status)
         except HTTPException:
-            return MediaMetadata()
+            return source.metadata() if isinstance(source, MediaMTX) else MediaMetadata()
 
     @router.post("/whep", status_code=201)
     async def offer(request: Request):
