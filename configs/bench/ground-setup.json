@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "experiment": "00000000-0000-0000-0000-000000000000",
+  "kind": "GROUND_MOBILE_OBSERVATION",
+  "hardware": "Raspberry Pi 4 Model B",
+  "environment": null,
+  "mounting": null,
+  "observation_height_m": null,
+  "git_commit": null,
+  "build_id": null,
+  "started_at": null,
+  "ended_at": null,
+  "evidence_scope": null,
+  "gap_s": 2
+}

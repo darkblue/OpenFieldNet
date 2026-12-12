@@ -1,0 +1,26 @@
+{
+  "source": "SYNTHETIC_SOFTWARE_ONLY",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "rows": 20000,
+  "bytes": 8271940,
+  "upload": {
+    "elapsed_s": 0.7237,
+    "bytes": 160
+  },
+  "overview": {
+    "elapsed_s": 0.6676,
+    "bytes": 2638427
+  },
+  "overview_rows": 5686,
+  "page": {
+    "elapsed_s": 0.0191,
+    "bytes": 212967
+  },
+  "export": {
+    "elapsed_s": 2.1842,
+    "bytes": 1705925
+  },
+  "max_rss_linux_kib": 237900,
+  "sqlite_bytes": 19722240
+}

@@ -128,3 +128,21 @@ def test_sequence_correlation_keeps_original_counts(tmp_path):
     first = detail["correlation"]["comparisons"][0]
     assert first["accepted_absent_from_ledger"] == 1
     assert first["persisted_outside_accepted"] == 1
+
+
+def test_ground_conversion_keeps_bench_provenance():
+    import runpy
+
+    convert = runpy.run_path("scripts/ground_import.py")["convert"]
+    doc = make_report(uuid4(), uuid4(), "receiver-a", 3)
+    setup = {
+        "schema_version": 1,
+        "experiment": doc["experiment"],
+        "kind": "STATIC_BENCH",
+        "environment": "test",
+        "gap_s": 2,
+    }
+    run = convert(json.dumps(doc).encode(), setup, "bench")
+    assert str(run.session) == doc["node_session"] and run.kind == "SYNTHETIC_SOFTWARE_ONLY"
+    assert run.observations[-1].received == 3 and run.observations[-1].duplicates == 1
+    assert run.observations[-1].rtt_ms is None and not run.observations[-1].valid

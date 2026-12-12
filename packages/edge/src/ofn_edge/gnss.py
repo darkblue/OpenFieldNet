@@ -153,6 +153,9 @@ def gga(line: bytes) -> dict[str, Any] | None:
                 raise ValueError("Invalid altitude")
             position["altitude_m"] = elevation
             datum = "MSL"
+    hdop = float(parts[8]) if parts[8] else None
+    if hdop is not None and (not math.isfinite(hdop) or hdop < 0):
+        raise ValueError("Invalid HDOP")
     # GGA reports UTC time-of-day only. Preserve it without attaching a guessed date.
     tod = parts[1] or None
     if tod:
@@ -165,6 +168,7 @@ def gga(line: bytes) -> dict[str, Any] | None:
     return {
         "raw_observation": line.decode("ascii"),
         "fix_code": fix,
+        "hdop": hdop,
         "quality": "FIX_RECORDED" if position else "UNKNOWN",
         "validity": "valid" if position else "invalid" if fix == 0 else "unknown",
         "satellites": satellites,

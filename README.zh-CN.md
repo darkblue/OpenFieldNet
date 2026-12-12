@@ -1,5 +1,11 @@
 # OpenFieldNet
 
+## Phase 7.5 地面历史分析
+
+在独立演示环境依次运行 `make demo`、`make review`，用 `make operator` 显示的凭据登录。打开 Flight Review → Ground Test Review → 载入两组合成轨迹。点击地图和事件定位时间，勾选对照记录，按会话导出证据包。
+
+[三节点车载手册](docs/deployment/phase-07-5-ground-mobility-test.zh-CN.md) · [导出与第三方复核](docs/deployment/history-export.zh-CN.md) · [实测结果](docs/reviews/phase-07-5-ground-review.md)
+
 民用机器人仿真观测平台，Apache-2.0。第一阶段在同一张离线地图上显示三架虚拟无人机、两个固定地面站及一个移动地面站。点击图标或列表可查看源身份、采集龄、链路、位置与不确定度。
 
 ## 模拟操作台
