@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from ofn_center.flight_replay import build
 from ofn_center.physical_bench import routes, tracks
+from ofn_protocol.bench import BenchReport
 
 
 def make_report(experiment, session, role, bits):
@@ -48,6 +49,13 @@ def make_report(experiment, session, role, bits):
             }
         ),
     }
+
+
+def test_report_preserves_sha256_git_object_id():
+    report = make_report(uuid4(), uuid4(), "publisher", 0b011)
+    commit = "0123456789abcdef" * 4
+    report["build"]["git_commit"] = commit
+    assert BenchReport.model_validate(report).build.git_commit == commit
 
 
 def test_immutable_import_identity_correlation_and_replay(tmp_path):

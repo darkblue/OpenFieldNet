@@ -24,7 +24,7 @@ class StrictModel(BaseModel):
 
 
 class Build(StrictModel):
-    git_commit: Annotated[str, Field(pattern=r"^[a-f0-9]{40}$")]
+    git_commit: Annotated[str, Field(pattern=r"^[a-f0-9]{40}(?:[a-f0-9]{24})?$")]
     build_id: ID
     software_version: ID
     architecture: ID
