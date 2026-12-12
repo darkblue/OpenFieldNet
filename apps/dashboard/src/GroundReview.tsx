@@ -693,6 +693,9 @@ export function GroundReview({
     d.points.find((p) => p.t > time)?.time_segment !== current.time_segment;
   const matches = runs.filter(
     (r) =>
+      (!m.series_id ||
+        m.series_id !== r.series_id ||
+        m.session === r.session) &&
       (!quality || r.clock_quality === quality) &&
       filter
         .toLowerCase()
@@ -788,7 +791,7 @@ export function GroundReview({
               </option>
             ))}
           </select>
-          　导出仅限当前分卷，跨卷不连线
+          　下方统计与导出仅限本卷，完整区间请选 Series
         </label>
       )}
       <div className="ground-summary">

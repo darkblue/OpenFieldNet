@@ -215,7 +215,10 @@ def download(name: str, data: bytes):
 
 
 def routes(require, operator, root, report_for):
+    from . import series
+
     router = APIRouter(prefix="/ground")
+    router.include_router(series.routes(require, root))
 
     @router.get("")
     def catalogue(request: Request):

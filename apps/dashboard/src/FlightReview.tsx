@@ -1,3 +1,4 @@
+import { SeriesReview, Series } from "./SeriesReview";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GroundReview, GroundImport, GroundMeta } from "./GroundReview";
 import { ReplayMap } from "./ReplayMap";
@@ -32,6 +33,7 @@ type Sample = {
   timeline_s: number | null;
 };
 type Track = {
+  series?: Series;
   key: string;
   kind: string;
   label: string;
@@ -49,6 +51,12 @@ type Track = {
   rows: Sample[];
 };
 type Recording = {
+  series?: string;
+  segment?: number;
+  frame_rate?: number;
+  missing_before?: number;
+  interrupted?: boolean;
+  bytes?: number;
   id: string;
   source: string;
   format: string;
@@ -175,6 +183,15 @@ function VideoPlayback({
           src={url}
           playsInline
           muted
+          style={{
+            visibility:
+              offset !== null &&
+              (!allowed ||
+                cursor - offset < recording.start_s ||
+                cursor - offset >= recording.end_s)
+                ? "hidden"
+                : "visible",
+          }}
           preload="metadata"
           controls={offset === null}
           onLoadedMetadata={() => {
@@ -226,12 +243,26 @@ export function FlightReview({
   const bench = useArchive<{ experiments: string[] }>(api + "/physical-bench");
   const ground = useArchive<{ runs: GroundMeta[] }>(api + "/ground");
   const [source, setSource] = useState(initialSource);
-  const groundId = source.startsWith("ground:") ? source.slice(7) : "";
+
   const [device, setDevice] = useState("sim-01");
   const [compare, setCompare] = useState<string[]>([]);
   const [replay, setReplay] = useState<Replay>();
   const [error, setError] = useState("");
   const [cursor, setCursor] = useState(0);
+  const series =
+    source.startsWith("series:") && replay?.master.log_id === source
+      ? replay.tracks[0]?.series
+      : undefined;
+  const active = series?.parts.find(
+    (p, i) =>
+      cursor >= p.start &&
+      (cursor <= p.end ||
+        (cursor < series.parts[i + 1]?.start &&
+          !series.gaps.some(([a]) => a === p.end))),
+  );
+  const groundId = source.startsWith("ground:")
+    ? source.slice(7)
+    : (active?.session ?? "");
   const [jump, setJump] = useState("");
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
@@ -346,7 +377,7 @@ export function FlightReview({
           cursor,
         )?.pose[key]
       : undefined) as number | undefined;
-  const series = (key: keyof Pose) =>
+  const poseSeries = (key: keyof Pose) =>
     trace?.rows.flatMap((row): [number, number][] => {
       const value = row.pose[key];
       return row.timeline_s !== null && typeof value === "number"
@@ -359,7 +390,7 @@ export function FlightReview({
         ? [[row.timeline_s - start, row.pose.position.alt_m]]
         : [],
     ) ?? [];
-  const height = series("height_agl_m");
+  const height = poseSeries("height_agl_m");
   const timeBasis = replay?.master.timestamp_basis;
   const steps = [
     ...new Set(
@@ -417,7 +448,7 @@ export function FlightReview({
       : (videoAnchor?.offset ?? null);
   const videoAllowed =
     !videoAnchor ||
-    (videoAnchor.uncertainty <= (replay?.master.time_limit_s ?? Infinity) &&
+    (videoAnchor.uncertainty <= (replay?.master.time_limit_s ?? 1) &&
       Math.abs(cursor - videoAnchor.offset - videoAnchor.media_s) <=
         videoAnchor.radius);
   const logs = archives.data?.logs ?? [];
@@ -458,6 +489,14 @@ export function FlightReview({
     const form = new FormData(event.currentTarget);
     if (referenceStart == null) return;
     const media_s = Number(form.get("media"));
+    if (
+      !selectedVideo ||
+      media_s > selectedVideo.end_s ||
+      !String(form.get("proof")).trim()
+    ) {
+      setVideoAnchor(undefined);
+      return;
+    }
     setVideoAnchor({
       offset: referenceStart + Number(form.get("primary")) - media_s,
       media_s,
@@ -482,7 +521,15 @@ export function FlightReview({
     const url = new URLSearchParams();
     for (const key of ["experiment", "source", "width", "height", "duration_s"])
       url.set(key, String(values.get(key)));
-    url.set("device", device);
+    url.set("device", String(values.get("device") || device));
+    for (const key of [
+      "series",
+      "segment",
+      "frame_rate",
+      "original_start_s",
+      "interrupted",
+    ])
+      if (values.get(key)) url.set(key, String(values.get(key)));
     setUploadStatus("正在入库");
     const reply = await fetch(
       api + "/recordings/" + values.get("format") + "?" + url,
@@ -522,6 +569,17 @@ export function FlightReview({
             >
               <option value={demo}>合成回放样例</option>
               <option value="center">中心接收历史</option>
+              {Array.from(
+                new Map(
+                  ground.data?.runs
+                    .filter((r) => r.series_id && r.basis !== "unknown")
+                    .map((r) => [r.series_id, r]),
+                ),
+              ).map(([id, r]) => (
+                <option key={id} value={"series:" + id}>
+                  Series · {r.hardware} · {r.topic} · {id?.slice(-6)}
+                </option>
+              ))}
               {ground.data?.runs.map((r) => (
                 <option key={r.session} value={"ground:" + r.session}>
                   地面 · {r.hardware} · {r.session.slice(-6)}
@@ -772,6 +830,15 @@ export function FlightReview({
           </details>
         )}
       </div>
+      {series && (
+        <SeriesReview
+          key={source}
+          series={series}
+          id={source.slice(7)}
+          active={groundId}
+          seek={seek}
+        />
+      )}
       {groundId && (
         <GroundReview
           key={groundId}
@@ -784,7 +851,7 @@ export function FlightReview({
         />
       )}
       <div className="flight-grid">
-        {!groundId && (
+        {!groundId && !series && (
           <section className="panel flight-spatial">
             <div className="section-title">
               <h3>历史轨迹</h3>
@@ -862,6 +929,12 @@ export function FlightReview({
               {catalogue.data?.recordings.map((recording) => (
                 <option key={recording.id} value={recording.id}>
                   {recording.source}
+                  {recording.series
+                    ? " · " +
+                      recording.series.slice(0, 8) +
+                      " #" +
+                      recording.segment
+                    : ""}
                 </option>
               ))}
             </select>
@@ -878,6 +951,16 @@ export function FlightReview({
             />
           ) : (
             <p>当前来源没有关联录像。</p>
+          )}
+          {selectedVideo && (
+            <Sidecar
+              clip={selectedVideo}
+              source={source}
+              anchor={videoAnchor}
+              threshold={replay?.master.time_limit_s ?? 1}
+              start={start}
+              end={end}
+            />
           )}
           {asset && referenceStart != null && (
             <details>
@@ -929,8 +1012,7 @@ export function FlightReview({
             <p>
               人工锚点 · ± {videoAnchor.uncertainty} s ·{" "}
               {videoAnchor.provenance}{" "}
-              {videoAnchor.uncertainty >
-                (replay?.master.time_limit_s ?? Infinity) &&
+              {videoAnchor.uncertainty > (replay?.master.time_limit_s ?? 1) &&
                 " · 误差超限，未同步"}
             </p>
           )}
@@ -951,6 +1033,39 @@ export function FlightReview({
                 </label>
                 <label>
                   录像来源 <input name="source" maxLength={100} required />
+                </label>
+                <label>
+                  录像设备{" "}
+                  <input name="device" placeholder={device} maxLength={48} />
+                </label>
+                <label>
+                  录像分组 UUID <input name="series" />
+                </label>
+                <label>
+                  卷号（从 0 开始）
+                  <input type="number" min="0" name="segment" />
+                </label>
+                <label>
+                  原媒体起点 s{" "}
+                  <input
+                    name="original_start_s"
+                    min="0"
+                    type="number"
+                    step="any"
+                  />
+                </label>
+                <label>
+                  实测帧率{" "}
+                  <input
+                    type="number"
+                    name="frame_rate"
+                    step="any"
+                    min="0.001"
+                  />
+                </label>
+                <label>
+                  <input type="checkbox" name="interrupted" />
+                  录像中断
                 </label>
                 <label>
                   所属实验 <input name="experiment" maxLength={64} required />
@@ -992,7 +1107,7 @@ export function FlightReview({
             </details>
           )}
         </section>
-        {!groundId && (
+        {!groundId && !series && (
           <section className="panel flight-charts">
             <h3>高度与速度</h3>
             <div>
@@ -1015,9 +1130,9 @@ export function FlightReview({
               ) : (
                 <p>未记录高度。</p>
               )}
-              {series("speed_mps").length ? (
+              {poseSeries("speed_mps").length ? (
                 <Plot
-                  points={series("speed_mps")}
+                  points={poseSeries("speed_mps")}
                   cursor={cursor - start}
                   label="速度 m/s"
                 />
@@ -1149,5 +1264,101 @@ export function FlightReview({
         ))}
       </section>
     </section>
+  );
+}
+
+function Sidecar({
+  clip,
+  source,
+  anchor,
+  threshold,
+  start,
+  end,
+}: {
+  clip: Recording;
+  source: string;
+  anchor?: VideoAnchor;
+  threshold: number;
+  start: number;
+  end: number;
+}) {
+  const from = anchor
+    ? Math.max(0, anchor.media_s - anchor.radius, start - anchor.offset)
+    : 0;
+  const to = anchor
+    ? Math.min(clip.end_s, anchor.media_s + anchor.radius, end - anchor.offset)
+    : 0;
+  function stamp(s: number) {
+    const ms = Math.floor(s * 1000);
+    return (
+      [
+        Math.floor(ms / 3600000),
+        Math.floor(ms / 60000) % 60,
+        Math.floor(ms / 1000) % 60,
+      ]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":") +
+      "." +
+      String(ms % 1000).padStart(3, "0")
+    );
+  }
+  const captions =
+    anchor && anchor.uncertainty <= threshold && to - from >= 0.001
+      ? "WEBVTT\n\n" +
+        stamp(from) +
+        " --> " +
+        stamp(to) +
+        "\nREPLAY · " +
+        clip.id +
+        " · " +
+        source +
+        " · t = media + " +
+        anchor.offset +
+        " s ± " +
+        anchor.uncertainty +
+        " s\n"
+      : null;
+  return (
+    <div className="research-actions">
+      <p>
+        操作者声明 · {clip.bytes ?? "—"} B · {clip.frame_rate ?? "—"} fps ·{" "}
+        {clip.interrupted ? "录像中断" : ""}{" "}
+        {clip.missing_before ? "前缺 " + clip.missing_before + " 卷" : ""}
+      </p>
+      <a
+        href={api + "/recordings/" + clip.id + "/content"}
+        download={clip.id + "." + clip.format}
+      >
+        原始视频
+      </a>
+      <a
+        download={clip.id + ".json"}
+        href={
+          "data:application/json;charset=utf-8," +
+          encodeURIComponent(
+            JSON.stringify(
+              {
+                clip,
+                reference: source,
+                anchor: anchor ?? null,
+                limit_s: threshold,
+              },
+              null,
+              2,
+            ),
+          )
+        }
+      >
+        历史元数据
+      </a>
+      {captions && (
+        <a
+          download={clip.id + ".vtt"}
+          href={"data:text/vtt;charset=utf-8," + encodeURIComponent(captions)}
+        >
+          时间锚点字幕 VTT
+        </a>
+      )}
+    </div>
   );
 }

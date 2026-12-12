@@ -419,3 +419,125 @@ test("ground trajectory, timeline, independent statistics and offline export", a
   await ground.getByLabel("对照 Virtual logger b").uncheck();
   await expect(ground.locator("tbody tr")).toHaveCount(1);
 });
+
+test("monitor masks stale and restarted recorders, interrupted viewer and unverified clocks", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () => ({
+        getFileHandle: async () => ({
+          getFile: async () =>
+            new File([sessionStorage.getItem("mock-status")!], "status.json"),
+        }),
+      }),
+    });
+  });
+  await page.route("**/api/v1/media/source", (r) =>
+    r.fulfill({
+      json: {
+        camera_id: "test-camera",
+        source_type: "synthetic",
+        stream_status: "ready",
+      },
+    }),
+  );
+  await page.route("**/api/v1/media/whep", (r) => r.fulfill({ status: 503 }));
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Ground Test Monitor", exact: true })
+    .click();
+  const osd = page.getByLabel("视频信息叠加");
+  await expect(osd).toContainText("节点 UNKNOWN");
+  await page.getByLabel("Viewer OSD").uncheck();
+  await expect(osd).toHaveCount(0);
+  await page.getByLabel("Viewer OSD").check();
+  await page.getByRole("button", { name: "播放实时视频" }).click();
+  await expect(osd).toContainText("流已中断", { timeout: 15000 });
+  const exp = "ba170001-b507-4b1b-8cb7-3c872f000044";
+  const update = (actual: number, boot_session = "one", state = "RECORDING") =>
+    page.evaluate(
+      (s) => sessionStorage.setItem("mock-status", JSON.stringify(s)),
+      {
+        state,
+        experiment: exp,
+        device: "test-observer",
+        source: "LINUX_READ_ONLY",
+        session: exp,
+        boot_session,
+        interval_s: 1,
+        actual,
+        cpu_pct: 7,
+        at: new Date().toISOString(),
+      },
+    );
+  await update(1);
+  await page.getByText("选择目录").first().click();
+  await expect(osd).toContainText("等待连续样本");
+  await update(2);
+  await expect(osd).toContainText("CPU 7.0%");
+  await expect(osd).toContainText("STALE", { timeout: 6000 });
+  await expect(osd).not.toContainText("CPU 7.0%");
+  await update(1, "two");
+  await expect(page.getByText(/重启或会话变化/)).toBeVisible();
+  await expect(osd).toContainText("等待连续样本");
+  await update(2, "two", "FAILED");
+  await expect(osd).toContainText("FAILED");
+  await page.getByText("查看本次历史归档").click();
+  await expect(page.getByText("下载实验清单")).toBeVisible();
+  await page.getByText("打开历史回放 · 合成样例").click();
+  await expect(page.getByText(/录像可播放/)).toBeVisible();
+  await expect(page.getByText("历史元数据", { exact: true })).toBeVisible();
+  await expect(page.getByText("时间锚点字幕 VTT")).toHaveCount(0);
+});
+
+test("history traverses two archived parts with the same clock", async ({
+  page,
+}) => {
+  await enter(page, true);
+  const series = await page.evaluate(async () => {
+    const id = crypto.randomUUID(),
+      experiment = crypto.randomUUID();
+    for (let part = 0; part < 2; part++) {
+      const run = {
+        experiment,
+        session: crypto.randomUUID(),
+        kind: "SYNTHETIC_SOFTWARE_ONLY",
+        hardware: "Test logger",
+        source: "synthetic",
+        environment: "bench",
+        basis: "simulation",
+        clock_quality: "VIRTUAL",
+        series_id: id,
+        schema_version: 1,
+        gap_s: 2,
+        part,
+        part_count: 2,
+        log_sha256: "a".repeat(64),
+        config_sha256: "b".repeat(64),
+        topic: "test",
+        converter: "fixture",
+        observations: [0, 1].map((i) => ({
+          t: part * 2 + i,
+          temperature_c: 10 + part,
+        })),
+      };
+      const r = await fetch("/api/v1/review/ground", {
+        method: "POST",
+        body: JSON.stringify(run),
+      });
+      if (!r.ok) throw Error(await r.text());
+    }
+    return id;
+  });
+  await page
+    .getByRole("button", { name: "Flight Review", exact: true })
+    .click();
+  await page.getByLabel("回放来源").selectOption("series:" + series);
+  const section = page.getByLabel("Series Review");
+  await expect(section).toContainText("10.500");
+  await page.getByLabel("跳转秒数").fill("2.5");
+  await page.getByRole("button", { name: "跳转", exact: true }).click();
+  await expect(section.locator("option:checked").first()).toContainText("卷 2");
+  await expect(page.getByLabel("地面观测详情")).toContainText("11");
+});
