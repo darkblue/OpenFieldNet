@@ -141,13 +141,19 @@ def save(root: Path, original: bytes) -> dict:
     return {"experiment": experiment, "sha256": digest, "duplicate": bool(prior), "mode": "REPLAY"}
 
 
-def experiment_ids(root: Path) -> list[str]:
+def catalogue(root: Path) -> list[dict[str, str]]:
     if not (root / "reports.sqlite").is_file():
         return []
     with closing(connect(root)) as db:
+        records = db.execute("""
+            SELECT DISTINCT experiment,
+                json_extract(CAST(original AS TEXT), '$.transport') AS transport,
+                json_extract(CAST(original AS TEXT), '$.source') AS source
+            FROM reports ORDER BY experiment, transport, source
+        """)
         return [
-            item[0]
-            for item in db.execute("SELECT DISTINCT experiment FROM reports ORDER BY experiment")
+            {"experiment": identifier, "transport": transport, "source": source}
+            for identifier, transport, source in records
         ]
 
 
@@ -208,7 +214,12 @@ def routes(
     @router.get("")
     def index(request: Request):
         require(request)
-        return {"mode": "REPLAY", "experiments": experiment_ids(root())}
+        entries = catalogue(root())
+        return {
+            "mode": "REPLAY",
+            "experiments": list(dict.fromkeys(item["experiment"] for item in entries)),
+            "entries": entries,
+        }
 
     @router.get("/{identifier}")
     def detail(request: Request, identifier: UUID):

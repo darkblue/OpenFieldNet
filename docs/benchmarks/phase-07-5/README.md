@@ -12,12 +12,16 @@ MQTT 行使用中心接收至提交的同机测量。PostgreSQL 行使用合成�
 
 [MQTT 60 秒工件](https://github.com/darkblue/OpenFieldNet/actions/runs/48875212114/artifacts/16569622121) · [MQTT 600 秒工件](https://github.com/darkblue/OpenFieldNet/actions/runs/48875212114/artifacts/16569203775) · [PostgreSQL 工件](https://github.com/darkblue/OpenFieldNet/actions/runs/48876412633/artifacts/16568769800)
 
-软件计数器实验使用独立 SQLite。云端工作区运行了 2,048 个普通计数器事务，2,048 个事务提交。固定读快照时，WAL 7,101 页中 0 页可检查点。释放读快照后全部完成检查点。整理后保留 2,048 个请求身份、0 条详细回执，早期重复请求保持幂等。WAL 高水位约 27.9 MiB，数据来自单次软件实验。脚本另行记录响应耗时与提交耗时。
+软件计数器实验使用独立 SQLite。云端工作区运行了 2,048 个普通计数器事务，2,048 个事务提交。固定读快照时，WAL 7,101 页中 0 页可检查点。释放读快照后全部完成检查点。整理后保留 2,048 个请求身份、0 条详细回执，早期重复请求保持幂等。WAL 高水位约 27.9 MiB，数据来自单次软件实验。脚本另行记录响应耗时与提交耗时。 [独立跑次的 CI 证据](https://github.com/darkblue/OpenFieldNet/actions/runs/48913460625/artifacts/16589832746)
 
 ~~~sh
 uv run --locked --all-packages python scripts/check_phase75_counter.py --output .local/phase75-counter.json
 ~~~
 
-一小时合成负载和 24／72 小时板卡负载尚无本阶段结果。
+一小时合成负载和 24／72 小时板卡负载尚无本阶段结果。100 源的一小时实验可按每源 0.5 Hz 运行，以符合每个身份至多 1,800 条的实验配置。该配置生成独立原始报告。
+
+~~~sh
+uv run --locked --all-packages python scripts/benchmark_matrix.py --nodes 100 --rate 0.5 --seconds 3600 --output .local/phase75-mqtt-hour.json
+~~~
 
 发布/接收端原始台架报告由项目负责人实际执行后导入 Review。同一物理运行的原始证据应保存在受控位置，报告索引记录软件来源、范围和运行结果。24/72 小时、外设、Xbox 和实际无线环境指标需要独立证据。

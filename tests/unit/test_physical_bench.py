@@ -87,7 +87,15 @@ def test_immutable_import_identity_correlation_and_replay(tmp_path):
     receiver_a["metrics"]["sqlite_integrity"] = False
     assert client.post(route, json=receiver_a, headers=operator_header).status_code == 201
     assert client.post(route, json=receiver_b, headers=operator_header).status_code == 201
-    assert client.get(route).json()["experiments"] == [str(experiment)]
+    catalogue = client.get(route).json()
+    assert catalogue["experiments"] == [str(experiment)]
+    assert catalogue["entries"] == [
+        {
+            "experiment": str(experiment),
+            "transport": "mqtt",
+            "source": "SYNTHETIC_SOFTWARE_ONLY",
+        }
+    ]
     evidence = client.get(f"{route}/{experiment}").json()
     assert evidence["mode"] == "REPLAY"
     assert evidence["correlation"]["status"] == "UNKNOWN"

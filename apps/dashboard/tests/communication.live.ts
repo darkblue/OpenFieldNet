@@ -196,14 +196,15 @@ test("record local browser display timing with and without event-loop workload",
   expect(samples.every((row) => row.interaction_ms > 0)).toBe(true);
 });
 
-
 test("an operator imports real archive bytes and opens an unsynchronized bench track", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByLabel("访问令牌").fill(process.env.OFN_OPERATOR_TOKEN!);
   await page.getByRole("button", { name: "进入监测台" }).click();
-  await page.getByRole("button", { name: "Communication Quality", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Communication Quality", exact: true })
+    .click();
   await page.getByLabel("证据视图").selectOption("bench");
   const experiment = randomUUID();
   const at = "2026-12-11T00:00:00Z";
@@ -243,11 +244,29 @@ test("an operator imports real archive bytes and opens an unsynchronized bench t
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(report)),
   });
-  await page.getByRole("button", { name: "导入报告" }).click();
+  const [importResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/review/physical-bench") &&
+        response.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: "导入报告" }).click(),
+  ]);
+  expect(importResponse.status(), await importResponse.text()).toBe(201);
   await expect(page.getByText("报告已归档。")).toBeVisible();
   await expect(page.getByLabel("台架实验")).toHaveValue(experiment);
-  await expect(page.getByText(/SYNTHETIC_SOFTWARE_ONLY · OBSERVED · MQTT/)).toBeVisible();
+  await expect(
+    page.getByText(/SYNTHETIC_SOFTWARE_ONLY · OBSERVED · MQTT/),
+  ).toBeVisible();
   await expect(page.getByText(/账本验收 BLOCKED/)).toBeVisible();
+  await page.getByLabel("台架协议").selectOption("zenoh");
+  const experimentList = page.getByLabel("台架实验");
+  await expect(
+    experimentList.getByRole("option", { name: experiment }),
+  ).toHaveCount(0);
+  await page.getByLabel("台架协议").selectOption("mqtt");
+  await page.getByLabel("证据来源").selectOption("SYNTHETIC_SOFTWARE_ONLY");
+  await experimentList.selectOption(experiment);
   await page.getByRole("button", { name: "打开台架回放" }).click();
   await expect(page.getByLabel("回放来源")).toHaveValue("bench:" + experiment);
   await expect(page.getByText(/bench-pub · 未同步/)).toBeVisible();
