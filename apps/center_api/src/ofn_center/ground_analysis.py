@@ -166,7 +166,7 @@ def analyze(run: GroundRun) -> dict:
                 if previous.ground_mps == item.ground_mps == 0:
                     stopped += dt
         points.append(
-            item.model_dump(exclude_none=True)
+            item.model_dump(mode="json", exclude_none=True)
             | {
                 "i": index,
                 "time_segment": timed_segment,

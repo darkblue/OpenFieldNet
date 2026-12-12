@@ -202,6 +202,16 @@ def test_recorder_seal_and_provenance(tmp_path):
     doc = GroundRun.model_validate_json((out / index[0]["file"]).read_bytes())
     assert doc.observations[0].clock and doc.observations[0].disk_free_bytes
     assert doc.evidence_files["camera.webm"] == recorder.digest(source)
+    center = tmp_path / "center"
+    ground.save(center, (out / index[0]["file"]).read_bytes())
+    meta, analysis, digest, _ = ground.read(center, doc.session)
+    files = export_files(meta, analysis, digest)
+    clocks = json.loads(files["clock-evidence.json"])
+    assert clocks[0]["clock"] == doc.observations[0].clock.model_dump(
+        mode="json", exclude_none=True
+    )
+    assert clocks[0]["clock"]["boot_session"] == str(doc.boot_session)
+    assert json.loads(files["source-index.json"])["evidence_files"] == doc.evidence_files
     with pytest.raises(ValueError):
         recorder.attach(root, "flight.bin", source)
     (root / "camera.webm").write_bytes(b"modified")
