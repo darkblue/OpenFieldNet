@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 7.6
+
+- Added a private Linux recorder with interrupted-session checks, sealed originals and offline verification in both native candidate bundles.
+- Added GGA, RMC, GSA, GSV and GST history conversion, deterministic source identity, clock evidence, bounded volumes and independent historical flight topics.
+- Extended Ground Review with per-source distributions, clock diagnostics, duplicate warnings and volume selection. Added provenance and clock records to selected exports. Fixed export serialization of boot UUIDs and clock timestamps.
+- Preserved the v1 reader and independent media path. The [validation report](docs/reviews/phase-07-6-review.md) distinguishes cloud evidence from pending physical and GUI tests.
+
 ## Phase 7.5 ground mobility extension
 
 Added historical GroundRun imports, immutable SQLite sessions, GGA and LAN report conversion, optional plan reference files, segmented MapLibre review, per-session statistics and bounded geographical and diagnostic exports. Added two synthetic recordings, cloud benchmarks and a three-node field runbook. The live device and operation interfaces are unchanged.

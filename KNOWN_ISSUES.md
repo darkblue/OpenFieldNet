@@ -1,9 +1,17 @@
 # Known issues
 
+## Phase 7.6
+
+- Existing v1 sessions remain immutable. Review pre-7.6 duplicates manually. A derived index is written on new inserts. Part boundaries require manual selection and independent export. Batch uploads can partially succeed.
+- Limits are 256 volumes and 512 MiB total raw GroundRun bytes. Indexed storage needs more space. The separate 16-file log archive and parser sampling limits remain. No automatic retention, Parquet store or multi-volume streaming ZIP.
+- Recorder ZIPs are for custody. Convert a verified directory on Linux. A single poll reads at most 4,096 serial bytes. High-rate completeness, camera continuity and three-board operation need physical evidence.
+- Clock state is self-reported. Linux service diagnostics may be unavailable. Midnight detection is heuristic and leap events are separate. No independent NTP/PTP/PPS accuracy test, automatic leap-table conversion or automatic alignment by experiment.
+- Native candidate packages are UNSIGNED. Real peripherals, Windows historical GUI compatibility and physical endurance remain unverified. See [Phase 7.6](docs/reviews/phase-07-6-review.md).
+
 ## Phase 7.5 ground mobility extension
 
-- Ground Review is opt-in. Up to 32 immutable sessions, 20,000 observations or 8 MiB per upload and six sessions per comparison. Retained event boundaries can exceed the nominal 500-point overview. Large exports use process memory.
-- A log projection reads one supported geographical topic from the existing parser. It may be sampled. GGA lacks a date. Imported sessions do not infer cross-device clock mappings. Missing positions remain off-map.
+- Ground Review is opt-in. At the 7.5 baseline, up to 32 immutable sessions, 20,000 observations or 8 MiB per upload and six sessions per comparison. Retained event boundaries can exceed the nominal 500-point overview. Large exports use process memory.
+- In 7.5 a log projection reads one supported geographical topic from the existing parser. It may be sampled. GGA lacks a date. Imported sessions do not infer cross-device clock mappings. Missing positions remain off-map.
 - Plan overlays cover simple global reference items. Actual KML, KMZ and GPX viewing in Mission Planner and QGroundControl and all vehicle observations remain unverified. See the [acceptance matrix](docs/reviews/phase-07-5-ground-review.md).
 - Retained files may contain precise locations. Review source text and remove private information before import or distribution. Automatic schema checks cannot identify every sensitive label.
 

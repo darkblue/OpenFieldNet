@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Phase 7.6 只读记录与历史分析
+
+从[三板记录手册](docs/deployment/phase-07-6-data-recorder.zh-CN.md)开始，了解如何封存原件、分卷导入和查看各自的时钟。另见[固定台架授时](docs/deployment/time-reference-bench.zh-CN.md)、[Windows 历史复核](docs/deployment/phase-07-6-windows-review.zh-CN.md)和[研发报告](docs/reviews/phase-07-6-review.md)。
+
 ## Phase 7.5 地面历史分析
 
 在独立演示环境依次运行 `make demo`、`make review`，用 `make operator` 显示的凭据登录。打开 Flight Review → Ground Test Review → 载入两组合成轨迹。点击地图和事件定位时间，勾选对照记录，按会话导出证据包。
