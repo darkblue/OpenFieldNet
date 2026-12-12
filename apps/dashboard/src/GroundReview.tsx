@@ -24,6 +24,7 @@ export type GroundMeta = {
   hardware: string;
   basis: string;
   kind: string;
+  evidence_scope?: string;
   altitude_reference: string;
   vertical_datum: string;
   network_unit: string;
@@ -403,7 +404,7 @@ function Curve({
   );
 }
 
-function snapshot() {
+function snapshot(group: Detail[], metric: string, mode: string) {
   const canvases = document.querySelectorAll<HTMLCanvasElement>(
     ".ground-review canvas",
   );
@@ -411,14 +412,61 @@ function snapshot() {
   output.width = 1000;
   output.height = Array.from(canvases).reduce(
     (h, c) => h + Math.round((1000 * c.height) / c.width),
-    0,
+    120 + group.length * 36,
   );
   const ctx = output.getContext("2d")!;
-  let y = 0;
+  ctx.fillStyle = "#f8fbfa";
+  ctx.fillRect(0, 0, output.width, output.height);
+  ctx.fillStyle = "#174741";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText(
+    "OpenFieldNet  /  REPLAY   ·   " +
+      group[0].meta.kind +
+      "   ·   " +
+      colorModes[mode],
+    16,
+    26,
+    960,
+  );
+  ctx.font = "14px monospace";
+  ctx.fillText(
+    "WGS 84   " +
+      group[0].meta.session +
+      "   " +
+      group[0].meta.basis +
+      "   " +
+      unit(group[0].meta, mode),
+    16,
+    49,
+    960,
+  );
+  let y = 62;
   canvases.forEach((c) => {
     const h = Math.round((1000 * c.height) / c.width);
     ctx.drawImage(c, 0, y, 1000, h);
     y += h;
+  });
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText(metric + "   /   per-session statistics", 16, y + 25);
+  ctx.font = "14px monospace";
+  group.forEach(({ meta, stats }, i) => {
+    const s = stats[metric];
+    ctx.fillStyle = palette[i];
+    ctx.fillText(
+      [
+        meta.hardware,
+        meta.session.slice(-6),
+        unit(meta, metric),
+        "n=" + s.count,
+        "mean=" + fmt(s.mean),
+        "p5=" + fmt(s.p5),
+        "p95=" + fmt(s.p95),
+        "missing=" + fmt(100 * s.missing_ratio) + "%",
+      ].join("  "),
+      16,
+      y + 54 + 36 * i,
+      954,
+    );
   });
   const link = document.createElement("a");
   link.download = "historical-review.png";
@@ -565,7 +613,9 @@ export function GroundReview({
     <section className="panel ground-review" aria-label="Ground Test Review">
       <div className="section-title">
         <h2>Trajectory Analysis</h2>
-        <span className="chip">{m.kind} · REPLAY</span>
+        <span className="chip">
+          {m.kind} · {m.evidence_scope && m.evidence_scope + " · "}REPLAY
+        </span>
       </div>
       <p>
         {m.hardware}　{m.source}　{m.environment}　{m.basis} / {m.clock_quality}{" "}
@@ -828,7 +878,9 @@ export function GroundReview({
             onChange={(e) => end(e.target.value)}
           />
         </label>
-        <button onClick={snapshot}>轨迹及曲线 PNG</button>
+        <button onClick={() => snapshot(group, metric, mode)}>
+          轨迹、曲线及统计 PNG
+        </button>
         <a
           href={
             api +

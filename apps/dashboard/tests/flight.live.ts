@@ -407,6 +407,9 @@ test("ground trajectory, timeline, independent statistics and offline export", a
   const download = page.waitForEvent("download");
   await ground.getByText("trajectory.geojson", { exact: true }).click();
   expect((await download).suggestedFilename()).toBe("trajectory.geojson");
+  const png = page.waitForEvent("download");
+  await ground.getByRole("button", { name: /统计 PNG/ }).click();
+  expect((await png).suggestedFilename()).toBe("historical-review.png");
   await ground.getByLabel("对照 Virtual logger b").uncheck();
   await expect(ground.locator("tbody tr")).toHaveCount(1);
 });

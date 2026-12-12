@@ -34,7 +34,7 @@ done
 mkdir -p "$output/scripts" "$output/configs/edge" "$output/configs/bench" "$output/deployments" "$output/docs"
 cp LICENSE NOTICE "$output/"
 cp scripts/edge_install.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py scripts/phase75_bench.py scripts/phase74_lan.py "$output/scripts/"
-cp configs/bench/phase-07-5.toml "$output/configs/bench/"
+cp configs/bench/phase-07-5.toml configs/bench/ground-lan.toml configs/bench/ground-setup.json "$output/configs/bench/"
 cp -r configs/edge/raspberry-pi "$output/configs/edge/"
 cp -r deployments/systemd "$output/deployments/"
 cp docs/deployment/raspberry-pi.md docs/deployment/phase-07-hardware-bench.md \
