@@ -1,5 +1,12 @@
 # Known issues
 
+## Phase 7.7
+
+- No physical results submitted. Raspberry Pi, LAN, Xbox 1708, camera, clock accuracy, third-party desktop applications and endurance checks remain NOT_RUN. Only synthetic media ran in CI.
+- Ground Test Monitor requires a Chromium secure context and operator-granted local files. Mounted file caching can delay updates. Growth indicates writes only. Viewer OSD is local. ICE is loopback by default. A manually selected stream, station or JSONL association needs operator verification.
+- One immutable report per experiment, role and kind. Original files stay with the operator. No independent signatures. Legacy unbounded-tail series cannot certify completeness. Only compatible timed volumes can auto-switch. Large exports need temporary space and client memory. Media uploads are declared, individually selected segments.
+- Keep a separate original recorder for continuous high-rate inputs. The polling loop counts missed slots and may block on device or filesystem calls. Protect the entire working directory after abnormal termination.
+
 ## Phase 7.6
 
 - Existing v1 sessions remain immutable. Review pre-7.6 duplicates manually. A derived index is written on new inserts. Part boundaries require manual selection and independent export. Batch uploads can partially succeed.

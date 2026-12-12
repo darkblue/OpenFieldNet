@@ -1,5 +1,11 @@
 # OpenFieldNet
 
+## Phase 7.7 · Ground Test Monitor
+
+Use make demo followed by make review in an isolated development checkout. Open Ground Test Monitor to inspect progressing local recordings and independent WebRTC, toggle Viewer OSD and review submitted evidence. Choose Series in Flight Review for cross-part playback and scoped exports. Hardware checks remain separate from cloud results.
+
+[Candidate and results](docs/reviews/phase-07-7-review.md) · [Three-Pi acceptance](docs/deployment/phase-07-7-hardware-acceptance.zh-CN.md) · [Desktop camera](docs/deployment/phase-07-7-camera.zh-CN.md)
+
 ## Phase 7.6 · Read-only evidence and historical time
 
 Record a private Linux experiment, seal its original files, convert NMEA or JSONL into bounded volumes and inspect independent flight-log topics in Flight Review → Ground Test Review. Clock Quality exposes uncertainty and missing evidence. No input is dispatched to live equipment.

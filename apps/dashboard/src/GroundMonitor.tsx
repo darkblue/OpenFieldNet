@@ -442,6 +442,7 @@ export function GroundMonitor(props: Props) {
                       </button>
                     </>
                   ))}
+                <ServiceTail now={now} key={s?.session ?? i} />
               </article>
             );
           })}
@@ -498,5 +499,121 @@ export function GroundMonitor(props: Props) {
         )}
       </section>
     </div>
+  );
+}
+
+// Inspect the producer's existing JSONL without sending local service logs to the API.
+function ServiceTail({ now }: { now: number }) {
+  const [file, setFile] = useState<{ getFile: () => Promise<File> }>();
+  const [view, set] = useState<{ text: string; until?: number }>({
+    text: "UNKNOWN",
+  });
+  async function choose() {
+    setFile(undefined);
+    set({ text: "UNKNOWN" });
+    try {
+      const [handle] = await (
+        window as unknown as {
+          showOpenFilePicker: () => Promise<{ getFile: () => Promise<File> }[]>;
+        }
+      ).showOpenFilePicker();
+      setFile(handle);
+    } catch {
+      set({ text: "未授权或浏览器不支持" });
+    }
+  }
+  useEffect(() => {
+    if (!file) return;
+    let closed = false,
+      timer = 0,
+      last = -1,
+      run = "";
+    async function read() {
+      try {
+        const f = await file!.getFile();
+        const header = JSON.parse(
+          (await f.slice(0, 65536).text()).split("\n")[0],
+        );
+        const tail = JSON.parse(
+          (await f.slice(-65536).text()).trim().split("\n").pop()!,
+        );
+        if (closed) return;
+        if (
+          header.kind !== "environment" ||
+          header.schema !== 2 ||
+          !(header.sample_interval_s > 0 && header.sample_interval_s <= 3600)
+        )
+          throw Error();
+        if (tail.kind !== "sample") {
+          set({
+            text:
+              tail.kind === "summary" || tail.kind === "end"
+                ? "历史 · 采样已结束"
+                : "UNKNOWN",
+          });
+          last = -1;
+        } else if (Number.isInteger(tail.sequence)) {
+          if (run !== header.started_at || last < 0 || tail.sequence < last)
+            set({ text: "等待新服务样本" });
+          else if (tail.sequence > last) {
+            const rows = Object.keys(header.required_services)
+              .slice(0, 16)
+              .map((key) => {
+                const s = tail.services[key];
+                return (
+                  key +
+                  " / " +
+                  String(s?.role ?? "—") +
+                  " · " +
+                  String(s?.state ?? "UNKNOWN") +
+                  (s?.service_exit?.NRestarts != null
+                    ? " · 重启 " + s.service_exit.NRestarts
+                    : "")
+                );
+              });
+            set({
+              text:
+                String(header.mode) +
+                " · " +
+                String(tail.at) +
+                " · " +
+                (rows.join(" | ") || "UNKNOWN"),
+              until:
+                performance.now() +
+                Math.max(6000, 3000 * header.sample_interval_s),
+            });
+          }
+          last = tail.sequence;
+          run = header.started_at;
+        } else throw Error();
+      } catch {
+        last = -1;
+        if (!closed) set({ text: "UNKNOWN" });
+      }
+      if (!closed) timer = window.setTimeout(read, 2000);
+    }
+    void read();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+    };
+  }, [file]);
+  return (
+    <details>
+      <summary>节点服务 · 独立 JSONL</summary>
+      <p>人工选择本站的 edge_pi_bench 报告。只在采样推进时显示服务状态。</p>
+      <button onClick={choose}>选择服务日志</button>
+      {file && (
+        <button
+          onClick={() => {
+            setFile(undefined);
+            set({ text: "UNKNOWN" });
+          }}
+        >
+          停止读取
+        </button>
+      )}
+      <p>{view.until && now > view.until ? "STALE · UNKNOWN" : view.text}</p>
+    </details>
   );
 }

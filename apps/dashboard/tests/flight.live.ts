@@ -541,3 +541,33 @@ test("history traverses two archived parts with the same clock", async ({
   await expect(section.locator("option:checked").first()).toContainText("卷 2");
   await expect(page.getByLabel("地面观测详情")).toContainText("11");
 });
+
+test("viewer exports an independent subtitle only within an accepted video anchor", async ({
+  page,
+}) => {
+  await enter(page);
+  await page
+    .getByRole("button", { name: "Flight Review", exact: true })
+    .click();
+  const panel = page.locator(".flight-media");
+  await panel.locator("select").first().selectOption({ index: 1 });
+  await panel.getByText("设置录像时间锚点").click();
+  await panel.locator('[name="media"]').fill("2");
+  await panel.locator('[name="primary"]').fill("2");
+  await panel.locator('[name="radius"]').fill("1");
+  await panel.locator('[name="proof"]').fill("test reference");
+  await panel.locator('[name="error"]').fill("9");
+  await panel.getByRole("button", { name: "应用录像锚点" }).click();
+  const captions = panel.getByText("时间锚点字幕 VTT");
+  await expect(captions).toHaveCount(0);
+  await panel.locator('[name="error"]').fill("0.1");
+  await panel.getByRole("button", { name: "应用录像锚点" }).click();
+  await expect(captions).toBeVisible();
+  expect(decodeURIComponent((await captions.getAttribute("href"))!)).toContain(
+    "00:00:01.000 --> 00:00:03.000",
+  );
+  await expect(panel.getByText(/播放头在录像有效区间外/)).toBeVisible();
+  await page.getByLabel("跳转秒数").fill("2");
+  await page.getByRole("button", { name: "跳转", exact: true }).click();
+  await expect(panel.getByText(/随时间轴播放/)).toBeVisible();
+});

@@ -448,7 +448,8 @@ export function FlightReview({
       : (videoAnchor?.offset ?? null);
   const videoAllowed =
     !videoAnchor ||
-    (videoAnchor.uncertainty <= (replay?.master.time_limit_s ?? 1) &&
+    ((!series || !!active) &&
+      videoAnchor.uncertainty <= (replay?.master.time_limit_s ?? 1) &&
       Math.abs(cursor - videoAnchor.offset - videoAnchor.media_s) <=
         videoAnchor.radius);
   const logs = archives.data?.logs ?? [];
@@ -492,6 +493,12 @@ export function FlightReview({
     if (
       !selectedVideo ||
       media_s > selectedVideo.end_s ||
+      [
+        media_s,
+        Number(form.get("primary")),
+        Number(form.get("radius")),
+        Number(form.get("error")),
+      ].some((v) => !Number.isFinite(v)) ||
       !String(form.get("proof")).trim()
     ) {
       setVideoAnchor(undefined);

@@ -1,5 +1,11 @@
 # OpenFieldNet
 
+## Phase 7.7 地面试验监视与综合验收
+
+在独立开发目录依次运行 make demo 和 make review。Ground Test Monitor 可只读观察三个本地挂载的记录目录、独立服务采样和视频。Viewer OSD 可关闭。进入 Hardware Acceptance Center 核对证据，在 Flight Review 选择 Series 跨卷回放。
+
+[候选包和验证范围](docs/reviews/phase-07-7-review.md) · [三台树莓派](docs/deployment/phase-07-7-hardware-acceptance.zh-CN.md) · [USB 摄像头](docs/deployment/phase-07-7-camera.zh-CN.md)
+
 ## Phase 7.6 只读记录与历史分析
 
 从[三板记录手册](docs/deployment/phase-07-6-data-recorder.zh-CN.md)开始，了解如何封存原件、分卷导入和查看各自的时钟。另见[固定台架授时](docs/deployment/time-reference-bench.zh-CN.md)、[Windows 历史复核](docs/deployment/phase-07-6-windows-review.zh-CN.md)和[研发报告](docs/reviews/phase-07-6-review.md)。

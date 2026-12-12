@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 7.7
+
+- Scheduled recorder samples by monotonic deadline. Retained immutable volumes, missed slots, clock evidence and capture diagnostics.
+- Added Ground Test Monitor, browser-only OSD, independent desktop media input and a hardware evidence manifest.
+- Connected series playback, raw sample statistics, scoped exports and segmented media sidecars to Flight Review.
+- Packaged the bench instructions and added native recorder and browser regression checks.
+
 ## Phase 7.6
 
 - Added a private Linux recorder with interrupted-session checks, sealed originals and offline verification in both native candidate bundles.
