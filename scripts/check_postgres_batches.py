@@ -5,7 +5,9 @@ import os
 import platform
 import resource
 from datetime import UTC, datetime, timedelta
-from time import perf_counter, sleep
+from math import ceil
+from threading import Condition
+from time import perf_counter, process_time, sleep
 from uuid import uuid4
 
 from ofn_center.edge_history import EdgeArchive, records
@@ -77,6 +79,103 @@ def snapshot_archive(engine, node: str) -> dict:
     return {"records": count, "archive_relation_bytes": size, "postgres_version": server}
 
 
+def sustained_archive(engine, seconds: int) -> dict:
+    """Record durable acknowledgement times for a paced, bounded synthetic workload."""
+    if not 1 <= seconds <= 600:
+        raise ValueError("sustained duration must be in 1..600 seconds")
+    condition = Condition()
+    pending: dict[str, float] = {}
+    delays: list[float] = []
+    node = "phase075-postgres-sustain"
+
+    class ObservedAcks(MockTransport):
+        def publish(self, destination, payload, qos=0):
+            with condition:
+                started = pending.pop(payload.decode(), None)
+                if started is not None:
+                    delays.append((perf_counter() - started) * 1000)
+                condition.notify()
+            return True
+
+    records.create(engine, checkfirst=True)
+    before = snapshot_archive(engine, node)
+    assert before["records"] == 0
+    observed = ObservedAcks()
+    observed.start([], lambda frame: None, lambda connected: None)
+    archive = EdgeArchive(engine, observed)
+    archive.start()
+    run_start, cpu = perf_counter(), process_time()
+    resource_samples = []
+    session = str(uuid4())
+    peak_queue = 0
+    offered = 0
+    try:
+        for tick in range(seconds):
+            sleep(max(0, run_start + tick - perf_counter()))
+            for index in range(32):
+                key = str(uuid4())
+                now = datetime.now(UTC)
+                record = {
+                    "id": key,
+                    "node_id": node,
+                    "session_id": session,
+                    "source": "MOCK",
+                    "kind": "observation",
+                    "at": now.isoformat(),
+                    "data": {
+                        "index": tick * 32 + index,
+                        "sensor": "synthetic",
+                        "evidence": "x" * 512,
+                    },
+                }
+                frame = Frame(topic(node, "record"), json.dumps(record).encode(), now)
+                with condition:
+                    pending[key] = perf_counter()
+                archive.offer(frame)
+                peak_queue = max(peak_queue, archive.inbox.qsize())
+                offered += 1
+            with condition:
+                condition.wait_for(lambda: not pending, timeout=2)
+                # Keep evidence bounded even when acknowledgements stop entirely.
+                pending.clear()
+            if tick % 30 == 29 or tick + 1 == seconds:
+                sample = snapshot_archive(engine, node)
+                resource_samples.append(
+                    sample
+                    | {
+                        "at_s": round(perf_counter() - run_start, 3),
+                        "cpu_seconds": round(process_time() - cpu, 3),
+                        "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+                    }
+                )
+        sleep(max(0, run_start + seconds - perf_counter()))
+    finally:
+        archive.stop()
+        observed.stop()
+    ordered = sorted(delays)
+    after = snapshot_archive(engine, node)
+    passed = offered == len(delays) == after["records"] == 32 * seconds
+    return {
+        "source": "SYNTHETIC_SOFTWARE_ONLY",
+        "execution": "PASS",
+        "acceptance": "PASS" if passed else "FAIL",
+        "duration_s": round(perf_counter() - run_start, 3),
+        "configured_observations_per_s": 32,
+        "offered": offered,
+        "confirmed": len(delays),
+        "observations_without_sampled_confirmation": offered - len(delays),
+        "queue_capacity": archive.inbox.maxsize,
+        "queue_depth_high_water_observed": peak_queue,
+        "before": before,
+        "after": after,
+        "resources": resource_samples,
+        "offer_to_post_commit_confirmation_ms": {
+            name: round(ordered[ceil(len(ordered) * fraction) - 1], 3) if ordered else None
+            for name, fraction in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99), ("max", 1.0))
+        },
+    }
+
+
 def archive_trial() -> None:
     # Only the dedicated, throwaway PostgreSQL service in the reliability job uses this path.
     engine = create_engine(
@@ -85,8 +184,12 @@ def archive_trial() -> None:
         connect_args={"options": "-c statement_timeout=800"},
     )
     stage = os.environ.get("OFN_POSTGRES_TRIAL", "load")
-    node = "phase07-postgres-lab"
-    if stage == "reopen":
+    seconds = int(os.environ.get("OFN_POSTGRES_SECONDS", "60"))
+    if stage == "sustain":
+        print(json.dumps(sustained_archive(engine, seconds)))
+        return
+    node = "phase075-postgres-sustain" if stage == "sustain-reopen" else "phase07-postgres-lab"
+    if stage in {"reopen", "sustain-reopen"}:
         limit = perf_counter() + 15
         while True:
             try:
@@ -96,7 +199,7 @@ def archive_trial() -> None:
                 if perf_counter() >= limit:
                     raise
                 sleep(0.25)
-        assert data["records"] == 1025
+        assert data["records"] == (32 * seconds if stage == "sustain-reopen" else 1025)
         print(json.dumps({"stage": stage, "post_restart": data}))
         return
 

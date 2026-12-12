@@ -384,6 +384,7 @@ export function FlightReview({
   const communication = useArchive<{ runs: { scenario: string }[] }>(
     api + "/communication",
   );
+  const bench = useArchive<{ experiments: string[] }>(api + "/physical-bench");
   const [source, setSource] = useState(initialSource);
   const [device, setDevice] = useState("sim-01");
   const [compare, setCompare] = useState<string[]>([]);
@@ -683,6 +684,9 @@ export function FlightReview({
                 <option key={scenario} value={"comm:" + scenario}>
                   通信实验 · {scenario}
                 </option>
+              ))}
+              {bench.data?.experiments.map((id) => (
+                <option key={id} value={"bench:" + id}>台架实验 · {id}</option>
               ))}
               {!!experiments.data?.experiments.length && (
                 <optgroup label="归档实验">

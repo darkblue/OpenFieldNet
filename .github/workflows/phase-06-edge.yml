@@ -11,9 +11,15 @@ on:
       - '.github/workflows/phase-06-edge.yml'
       - 'packages/edge/**'
       - 'packages/mavlink/**'
+      - 'packages/protocol/src/ofn_protocol/bench.py'
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
       - 'scripts/edge_*'
+      - 'scripts/phase75_bench.py'
+      - 'scripts/check_phase75_bench.py'
+      - 'scripts/phase74_lan.py'
+      - 'configs/bench/**'
+      - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
       - 'deployments/systemd/ofn-edge*.service'
       - 'tests/integration/test_edge*'
       - 'uv.lock'
@@ -107,7 +113,7 @@ jobs:
           sh scripts/edge_bundle.sh "$bundle"
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
-            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.2" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.5" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           installer="$bundle/scripts/edge_install.py"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$bundle" --features zenoh
           "$dest/offline/current/bin/python" -I -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
@@ -115,7 +121,7 @@ jobs:
           test "$("$program" --version)" = 0.1.0
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
-          python3 -B "$installer" manifest --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
+          python3 -B "$installer" manifest --stage 7.5 --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
@@ -130,7 +136,14 @@ jobs:
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --level 3 --pid edge="$candidate_pid"             --storage "$dest/state/robot" --config "$dest/edge.toml" --program "$program" --bundle "$bundle"             --output "$dest/candidate-cloud.jsonl" --interval 0.5 --smoke-seconds 2
           tail -1 "$dest/candidate-cloud.jsonl" | jq -e             '.status == "NOT_RUN" and .workload.local_runtime_observed and (.workload.phase52_station_agent_observed | not) and .checks.installed_provenance.status == "PASS" and .databases_final.runtime.integrity == "PASS"'
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --bundle "$bundle" --config "$dest/edge.toml"             --import-report "$dest/candidate-cloud.jsonl" --attachment markdown="$dest/candidate-cloud.md"             --output "$dest/candidate-import.json"
-          jq -e '.status == "NOT_RUN" and .package.stage == "7.2"' "$dest/candidate-import.json"
+          jq -e '.status == "NOT_RUN" and .package.stage == "7.5"' "$dest/candidate-import.json"
+      - name: Verify three bundled bench roles and application evidence on isolated loopback
+        if: matrix.platform == 'amd64'
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          uv run --locked --all-packages python scripts/check_phase75_bench.py \
+            --python "$dest/offline/current/bin/python" --bundle "$dest/pi-amd64" \
+            --output "$dest/phase75-loopback.json"
       - name: Build and run both thin deployment images
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
@@ -156,4 +169,5 @@ jobs:
             ${{ runner.temp }}/ofn-edge/candidate-cloud.jsonl
             ${{ runner.temp }}/ofn-edge/candidate-cloud.md
             ${{ runner.temp }}/ofn-edge/candidate-import.json
+            ${{ runner.temp }}/ofn-edge/phase75-loopback.json
             ${{ runner.temp }}/ofn-edge/pi-${{ matrix.platform }}/

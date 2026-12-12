@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ReplayMap } from "./FlightReview";
 import { Plot, useArchive } from "./OfflineReview";
+import { PhysicalBench } from "./PhysicalBench";
 
 export const communicationPages = [
   "Command Consistency Lab",
@@ -618,14 +619,17 @@ function LatencyEvidence({
 export function CommunicationLabs({
   page,
   openReplay,
+  operator,
 }: {
   page: string;
+  operator: boolean;
   openReplay: (key: string) => void;
 }) {
   const archive = useArchive<CommunicationReport>(
     "/api/v1/review/communication",
   );
   const [choice, setChoice] = useState("");
+  const [physical, setPhysical] = useState(false);
   const data = archive.data;
   const fallback = page === "Coverage Lab" ? "outages" : "multipath";
   const available = (data?.runs ?? []).filter(
@@ -637,8 +641,18 @@ export function CommunicationLabs({
   return (
     <section className="panel research comm-lab" aria-label={page}>
       <h2>{page}</h2>
-      {archive.error && <p role="alert">无法读取实验报告。</p>}
-      {run && data && (
+      {page === "Communication Quality" && (
+        <label>
+          证据视图{" "}
+          <select value={physical ? "bench" : "software"} onChange={(event) => setPhysical(event.target.value === "bench")}>
+            <option value="software">合成软件实验</option>
+            <option value="bench">台架报告</option>
+          </select>
+        </label>
+      )}
+      {physical && <PhysicalBench operator={operator} openReplay={openReplay} />}
+      {!physical && archive.error && <p role="alert">无法读取实验报告。</p>}
+      {!physical && run && data && (
         <>
           <p>
             合成软件实验 · {data.environment.platform} · Python{" "}

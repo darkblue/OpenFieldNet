@@ -203,7 +203,7 @@ function App() {
         )}
         {snapshot && page === "Protocol Lab" && <ProtocolLab />}
         {snapshot && communicationPages.some((name) => name === page) && (
-          <CommunicationLabs key={page} page={page} openReplay={(key) => {
+          <CommunicationLabs key={page} page={page} operator={!!snapshot.operator} openReplay={(key) => {
             setReplaySource(key);
             setPage("Flight Review");
           }} />

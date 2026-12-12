@@ -20,7 +20,7 @@ from ofn_mavlink.logs import MAX_BYTES, Format
 from ofn_mavlink.registration import FrameName, SceneReference, coordinates, model_direction_enu
 from pydantic import BaseModel, ConfigDict
 
-from . import communication_archive, recorded_media
+from . import communication_archive, physical_bench, recorded_media
 from .flight_replay import (
     DEMO_ID,
     FlightSelection,
@@ -79,7 +79,13 @@ def save(
     folder = directory / str(identifier)
     with ARCHIVE_LOCK:
         directory.mkdir(parents=True, exist_ok=True)
-        if sum(path.is_dir() and path.name != "media" for path in directory.iterdir()) >= MAX_FILES:
+        if (
+            sum(
+                path.is_dir() and path.name not in {"media", "bench"}
+                for path in directory.iterdir()
+            )
+            >= MAX_FILES
+        ):
             raise HTTPException(409, "review_archive_quota")
         folder.mkdir()
     original = folder / "original"
@@ -149,6 +155,7 @@ def routes(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1/review")
     router.include_router(recorded_media.routes(require, operator, lambda: root() / "media"))
+    router.include_router(physical_bench.routes(require, operator, lambda: root() / "bench"))
 
     @router.get("/communication")
     def communication(request: Request):
@@ -167,6 +174,13 @@ def routes(
             recording = data["recording"]
         elif source.startswith("comm:"):
             tracks = communication_archive.scenario_tracks(source.removeprefix("comm:"))
+            recording = None
+        elif source.startswith("bench:"):
+            try:
+                identifier = UUID(source.removeprefix("bench:"))
+            except ValueError as exc:
+                raise HTTPException(422, "invalid_bench_experiment") from exc
+            tracks = physical_bench.tracks(root() / "bench", identifier)
             recording = None
         elif source == "center":
             master["timestamp_basis"] = "utc"

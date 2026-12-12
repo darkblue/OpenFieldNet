@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 7.5
+
+Phase 7.5 adds a three-role integrated bench, native offline bundle tooling, immutable communication evidence import, offline review, and machine-readable MQTT workload gates.
+
 ## 0.1 development · simulation operations
 
 Added target-scoped operator sessions, a virtual patrol console, four synthetic fault drills and durable request/receipt audit. Automatic safe holds survive reconnects. Database migration 0002 is additive.
