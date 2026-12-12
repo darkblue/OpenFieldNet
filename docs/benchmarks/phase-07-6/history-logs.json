@@ -1,0 +1,61 @@
+{
+  "python": "3.12.14",
+  "logs": [
+    {
+      "file": "00000001.BIN",
+      "bytes": 487424,
+      "sha256": "96ad1980c9dc24fd337d4311841cbcd10a5afe4c0bf5c3ac346d91a864a59717",
+      "format": "dataflash",
+      "timestamp_basis": "flight_boot",
+      "firmware": "ArduCopter V4.6.3 (3fc7011a)",
+      "status": "parsed",
+      "required_topics": {
+        "ATT": 75,
+        "IMU": 374
+      },
+      "topic_count": 53,
+      "ground_review": {
+        "MSG/0": 17,
+        "MODE/0": 1,
+        "ERR/0": 1,
+        "ATT/0": 75,
+        "RCIN/0": 75,
+        "EV/0": 1,
+        "GPS/0": 1
+      },
+      "flight_review": {
+        "mode": "REPLAY",
+        "start_s": 2.454851,
+        "end_s": 9.956849,
+        "points": 325
+      }
+    },
+    {
+      "file": "px4-reclocked.tlog",
+      "bytes": 2923,
+      "sha256": "ff54f5e4f7db6fa92dc9c338bf6561a3365513b9c43d6e75c9bec45d6f8c23f7",
+      "format": "tlog",
+      "timestamp_basis": "receiver_utc_unverified",
+      "firmware": null,
+      "status": "parsed",
+      "required_topics": {
+        "ATTITUDE": 8,
+        "HEARTBEAT": 1
+      },
+      "topic_count": 8,
+      "ground_review": {
+        "GPS_RAW_INT/0": 4,
+        "HEARTBEAT/0": 1,
+        "SYS_STATUS/0": 1,
+        "VFR_HUD/0": 2,
+        "ATTITUDE/0": 8
+      },
+      "flight_review": {
+        "mode": "REPLAY",
+        "start_s": 1767225600.0,
+        "end_s": 1767225605.8999999,
+        "points": 60
+      }
+    }
+  ]
+}

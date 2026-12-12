@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import resource
 import sqlite3
 import time
@@ -10,12 +11,14 @@ from contextlib import closing
 from datetime import UTC, datetime
 from http.client import HTTPException, HTTPSConnection
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from threading import Event
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from . import gnss, media, package_version, uvc
+from .clock import observe as clock_sample
 from .config import Config
 from .diagnostic_probe import DiagnosticProbe, utc_now
 from .hardware import provider_for, resources
@@ -78,6 +81,13 @@ class Runtime:
             deadline=1,
             start=self.hardware.start,
             close=self.hardware.close,
+            log=self.log,
+        )
+        self.clock_probe = DiagnosticProbe(
+            "clock",
+            self.read_clock,
+            interval=60,
+            deadline=3,
             log=self.log,
         )
         self.center_probe = DiagnosticProbe(
@@ -155,6 +165,17 @@ class Runtime:
                 self.sync.stop()
             finally:
                 self.history_journal.close()
+
+    def read_clock(self):
+        method = os.getenv("OFN_CLOCK_DIAGNOSTIC", "local")
+        if method not in {"system", "chrony", "ptp", "local"}:
+            return {"state": "NOT_AVAILABLE"}
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        sample = clock_sample(self.id.node_id, boot, method)
+        return {
+            "state": "NOT_AVAILABLE" if sample["state"] == "UNAVAILABLE" else "AVAILABLE",
+            "value": sample,
+        }
 
     def observe_hardware(self) -> dict[str, Any]:
         value = self.hardware.sample()
@@ -313,6 +334,7 @@ class Runtime:
             "hardware": observed,
             "resources": self.disk,
             "media": media_status,
+            "clock_evidence": self.clock_probe.view(),
             "camera_capabilities": self.camera_probe.view(),
             "navigation": navigation,
             "storage": self.storage_state,
@@ -383,6 +405,7 @@ class Runtime:
             self.media_probe,
             self.integrity_probe,
             self.camera_probe,
+            self.clock_probe,
         ]
         if self.history_probe:
             probes.append(self.history_probe)

@@ -43,6 +43,7 @@ type Track = {
   aligned_end_s: number | null;
   uncertainty_s: number | null;
   anchor_provenance: string | null;
+  low_confidence?: boolean;
   sampled: boolean;
   source_count: number;
   rows: Sample[];
@@ -61,7 +62,7 @@ type Recording = {
 };
 type Replay = {
   mode: "REPLAY";
-  master: { log_id: string; timestamp_basis: string };
+  master: { log_id: string; timestamp_basis: string; time_limit_s?: number };
   reference_start_s: number | null;
   start_s: number | null;
   end_s: number | null;
@@ -416,8 +417,9 @@ export function FlightReview({
       : (videoAnchor?.offset ?? null);
   const videoAllowed =
     !videoAnchor ||
-    Math.abs(cursor - videoAnchor.offset - videoAnchor.media_s) <=
-      videoAnchor.radius;
+    (videoAnchor.uncertainty <= (replay?.master.time_limit_s ?? Infinity) &&
+      Math.abs(cursor - videoAnchor.offset - videoAnchor.media_s) <=
+        videoAnchor.radius);
   const logs = archives.data?.logs ?? [];
 
   function chooseSource(value: string) {
@@ -926,7 +928,10 @@ export function FlightReview({
           {videoAnchor && (
             <p>
               人工锚点 · ± {videoAnchor.uncertainty} s ·{" "}
-              {videoAnchor.provenance}
+              {videoAnchor.provenance}{" "}
+              {videoAnchor.uncertainty >
+                (replay?.master.time_limit_s ?? Infinity) &&
+                " · 误差超限，未同步"}
             </p>
           )}
           {operator && archives.data?.enabled && (
@@ -1115,6 +1120,14 @@ export function FlightReview({
                   track.anchor_provenance
                 : ""}
             </p>
+            {track.low_confidence && <p>锚点误差超限，未同步</p>}
+            {track.kind === "ground" && (
+              <p>
+                本卷使用独立原始时钟。UTC 锚点、误差和时钟变化见 Clock Quality
+                与原始观测。
+              </p>
+            )}
+            {!track.anchor_provenance && <p>跨源误差未知</p>}
             {track.sampled && (
               <p>按时间降采样。完整解析窗口可在 Log Review 中分段读取。</p>
             )}

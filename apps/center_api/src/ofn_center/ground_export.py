@@ -20,7 +20,13 @@ def table(rows: list[dict]) -> bytes:
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=list(dict.fromkeys(key for r in rows for key in r)))
     writer.writeheader()
-    writer.writerows(rows)
+
+    def safe(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    writer.writerows({k: safe(v) for k, v in row.items()} for row in rows)
     return output.getvalue().encode("utf-8-sig")
 
 
@@ -104,6 +110,13 @@ def summary_rows(meta: dict, analysis: dict) -> list[dict]:
     identity = {
         name: meta.get(name)
         for name in (
+            "log_sha256",
+            "config_sha256",
+            "converter",
+            "series_id",
+            "part",
+            "epoch",
+            "topic",
             "kind",
             "evidence_scope",
             "basis",
@@ -143,6 +156,53 @@ def export_files(
         if only:
             return files
     files["statistics.json"] = encoded({k: v for k, v in analysis.items() if k != "points"})
+    files["source-index.json"] = encoded(
+        {
+            k: meta.get(k)
+            for k in (
+                "log_sha256",
+                "config_sha256",
+                "converter",
+                "evidence_files",
+                "series_id",
+                "epoch",
+                "part",
+                "topic",
+                "original_session",
+            )
+        }
+    )
+    files["clock-evidence.json"] = encoded(
+        [
+            {
+                k: p.get(k)
+                for k in (
+                    "t",
+                    "timestamp",
+                    "clock",
+                    "reference",
+                    "time_unix_usec",
+                    "time_boot_ms",
+                    "source_time_us",
+                    "time_gps_ms",
+                    "gps_week",
+                )
+            }
+            for p in points
+            if any(
+                p.get(k) is not None
+                for k in (
+                    "clock",
+                    "reference",
+                    "time_unix_usec",
+                    "time_boot_ms",
+                    "source_time_us",
+                    "time_gps_ms",
+                    "gps_week",
+                )
+            )
+        ]
+    )
     files["experiment.json"] = encoded(meta)
     files["hardware.json"] = encoded(
         {
@@ -165,7 +225,10 @@ def export_files(
     files["video-index.json"] = encoded(meta["videos"])
     files["export-metadata.json"] = encoded(
         {
-            "schema_version": 1,
+            "schema_version": 2,
+            "altitude_reference": meta["altitude_reference"],
+            "vertical_datum": meta["vertical_datum"],
+            "missing": "null or empty, never inferred as zero",
             "crs": "EPSG:4326",
             "basis": meta["basis"],
             "start": points[0]["t"],

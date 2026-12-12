@@ -402,6 +402,12 @@ test("ground trajectory, timeline, independent statistics and offline export", a
   await expect(ground.locator("tbody tr")).toHaveCount(2);
   await ground.getByLabel("比较指标").selectOption("receiver_rssi");
   await expect(ground.locator("tbody")).toContainText("dBm");
+  await expect(ground.getByLabel("receiver_rssi 独立趋势与分布")).toHaveCount(
+    2,
+  );
+  await ground.getByText("Clock Quality · 历史时钟证据").click();
+  await expect(ground.locator(".clock-node")).toHaveCount(2);
+  await expect(ground.locator(".clock-node").first()).toContainText("精度未知");
   await ground.locator("canvas[aria-label]").last().click();
   await expect(page.getByLabel("播放时间")).not.toContainText("31.00 /");
   const download = page.waitForEvent("download");

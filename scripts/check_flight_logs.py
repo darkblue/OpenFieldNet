@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from ofn_center.flight_replay import build, log_track
+from ofn_center.ground_analysis import analyze, from_log, topic_groups
 from ofn_mavlink.logs import Format, scan
 
 TOPICS: dict[Format, set[str]] = {
@@ -28,7 +29,16 @@ def inspect(path: Path, format: Format) -> dict:
     points = result.pop("points")
     assert any(point.seconds is not None for point in points)
     master = {key: result[key] for key in ("log_id", "timestamp_basis")}
-    source = log_track(result | {"points": [asdict(point) for point in points]}, True)
+    report = result | {"points": [asdict(point) for point in points]}
+    source = log_track(report, True)
+    groups = topic_groups(report)
+    assert len(groups) >= 2, (format, list(groups))
+    projected = {}
+    for (topic, epoch), records in groups.items():
+        run = from_log(report, uuid4(), topic, epoch)
+        assert len(run.observations) == len(records)
+        assert run.log_sha256 == before
+        projected[f"{topic}/{epoch}"] = analyze(run)["samples"]
     review = build(master, [source], [])
     assert review["mode"] == "REPLAY" and review["start_s"] is not None
     assert any(
@@ -46,6 +56,7 @@ def inspect(path: Path, format: Format) -> dict:
             name: by_topic[name]["sample_count"] for name in sorted(TOPICS[format])
         },
         "topic_count": len(by_topic),
+        "ground_review": projected,
         "flight_review": {
             "mode": review["mode"],
             "start_s": review["start_s"],

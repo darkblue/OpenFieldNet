@@ -1,0 +1,16 @@
+{
+  "format": "dataflash",
+  "file_hash": "96ad1980c9dc24fd337d4311841cbcd10a5afe4c0bf5c3ac346d91a864a59717",
+  "parsing_status": "parsed",
+  "issues": [],
+  "timestamp_basis": "flight_boot",
+  "topic_epoch_rows": {
+    "MSG:0": 17,
+    "MODE:0": 1,
+    "ERR:0": 1,
+    "ATT:0": 75,
+    "RCIN:0": 75,
+    "EV:0": 1,
+    "GPS:0": 1
+  }
+}

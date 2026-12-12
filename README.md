@@ -1,5 +1,11 @@
 # OpenFieldNet
 
+## Phase 7.6 · Read-only evidence and historical time
+
+Record a private Linux experiment, seal its original files, convert NMEA or JSONL into bounded volumes and inspect independent flight-log topics in Flight Review → Ground Test Review. Clock Quality exposes uncertainty and missing evidence. No input is dispatched to live equipment.
+
+[Recorder and three-Pi runbook](docs/deployment/phase-07-6-data-recorder.zh-CN.md) · [Clock experiments](docs/deployment/time-reference-bench.zh-CN.md) · [Architecture](docs/architecture/extended-history-archive.md) · [Validation and native packages](docs/reviews/phase-07-6-review.md)
+
 ## Phase 7.5 · Ground Test Review
 
 In an isolated development workspace run `make demo`, then `make review`. Sign in using the operator credential from `make operator`. Open Flight Review → Ground Test Review → 载入两组合成轨迹. Select an event or map point, compare the two sessions, then download the evidence ZIP. All ground data stays in offline Review.

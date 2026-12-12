@@ -112,8 +112,8 @@ class NmeaInput:
         }
 
 
-def gga(line: bytes) -> dict[str, Any] | None:
-    text = line.rstrip(b"\r").decode("ascii")
+def sentence(line: bytes) -> list[str]:
+    text = line.rstrip(b"\r\n").decode("ascii")
     frame, delimiter, checksum = text.partition("*")
     if (
         not frame.startswith("$")
@@ -129,6 +129,11 @@ def gga(line: bytes) -> dict[str, Any] | None:
     if actual != int(checksum, 16):
         raise ValueError("Bad sentence checksum")
     parts = frame[1:].split(",")
+    return parts
+
+
+def gga(line: bytes) -> dict[str, Any] | None:
+    parts = sentence(line)
     if len(parts[0]) != 5 or not parts[0].endswith("GGA"):
         return None
     if len(parts) != 15:

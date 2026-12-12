@@ -1,0 +1,108 @@
+{
+  "commit": "2fd0cef3f08ba71e4fd65f7066a15a2d3773a3e27bd1366e579f5042ea22291d",
+  "scope": "CLOUD_AUTOMATION_ONLY",
+  "source": "https://github.com/darkblue/OpenFieldNet/actions/runs/",
+  "cloud": {
+    "run": 48969131019,
+    "acceptance_job": 150615662741,
+    "pytest": 136,
+    "browser_default": 9,
+    "browser_flight": 9,
+    "postgres_job": 150615662728,
+    "postgres": [
+      {
+        "stage": "load",
+        "source": "MOCK",
+        "architecture": "x86_64",
+        "duration_s": 3.423,
+        "unique_write_s": 1.954,
+        "attempts_before_fault": 1056,
+        "confirmed_after_recovery": 1057,
+        "duplicates": 32,
+        "before": {
+          "records": 0,
+          "archive_relation_bytes": 24576,
+          "postgres_version": "17.12"
+        },
+        "after": {
+          "records": 1025,
+          "archive_relation_bytes": 1196032,
+          "postgres_version": "17.12"
+        },
+        "synthetic_commits_per_s": 523.9,
+        "queue_capacity": 128,
+        "queue_depth_high_water_observed": 32,
+        "peak_process_rss_bytes": 71946240,
+        "no_ack_during_failure": true,
+        "retry_confirmed": true,
+        "uncommitted_rollback": true
+      },
+      {
+        "stage": "reopen",
+        "post_restart": {
+          "records": 1025,
+          "archive_relation_bytes": 1196032,
+          "postgres_version": "17.12"
+        }
+      }
+    ]
+  },
+  "px4": {
+    "run": 48969130923,
+    "job": 150615662458,
+    "ulog": {
+      "event/0/0": 9,
+      "sensor_gps/0/0": 2,
+      "vehicle_attitude/0/0": 288,
+      "vehicle_gps_position/0/0": 20,
+      "vehicle_local_position/0/0": 293,
+      "vehicle_status/0/0": 6
+    },
+    "tlog": {
+      "VFR_HUD/0": 17,
+      "GPS_RAW_INT/0": 21,
+      "HEARTBEAT/0": 4,
+      "SYS_STATUS/0": 4,
+      "ATTITUDE/0": 59,
+      "GLOBAL_POSITION_INT/0": 3,
+      "ATTITUDE/1": 61,
+      "GLOBAL_POSITION_INT/1": 6
+    }
+  },
+  "ardupilot": {
+    "run": 48969130966,
+    "job": 150615663087,
+    "dataflash": {
+      "MSG/0": 15,
+      "MODE/0": 1,
+      "ERR/0": 1,
+      "ATT/0": 67,
+      "RCIN/0": 67,
+      "EV/0": 1
+    },
+    "tlog": {
+      "STATUSTEXT/0": 22,
+      "HEARTBEAT/0": 20,
+      "SYS_STATUS/0": 28,
+      "GPS_RAW_INT/0": 28,
+      "ATTITUDE/0": 27,
+      "GLOBAL_POSITION_INT/0": 20,
+      "ATTITUDE/1": 27,
+      "GLOBAL_POSITION_INT/1": 20
+    }
+  },
+  "edge": {
+    "run": 48969130967,
+    "signature": "UNSIGNED",
+    "arm64": {
+      "job": 150615662685,
+      "id": 16614851775,
+      "artifact_zip_sha256": "e8f37741828d97b5b0521c210dce606b409391f8461b65f6b4d68717df698f09"
+    },
+    "amd64": {
+      "job": 150615663027,
+      "id": 16614317874,
+      "artifact_zip_sha256": "41a27c600d78e8784d56d9916328ae4ce878fc0767e5be6a0c9109774a23f9a8"
+    }
+  }
+}

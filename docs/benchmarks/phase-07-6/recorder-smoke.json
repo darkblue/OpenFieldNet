@@ -1,0 +1,15 @@
+{
+  "source": "CLOUD_SOFTWARE_SMOKE",
+  "rows": 5,
+  "files": [
+    "camera.webm",
+    "events.jsonl",
+    "experiment.json",
+    "flight.tlog"
+  ],
+  "zip_matches_manifest": true,
+  "retry_detected": true,
+  "annotation": true,
+  "clock_export": true,
+  "export_zip_bytes": 10433
+}

@@ -235,6 +235,9 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
             None,
         )
         alignment = "reference" if reference else "unrelated"
+        low = anchor is not None and anchor.uncertainty_seconds > master.get(
+            "time_limit_s", float("inf")
+        )
         rows = []
         aligned_start, aligned_end = None, None
         for sample in source["rows"]:
@@ -242,7 +245,7 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
             output = None
             if reference:
                 output = seconds
-            elif seconds is not None and anchor is not None:
+            elif seconds is not None and anchor is not None and not low:
                 mapped = align(seconds, meta(source), master, anchor)
                 output = finite(mapped["seconds"])
                 if output is not None:
@@ -267,13 +270,14 @@ def build(master: dict, tracks: list[dict], anchors: list[Anchor]) -> dict:
                     if key not in {"rows", "local_clock"}
                 },
                 "alignment": alignment,
+                "low_confidence": low,
                 "aligned_start_s": aligned_start,
                 "aligned_end_s": aligned_end,
                 "uncertainty_s": anchor.uncertainty_seconds
-                if anchor and alignment == "anchored"
+                if anchor and (alignment == "anchored" or low)
                 else None,
                 "anchor_provenance": anchor.provenance
-                if anchor and alignment == "anchored"
+                if anchor and (alignment == "anchored" or low)
                 else None,
                 "rows": visible,
                 "sampled": len(rows) > len(visible),
