@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 7.5 ground mobility extension
+
+Added historical GroundRun imports, immutable SQLite sessions, GGA and LAN report conversion, optional plan reference files, segmented MapLibre review, per-session statistics and bounded geographical and diagnostic exports. Added two synthetic recordings, cloud benchmarks and a three-node field runbook. The live device and operation interfaces are unchanged.
+
 ## Phase 7.5
 
 Phase 7.5 adds a three-role integrated bench, native offline bundle tooling, immutable communication evidence import, offline review, and machine-readable MQTT workload gates.

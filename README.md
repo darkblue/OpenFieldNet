@@ -1,5 +1,11 @@
 # OpenFieldNet
 
+## Phase 7.5 · Ground Test Review
+
+In an isolated development workspace run `make demo`, then `make review`. Sign in using the operator credential from `make operator`. Open Flight Review → Ground Test Review → 载入两组合成轨迹. Select an event or map point, compare the two sessions, then download the evidence ZIP. All ground data stays in offline Review.
+
+[Ground trial runbook](docs/deployment/phase-07-5-ground-mobility-test.zh-CN.md) · [Export guide](docs/deployment/history-export.zh-CN.md) · [Results and limits](docs/reviews/phase-07-5-ground-review.md)
+
 ## Phase 7.5
 
 Phase 7.5 adds three-Pi bench roles, an authenticated evidence archive, and separate CI workload gates. See the [Chinese integrated bench runbook](docs/deployment/phase-07-5-integrated-bench.zh-CN.md) and [evidence design](docs/architecture/physical-bench-evidence.md).

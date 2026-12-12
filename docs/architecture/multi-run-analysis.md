@@ -1,0 +1,9 @@
+# Multi-run analysis
+
+Select one primary session in Flight Review. Search metadata with space-separated terms for experiment, date, source, environment, transport, firmware, build or receiver. Tick up to five independent comparison sessions. Every result retains its own identity, clock basis and units. Filtering the list does not silently discard selected evidence. Reference overlays do not align clocks or pool signals.
+
+Each row in the comparison table and multi-run CSV describes one session and one metric. For each metric with n valid numeric values among N observations, report arithmetic mean, ordinary median, min, max, population standard deviation and nearest-rank P5/P95 using rank ceil(p × n). Ratios are n/N and 1 − n/N. Zero is a valid reading. A missing value contributes no magnitude. No observations means no numeric statistic. Categories have counts by raw label. The position_valid statistic measures explicit booleans. The overview's position percentage uses all rows as denominator. Availability of a field is distinct from measured packet loss or receiver fix quality.
+
+Ground and air speed, C/N0, receiver RSSI, link quality and network RSSI use distinct keys. Unit and reference are session metadata. Split changes of model, source, receiver, frequency band, mounting height or calibration into separate sessions. No conversion of raw indices into dBm, no correction from HDOP to distance and no averaging of dB across devices. Arithmetic dBm summaries describe the recorded scale only. Network counters may be cumulative, so a mean of snapshots does not measure a reception rate. Use the original Phase 7.5 sender/receiver ledgers for missing-event counts.
+
+The ZIP describes one selected interval. Multi-run CSV describes entire selected sessions and contains the contributing experiment and session IDs. Time-range filters are inclusive in original seconds. Keep each original file separately for future recalculation.

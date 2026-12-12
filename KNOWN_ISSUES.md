@@ -1,5 +1,12 @@
 # Known issues
 
+## Phase 7.5 ground mobility extension
+
+- Ground Review is opt-in. Up to 32 immutable sessions, 20,000 observations or 8 MiB per upload and six sessions per comparison. Retained event boundaries can exceed the nominal 500-point overview. Large exports use process memory.
+- A log projection reads one supported geographical topic from the existing parser. It may be sampled. GGA lacks a date. Imported sessions do not infer cross-device clock mappings. Missing positions remain off-map.
+- Plan overlays cover simple global reference items. Actual KML, KMZ and GPX viewing in Mission Planner and QGroundControl and all vehicle observations remain unverified. See the [acceptance matrix](docs/reviews/phase-07-5-ground-review.md).
+- Retained files may contain precise locations. Review source text and remove private information before import or distribution. Automatic schema checks cannot identify every sensitive label.
+
 ## Phase 7.5
 
 Phase 7.5 physical LAN, 24/72-hour workloads, actual USB camera, Xbox 1708, and Mission Planner GUI remain pending the associated reports. The recorded TCP connection sample is a transport diagnostic. Protocol RTT, one-way latency, and physical network loss rate remain unknown.
