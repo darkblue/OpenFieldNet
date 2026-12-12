@@ -10,6 +10,10 @@ Basis = Literal[
     "simulation",
     "presentation",
     "utc",
+    "unix",
+    "gps",
+    "utc_time_of_day",
+    "center_receive",
     "monotonic",
     "unknown",
 ]

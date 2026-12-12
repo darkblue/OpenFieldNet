@@ -113,7 +113,7 @@ def verify(bundle: Path) -> dict:
     files = document["files"]
     if document["schema"] == 2:
         if (
-            document.get("stage") not in {"7.2", "7.5"}
+            document.get("stage") not in {"7.2", "7.5", "7.6"}
             or not BUILD_ID.fullmatch(document.get("build_id", ""))
             or not re.fullmatch(r"3\.12\.[0-9]+", document.get("build_python", ""))
         ):
@@ -504,7 +504,7 @@ def main() -> int:
     creating.add_argument("--bundle", type=Path, required=True)
     creating.add_argument("--commit", required=True)
     creating.add_argument("--build-id")
-    creating.add_argument("--stage", choices=("7.2", "7.5"), default="7.2")
+    creating.add_argument("--stage", choices=("7.2", "7.5", "7.6"), default="7.2")
     for action in ("rollback", "status", "uninstall"):
         commands.add_parser(action)
     args = cli.parse_args()

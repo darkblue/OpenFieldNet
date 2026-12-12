@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import AfterValidator, AwareDatetime, Field, model_validator
 
 from .bench import ID, SHA, Scope, StrictModel
+from .time_evidence import Basis, ClockEvidence, TimeAnchor
 
 Count = Annotated[int, Field(ge=0, le=9007199254740991)]
 
@@ -39,6 +40,28 @@ class Observation(StrictModel):
     lat: Number | None = Field(default=None, ge=-90, le=90)
     lon: Number | None = Field(default=None, ge=-180, le=180)
     valid: bool | None = None
+    quality: Literal["NO_FIX", "DEGRADED", "FIX_RECORDED", "INVALID", "UNKNOWN"] | None = None
+    raw_index: Count | None = None
+    checksum: Literal["OK", "INVALID", "UNKNOWN"] | None = None
+    receiver_date: str | None = Field(default=None, pattern=r"^\d{6}$")
+    clock: ClockEvidence | None = None
+    time_boot_ms: Count | None = None
+    time_unix_usec: Count | None = None
+    time_gps_ms: Count | None = None
+    gps_week: Count | None = None
+    source_time_us: Count | None = None
+    signal_id: PublicID | None = None
+    sigma_lat_m: Positive | None = None
+    sigma_lon_m: Positive | None = None
+    sigma_alt_m: Positive | None = None
+    pdop: Positive | None = None
+    rx_bytes: Count | None = None
+    tx_bytes: Count | None = None
+    peak_rss_kib: Count | None = None
+    serial_state: PublicID | None = None
+    camera_state: PublicID | None = None
+    disk_free_bytes: Count | None = None
+    state_code: PublicID | None = None
     altitude_m: Number | None = None
     ground_mps: Positive | None = None
     air_mps: Positive | None = None
@@ -76,7 +99,21 @@ class Observation(StrictModel):
     rss_bytes: Count | None = None
     temperature_c: Number | None = None
     storage_bytes: Count | None = None
-    event: Literal["STOP", "RESTART", "GAP", "VIDEO", "NOTE", "ALERT", "PHASE"] | None = None
+    event: (
+        Literal[
+            "STOP",
+            "RESTART",
+            "GAP",
+            "VIDEO",
+            "NOTE",
+            "ALERT",
+            "PHASE",
+            "CLOCK_CHANGE",
+            "MIDNIGHT",
+            "LEAP_SECOND",
+        ]
+        | None
+    ) = None
     note: Label | None = None
 
     @model_validator(mode="after")
@@ -88,10 +125,7 @@ class Observation(StrictModel):
         return self
 
 
-class Anchor(StrictModel):
-    t: Positive
-    utc: AwareDatetime
-    uncertainty_s: Positive
+class Anchor(TimeAnchor):
     source: Label
 
 
@@ -119,15 +153,30 @@ class GroundRun(StrictModel):
     observation_height_m: Positive | None = None
     started_at: AwareDatetime | None = None
     ended_at: AwareDatetime | None = None
-    basis: Literal[
-        "utc",
-        "simulation",
-        "monotonic",
-        "flight_boot",
-        "receiver_utc_unverified",
-        "utc_time_of_day",
-        "unknown",
-    ]
+    basis: Basis
+    evidence_files: dict[
+        Literal[
+            "nmea.txt",
+            "flight.bin",
+            "flight.ulg",
+            "flight.tlog",
+            "camera.webm",
+            "camera.mp4",
+            "bench.json",
+            "events.jsonl",
+            "experiment.json",
+        ],
+        SHA,
+    ] = Field(default_factory=dict)
+    series_id: UUID | None = None
+    part: int = Field(default=0, ge=0, lt=256)
+    epoch: Count = 0
+    converter: PublicID | None = None
+    config_sha256: SHA | None = None
+    topic: Label | None = None
+    boot_session: UUID | None = None
+    original_session: UUID | None = None
+    time_limit_s: Positive = 1
     clock_quality: PublicID = "UNKNOWN"
     anchors: list[Anchor] = Field(default_factory=list, max_length=8)
     altitude_reference: Literal["MSL", "AGL", "RELATIVE", "ELLIPSOID", "UNKNOWN"] = "UNKNOWN"
@@ -167,7 +216,7 @@ class GroundRun(StrictModel):
             "SYNTHETIC_SOFTWARE_ONLY",
         ):
             raise ValueError("inconsistent synthetic provenance")
-        if self.basis == "utc" and self.observations[-1].t > 253402300799:
+        if self.basis in {"utc", "unix"} and self.observations[-1].t > 253402300799:
             raise ValueError("invalid utc")
         if self.started_at and self.ended_at and self.started_at > self.ended_at:
             raise ValueError("negative duration")
