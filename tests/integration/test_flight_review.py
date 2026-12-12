@@ -230,6 +230,16 @@ def test_import_original_sih_frames_with_synthetic_receiver_clock(workbench):
     reply = http.post("/api/v1/review/flight", json={"source": log["log_id"]}).json()
     track = reply["tracks"][0]
     assert reply["mode"] == "REPLAY" and track["basis"] == "receiver_utc_unverified"
+    key = log["log_id"]
+    url = "/api/v1/review/ground"
+    assert http.post(url + "/logs/" + key).is_success
+    converted = http.get(url + "/" + key).json()
+    assert converted["meta"]["log_sha256"] == sha256(fixture).hexdigest()
+    assert converted["samples"] == 4 and converted["points"][0]["satellites_visible"] == 10
+    assert (
+        converted["points"][0]["hdop"] == 0.7
+        and converted["points"][0]["horizontal_accuracy_m"] == 0.9
+    )
     assert track["source_count"] == 60
     assert any(item["pose"].get("roll_deg") is not None for item in track["rows"])
 
@@ -321,3 +331,59 @@ def test_communication_report_is_authenticated_and_replay_is_read_only(workbench
     assert http.post(report_url, json=first).status_code == 405
     assert http.get("/api/v1/state").json()["devices"] == live
     assert lab.controller.clock_s == clock
+
+
+def test_ground_review_is_offline_and_requires_operator(workbench):
+    http, _ = workbench
+    url = "/api/v1/review/ground"
+    assert http.get(url).status_code == 401
+    http.post("/api/v1/session", json={"token": "isolated-fixture-viewer"})
+    assert http.post(url + "/examples").status_code == 403
+    http.post("/api/v1/session", json={"token": "isolated-fixture-operator"})
+    before = http.get("/api/v1/state").json()["devices"]
+    sessions = http.post(url + "/examples").json()
+    assert len(sessions) == 2 and all(not s["duplicate"] for s in sessions)
+    assert all(s["duplicate"] for s in http.post(url + "/examples").json())
+    key = sessions[0]["session"]
+    source = "ground:" + key
+    result = http.post("/api/v1/review/flight", json={"source": source}).json()
+    assert result["mode"] == "REPLAY" and result["end_s"] == 80
+    assert result["tracks"][0]["rows"][31]["fields"]["valid"] is False
+    path = url + "/" + key
+    assert http.get(path + "/export/mission.plan").status_code == 404
+    assert http.get(path + "/export/coverage.geojson").status_code == 404
+    assert http.get(path + "/export/experiment.json?start=1000").status_code == 422
+    wpl = b"QGC WPL 110\n0 1 3 16 0 0 0 0 1 2 3 1\n"
+    assert http.post(path + "/plan", content=wpl).json()["sha256"] == sha256(wpl).hexdigest()
+    assert http.post(path + "/plan", content=wpl + b"\n").status_code == 409
+    assert (
+        http.get(path).json()["plan"]["references"][0]["position"]["altitude_datum"] == "RELATIVE"
+    )
+    assert http.get("/api/v1/state").json()["devices"] == before
+
+
+def test_ground_unknown_clock_and_indexed_page(workbench):
+    http, _ = workbench
+    http.post("/api/v1/session", json={"token": "isolated-fixture-operator"})
+    url = "/api/v1/review/ground"
+    doc = json.loads(Path("fixtures/flight-review/ground-a.json").read_bytes())
+    doc.update(
+        basis="unknown",
+        observations=[{"t": i, "valid": True, "lon": 0, "lat": 0} for i in range(2100)],
+    )
+    doc["observations"][1101] = {"t": 1101, "event": "ALERT", "valid": False}
+    assert http.post(url, json=doc).is_success
+    path = url + "/" + doc["session"]
+    data = http.get(path).json()
+    points = data["points"]
+    assert data["samples"] == 2100 and len(points) < 500
+    assert {1100, 1101, 1102} <= {p["i"] for p in points}
+    page = http.get(path + "/samples?start=1100&offset=1&limit=2").json()
+    assert [row["t"] for row in page["rows"]] == [1101, 1102]
+    assert http.get(path + "/samples?limit=501").status_code == 422
+    result = http.post("/api/v1/review/flight", json={"source": "ground:" + doc["session"]}).json()
+    assert result["start_s"] is None and result["tracks"][0]["alignment"] == "unrelated"
+    doc["source"] = "different"
+    assert http.post(url, json=doc).status_code == 409
+    assert http.post(url, json=doc | {"private_key": "secret"}).status_code == 422
+    assert http.post(url, json=doc | {"observations": [{"t": 2}, {"t": 1}]}).status_code == 422

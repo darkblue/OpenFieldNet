@@ -20,7 +20,7 @@ from ofn_mavlink.logs import MAX_BYTES, Format
 from ofn_mavlink.registration import FrameName, SceneReference, coordinates, model_direction_enu
 from pydantic import BaseModel, ConfigDict
 
-from . import communication_archive, physical_bench, recorded_media
+from . import communication_archive, ground, physical_bench, recorded_media
 from .flight_replay import (
     DEMO_ID,
     FlightSelection,
@@ -81,7 +81,7 @@ def save(
         directory.mkdir(parents=True, exist_ok=True)
         if (
             sum(
-                path.is_dir() and path.name not in {"media", "bench"}
+                path.is_dir() and path.name not in {"media", "bench", "ground"}
                 for path in directory.iterdir()
             )
             >= MAX_FILES
@@ -157,6 +157,8 @@ def routes(
     router.include_router(recorded_media.routes(require, operator, lambda: root() / "media"))
     router.include_router(physical_bench.routes(require, operator, lambda: root() / "bench"))
 
+    router.include_router(ground.routes(require, operator, lambda: root() / "ground", report_for))
+
     @router.get("/communication")
     def communication(request: Request):
         require(request)
@@ -172,6 +174,14 @@ def routes(
             data = demo()
             tracks = fixture_tracks(data)
             recording = data["recording"]
+        elif source.startswith("ground:"):
+            try:
+                session = UUID(source.removeprefix("ground:"))
+            except ValueError as exc:
+                raise HTTPException(422, "invalid_ground_session") from exc
+            tracks = [ground.replay(root() / "ground", session)]
+            master["timestamp_basis"] = tracks[0]["basis"]
+            recording = None
         elif source.startswith("comm:"):
             tracks = communication_archive.scenario_tracks(source.removeprefix("comm:"))
             recording = None

@@ -350,3 +350,63 @@ test("standard mapping, two devices and calibration are scoped to the browser co
       .evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1),
   ).toBe(true);
 });
+
+test("ground trajectory, timeline, independent statistics and offline export", async ({
+  page,
+}) => {
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Flight Review", exact: true })
+    .click();
+  await page.getByText("Ground Test Review · 导入地面试验").click();
+  await page.getByRole("button", { name: "载入两组合成轨迹" }).click();
+  const ground = page.getByRole("region", {
+    name: "Ground Test Review",
+    exact: true,
+  });
+  await expect(ground).toContainText("SYNTHETIC_SOFTWARE_ONLY");
+  await expect(ground.locator(".ground-key i")).toHaveCSS(
+    "background-image",
+    /linear-gradient/,
+  );
+  await expect(ground.locator(".ground-tag").first()).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(
+    ground.locator('.ground-tag[data-seconds="18"]'),
+  ).toHaveAttribute("data-tone", "rgb(27,98,177)");
+  const canvas = ground.locator(".maplibregl-canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    const tag = (await ground
+      .locator('.ground-tag[data-seconds="9"]')
+      .boundingBox())!;
+    const box = (await canvas.boundingBox())!;
+    await canvas.click({
+      position: {
+        x: tag.x + tag.width / 2 - box.x,
+        y: tag.y + tag.height / 2 + 17 - box.y,
+      },
+      timeout: 1500,
+    });
+    await expect(page.getByLabel("播放时间")).toContainText("9.00 / 80.00", {
+      timeout: 750,
+    });
+  }).toPass({ timeout: 12000 });
+  await ground.getByLabel("轨迹着色").selectOption("altitude_m");
+  await expect(ground.locator(".ground-key")).toContainText("Synthetic MSL");
+  await ground.getByRole("button", { name: /31 s · NO_POSITION/ }).click();
+  await expect(page.getByLabel("播放时间")).toContainText("31.00 / 80.00");
+  await expect(ground.getByLabel("地面观测详情")).toContainText("NO_POSITION");
+  await ground.getByLabel("对照 Virtual logger b").click();
+  await expect(ground.locator("tbody tr")).toHaveCount(2);
+  await ground.getByLabel("比较指标").selectOption("receiver_rssi");
+  await expect(ground.locator("tbody")).toContainText("dBm");
+  await ground.locator("canvas[aria-label]").last().click();
+  await expect(page.getByLabel("播放时间")).not.toContainText("31.00 /");
+  const download = page.waitForEvent("download");
+  await ground.getByText("trajectory.geojson", { exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("trajectory.geojson");
+  await ground.getByLabel("对照 Virtual logger b").uncheck();
+  await expect(ground.locator("tbody tr")).toHaveCount(1);
+});

@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
+import { GroundReview, GroundImport, GroundMeta } from "./GroundReview";
+import { ReplayMap } from "./ReplayMap";
+export { ReplayMap } from "./ReplayMap";
 import { Meta, Plot, useArchive } from "./OfflineReview";
 import { recordedSample } from "./controller";
 import { ControllerTrace } from "./ControllerTrace";
@@ -117,170 +119,6 @@ function timeLabel(seconds: number | null, basis?: string) {
   return seconds.toFixed(2) + " s";
 }
 
-export function ReplayMap({
-  path,
-  current,
-  markers,
-  label = "历史二维轨迹",
-}: {
-  path: Coordinate[];
-  current?: Geo | null;
-  markers?: { position: Coordinate; status: string }[];
-  label?: string;
-}) {
-  const container = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map>(null);
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!container.current) return;
-    try {
-      const instance = new maplibregl.Map({
-        container: container.current,
-        center: [0, 0],
-        zoom: 12,
-        attributionControl: false,
-        style: {
-          version: 8,
-          sources: {
-            route: {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: [] },
-            },
-            evidence: {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: [] },
-            },
-            aircraft: {
-              type: "geojson",
-              data: { type: "FeatureCollection", features: [] },
-            },
-          },
-          layers: [
-            {
-              id: "ground",
-              type: "background",
-              paint: { "background-color": "#e5ece8" },
-            },
-            {
-              id: "route",
-              type: "line",
-              source: "route",
-              paint: { "line-color": "#36786f", "line-width": 3 },
-            },
-            {
-              id: "evidence",
-              type: "circle",
-              source: "evidence",
-              paint: {
-                "circle-color": [
-                  "match",
-                  ["get", "status"],
-                  "COVERED",
-                  "#2c7565",
-                  "DEGRADED",
-                  "#b17b27",
-                  "OUTAGE",
-                  "#ab493b",
-                  "#788782",
-                ],
-                "circle-radius": 8,
-                "circle-stroke-width": 2,
-                "circle-stroke-color": "#fff",
-              },
-            },
-            {
-              id: "aircraft",
-              type: "circle",
-              source: "aircraft",
-              paint: {
-                "circle-color": "#bf643e",
-                "circle-radius": 7,
-                "circle-stroke-width": 2,
-                "circle-stroke-color": "#fff",
-              },
-            },
-          ],
-        },
-      });
-      instance.addControl(
-        new maplibregl.NavigationControl({ showCompass: false }),
-        "top-right",
-      );
-      instance.addControl(new maplibregl.ScaleControl(), "bottom-left");
-      map.current = instance;
-      instance.once("load", () => setReady(true));
-      const observer = new ResizeObserver(() => instance.resize());
-      observer.observe(container.current);
-      return () => {
-        observer.disconnect();
-        map.current = null;
-        instance.remove();
-      };
-    } catch {
-      setFailed(true);
-    }
-  }, []);
-  useEffect(() => {
-    if (!ready || !map.current) return;
-    const instance = map.current;
-    const visible = markers?.map((marker) => marker.position) ?? path;
-    if (visible.length) {
-      const bounds = new maplibregl.LngLatBounds(visible[0], visible[0]);
-      visible.forEach((p) => bounds.extend(p));
-      instance.fitBounds(bounds, { padding: 46, maxZoom: 16, duration: 0 });
-    }
-    (instance.getSource("route") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features:
-        path.length > 1
-          ? [
-              {
-                type: "Feature",
-                properties: {},
-                geometry: { type: "LineString", coordinates: path },
-              },
-            ]
-          : [],
-    });
-    (instance.getSource("evidence") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: (markers ?? []).map(({ position, status }) => ({
-        type: "Feature",
-        properties: { status },
-        geometry: { type: "Point", coordinates: position },
-      })),
-    });
-  }, [ready, path, markers]);
-  useEffect(() => {
-    if (!ready || !map.current) return;
-    (map.current.getSource("aircraft") as maplibregl.GeoJSONSource).setData({
-      type: "FeatureCollection",
-      features: current
-        ? [
-            {
-              type: "Feature",
-              properties: {},
-              geometry: {
-                type: "Point",
-                coordinates: [current.lon, current.lat],
-              },
-            },
-          ]
-        : [],
-    });
-  }, [ready, current]);
-  return (
-    <div className="flight-map" role="region" aria-label={label}>
-      <div ref={container} className="flight-map-surface" />
-      {failed && <p>地图渲染不可用，坐标和曲线仍可查看。</p>}
-      {!path.length && !markers?.length && !failed && (
-        <p>当前轨道没有可绘制的 WGS 84 位置。</p>
-      )}
-    </div>
-  );
-}
-
 function VideoPlayback({
   recording,
   offset,
@@ -385,7 +223,9 @@ export function FlightReview({
     api + "/communication",
   );
   const bench = useArchive<{ experiments: string[] }>(api + "/physical-bench");
+  const ground = useArchive<{ runs: GroundMeta[] }>(api + "/ground");
   const [source, setSource] = useState(initialSource);
+  const groundId = source.startsWith("ground:") ? source.slice(7) : "";
   const [device, setDevice] = useState("sim-01");
   const [compare, setCompare] = useState<string[]>([]);
   const [replay, setReplay] = useState<Replay>();
@@ -680,13 +520,20 @@ export function FlightReview({
             >
               <option value={demo}>合成回放样例</option>
               <option value="center">中心接收历史</option>
+              {ground.data?.runs.map((r) => (
+                <option key={r.session} value={"ground:" + r.session}>
+                  地面 · {r.hardware} · {r.session.slice(-6)}
+                </option>
+              ))}
               {communication.data?.runs.map(({ scenario }) => (
                 <option key={scenario} value={"comm:" + scenario}>
                   通信实验 · {scenario}
                 </option>
               ))}
               {bench.data?.experiments.map((id) => (
-                <option key={id} value={"bench:" + id}>台架实验 · {id}</option>
+                <option key={id} value={"bench:" + id}>
+                  台架实验 · {id}
+                </option>
               ))}
               {!!experiments.data?.experiments.length && (
                 <optgroup label="归档实验">
@@ -776,6 +623,15 @@ export function FlightReview({
             </button>
           ))}
         </div>
+        {operator && archives.data?.enabled && (
+          <GroundImport
+            logs={logs}
+            select={(id) => {
+              ground.reload();
+              chooseSource("ground:" + id);
+            }}
+          />
+        )}
         <div className="flight-controls">
           <button
             disabled={!hasClock || end === start}
@@ -914,63 +770,76 @@ export function FlightReview({
           </details>
         )}
       </div>
+      {groundId && (
+        <GroundReview
+          key={groundId}
+          id={groundId}
+          runs={ground.data?.runs ?? []}
+          select={(id) => chooseSource("ground:" + id)}
+          cursor={cursor}
+          seek={seek}
+          operator={operator}
+        />
+      )}
       <div className="flight-grid">
-        <section className="panel flight-spatial">
-          <div className="section-title">
-            <h3>历史轨迹</h3>
-            <span className="chip">WGS 84</span>
-          </div>
-          {visualTracks.length > 1 && (
-            <label>
-              轨迹来源{" "}
-              <select
-                value={trace?.key}
-                onChange={(e) => setTraceKey(e.target.value)}
-              >
-                {visualTracks.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <ReplayMap path={trajectory} current={current?.pose.position} />
-          {!traceAtCursor && <p>播放头超出该轨迹可同步区间。</p>}
-          <div className="flight-readouts">
-            <span>
-              位置{" "}
-              <strong>
-                {current?.pose.position
-                  ? [current.pose.position.lat, current.pose.position.lon]
-                      .map((n) => n.toFixed(5))
-                      .join(", ")
-                  : "未知"}
-              </strong>
-            </span>
-            <span>
-              姿态 R / P / Y{" "}
-              <strong>
-                {(["roll_deg", "pitch_deg", "yaw_deg"] as const)
-                  .map((key) => fieldsAt(key)?.toFixed(1) ?? "–")
-                  .join(" / ")}
-                °
-              </strong>
-            </span>
-            <span>
-              速度{" "}
-              <strong>{fieldsAt("speed_mps")?.toFixed(1) ?? "–"} m/s</strong>
-            </span>
-            <span>
-              位置样本{" "}
-              <strong>
-                {current
-                  ? timeLabel(current.original_seconds, trace?.basis)
-                  : "无"}
-              </strong>
-            </span>
-          </div>
-        </section>
+        {!groundId && (
+          <section className="panel flight-spatial">
+            <div className="section-title">
+              <h3>历史轨迹</h3>
+              <span className="chip">WGS 84</span>
+            </div>
+            {visualTracks.length > 1 && (
+              <label>
+                轨迹来源{" "}
+                <select
+                  value={trace?.key}
+                  onChange={(e) => setTraceKey(e.target.value)}
+                >
+                  {visualTracks.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <ReplayMap path={trajectory} current={current?.pose.position} />
+            {!traceAtCursor && <p>播放头超出该轨迹可同步区间。</p>}
+            <div className="flight-readouts">
+              <span>
+                位置{" "}
+                <strong>
+                  {current?.pose.position
+                    ? [current.pose.position.lat, current.pose.position.lon]
+                        .map((n) => n.toFixed(5))
+                        .join(", ")
+                    : "未知"}
+                </strong>
+              </span>
+              <span>
+                姿态 R / P / Y{" "}
+                <strong>
+                  {(["roll_deg", "pitch_deg", "yaw_deg"] as const)
+                    .map((key) => fieldsAt(key)?.toFixed(1) ?? "–")
+                    .join(" / ")}
+                  °
+                </strong>
+              </span>
+              <span>
+                速度{" "}
+                <strong>{fieldsAt("speed_mps")?.toFixed(1) ?? "–"} m/s</strong>
+              </span>
+              <span>
+                位置样本{" "}
+                <strong>
+                  {current
+                    ? timeLabel(current.original_seconds, trace?.basis)
+                    : "无"}
+                </strong>
+              </span>
+            </div>
+          </section>
+        )}
         <section className="panel flight-media">
           <div className="section-title">
             <h3>历史录像</h3>
@@ -1118,39 +987,41 @@ export function FlightReview({
             </details>
           )}
         </section>
-        <section className="panel flight-charts">
-          <h3>高度与速度</h3>
-          <div>
-            {height.length ? (
-              <Plot
-                points={height}
-                cursor={cursor - start}
-                label="离地高度 AGL m"
-              />
-            ) : altitude.length ? (
-              <Plot
-                points={altitude}
-                cursor={cursor - start}
-                label={
-                  "高度 m · " +
-                  (trace?.rows.find((row) => row.pose.position?.alt_m != null)
-                    ?.pose.position?.altitude_datum ?? "基准未知")
-                }
-              />
-            ) : (
-              <p>未记录高度。</p>
-            )}
-            {series("speed_mps").length ? (
-              <Plot
-                points={series("speed_mps")}
-                cursor={cursor - start}
-                label="速度 m/s"
-              />
-            ) : (
-              <p>未记录速度。</p>
-            )}
-          </div>
-        </section>
+        {!groundId && (
+          <section className="panel flight-charts">
+            <h3>高度与速度</h3>
+            <div>
+              {height.length ? (
+                <Plot
+                  points={height}
+                  cursor={cursor - start}
+                  label="离地高度 AGL m"
+                />
+              ) : altitude.length ? (
+                <Plot
+                  points={altitude}
+                  cursor={cursor - start}
+                  label={
+                    "高度 m · " +
+                    (trace?.rows.find((row) => row.pose.position?.alt_m != null)
+                      ?.pose.position?.altitude_datum ?? "基准未知")
+                  }
+                />
+              ) : (
+                <p>未记录高度。</p>
+              )}
+              {series("speed_mps").length ? (
+                <Plot
+                  points={series("speed_mps")}
+                  cursor={cursor - start}
+                  label="速度 m/s"
+                />
+              ) : (
+                <p>未记录速度。</p>
+              )}
+            </div>
+          </section>
+        )}
         <section className="panel flight-events">
           <h3>地面站与事件</h3>
           {topology.size > 0 && (
