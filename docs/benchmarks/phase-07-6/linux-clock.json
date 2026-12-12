@@ -1,0 +1,55 @@
+{
+  "scope": "CLOUD_LINUX_DIAGNOSTIC",
+  "boot_session": "pseudonymized",
+  "python": "3.12.14",
+  "observations": [
+    {
+      "clock_id": "linux-realtime",
+      "device_id": "cloud-linux",
+      "boot_session": "d49ae972-5812-45c8-9427-1a4214c1cd59",
+      "basis": "unix",
+      "time_source": "OS",
+      "method": "local",
+      "state": "UNKNOWN",
+      "resolution_s": 1e-09,
+      "uncertainty_s": null,
+      "measured_at": "2026-12-12T07:27:21.941537+00:00"
+    },
+    {
+      "clock_id": "linux-realtime",
+      "device_id": "cloud-linux",
+      "boot_session": "d49ae972-5812-45c8-9427-1a4214c1cd59",
+      "basis": "unix",
+      "time_source": "UNKNOWN",
+      "method": "system",
+      "state": "UNAVAILABLE",
+      "resolution_s": 1e-09,
+      "uncertainty_s": null,
+      "measured_at": "2026-12-12T07:27:21.941552+00:00"
+    },
+    {
+      "clock_id": "linux-realtime",
+      "device_id": "cloud-linux",
+      "boot_session": "d49ae972-5812-45c8-9427-1a4214c1cd59",
+      "basis": "unix",
+      "time_source": "UNKNOWN",
+      "method": "chrony",
+      "state": "UNAVAILABLE",
+      "resolution_s": 1e-09,
+      "uncertainty_s": null,
+      "measured_at": "2026-12-12T07:27:21.947594+00:00"
+    },
+    {
+      "clock_id": "linux-realtime",
+      "device_id": "cloud-linux",
+      "boot_session": "d49ae972-5812-45c8-9427-1a4214c1cd59",
+      "basis": "unix",
+      "time_source": "UNKNOWN",
+      "method": "ptp",
+      "state": "UNAVAILABLE",
+      "resolution_s": 1e-09,
+      "uncertainty_s": null,
+      "measured_at": "2026-12-12T07:27:21.948315+00:00"
+    }
+  ]
+}
