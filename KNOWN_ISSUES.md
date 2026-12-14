@@ -1,5 +1,9 @@
 # Known issues
 
+## Phase 7.8
+
+- No production signing key or authorized stable release. Offline health uses a disposable runtime. Maintenance never restarts live services. Protect experiments manually, verify real service health after restart and retain evidence. Interrupted downloads retry without resuming. External manifests and media require separate backup.
+
 ## Edge 0.7.7 candidate
 
 - UNSIGNED. Verify the trusted build run and artifact hashes. Legacy processes without inventory and snapshots collected before a switch cannot prove the current build. Restart and deployment remain manual. No physical upgrade has been verified.

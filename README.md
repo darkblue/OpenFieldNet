@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Edge 0.7.8 candidate
+
+[Release channels](docs/deployment/edge-release-management.zh-CN.md) · [Local update CLI](docs/deployment/edge-update-client.zh-CN.md) · [Report](docs/reviews/phase-07-8-review.md). Upgrades require local authorization. Board acceptance remains NOT_RUN.
+
 ## Edge release 0.7.7
 
 See [version management](docs/architecture/version-management.md) and the [upgrade and rollback guide](docs/deployment/edge-upgrade-rollback.zh-CN.md). Check ofn-edge --build-info locally and use the running service inventory separately.

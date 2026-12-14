@@ -1,3 +1,7 @@
+# Edge 0.7.8
+
+Use the [maintenance lifecycle](edge-update-lifecycle.md) and [publisher policy](software-supply-chain.md). The earlier receipt format below remains compatible.
+
 # Edge build identity · Phase 7.7
 
 At 6b5d97a Edge, Protocol, Transport and MAVLink all identified as 0.1.0. Schema 2 recorded commit, stage, build ID and file hashes. Installed distribution checks and isolated activation already existed. The stage allowlist, CI upgrade fixture and wheel version were maintained independently. A process could outlive a change of current.

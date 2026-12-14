@@ -1,0 +1,181 @@
+"""Measure offline upgrades with two historical source trees, never a live prefix."""
+
+import json
+import platform
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import edge_install as tool
+from edge_channel import ARCH, extract
+from edge_publish import create
+
+
+def trial(root, work):
+    packed = work / "packed"
+    create(root, packed, [(ARCH, platform.machine())])
+    index = packed / "release-index.json"
+    doc = json.loads(index.read_text())
+    asset = doc["assets"][ARCH]
+    unpack = work / "inspect"
+    unpack.mkdir()
+    t = time.monotonic()
+    extract(packed / asset["file"], unpack, doc, asset)
+    summary = {
+        "arch": ARCH,
+        "scope": "NATIVE_LINUX_OFFLINE",
+        "build": doc["build_id"],
+        "commit": doc["commit"],
+        "bytes": asset["bytes"],
+        "extract_s": time.monotonic() - t,
+        "network_download_s": None,
+        "service_downtime_s": None,
+        "runs": [],
+    }
+    for rev in ("6b5d97a", "4662330"):
+        with tempfile.TemporaryDirectory(dir=work) as case:
+            source = Path(case) / rev
+            source.mkdir()
+            sha = subprocess.check_output(["git", "rev-parse", rev], text=True).strip()
+            custom = source / "old"
+            custom.mkdir()
+            for file in subprocess.check_output(
+                [
+                    "git",
+                    "ls-tree",
+                    "-r",
+                    "--name-only",
+                    sha,
+                    "packages/edge",
+                    "packages/mavlink",
+                    "packages/transport",
+                    "packages/protocol",
+                    "VERSION",
+                    "uv.lock",
+                    "scripts/edge_install.py",
+                ],
+                text=True,
+            ).splitlines():
+                target = source / file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(subprocess.check_output(["git", "show", sha + ":" + file]))
+            subprocess.run(
+                [
+                    "uv",
+                    "build",
+                    "--no-sources",
+                    "--wheel",
+                    source / "packages/edge",
+                    "--out-dir",
+                    custom,
+                ],
+                check=True,
+            )
+            if rev == "4662330":
+                for package in ("mavlink", "transport", "protocol"):
+                    subprocess.run(
+                        [
+                            "uv",
+                            "build",
+                            "--no-sources",
+                            "--wheel",
+                            source / "packages" / package,
+                            "--out-dir",
+                            custom,
+                        ],
+                        check=True,
+                    )
+                for filename in ("VERSION", "uv.lock"):
+                    (custom / filename).write_bytes((source / filename).read_bytes())
+            legacy = [sys.executable, "-B", source / "scripts/edge_install.py"]
+            prefix = source / "installation"
+            config = source / "node.toml"
+            config.write_bytes(Path("configs/edge/robot.toml").read_bytes())
+            subprocess.run(
+                [*legacy, "manifest", "--bundle", custom, "--commit", sha, "--stage", "7.7"],
+                check=True,
+            )
+            subprocess.run(
+                [*legacy, "--prefix", prefix, "--config", config, "install", "--bundle", custom],
+                check=True,
+                capture_output=True,
+            )
+            (prefix / "update.toml").write_text("[update]\nrequire_signature=false\n")
+            previous = tool.describe(prefix, "current")["package"]
+            program = prefix / "current/bin/ofn-edge"
+            subprocess.run(
+                [program, "--config", config, "run", "--samples", "2"],
+                check=True,
+                capture_output=True,
+            )
+            start = time.monotonic()
+            out = subprocess.check_output(
+                [
+                    sys.executable,
+                    "-B",
+                    "scripts/edge_update.py",
+                    "install",
+                    "--prefix",
+                    prefix,
+                    "--index",
+                    index,
+                    "--unsigned-index",
+                    tool.digest_file(index),
+                    "--config",
+                    config,
+                    "--approve",
+                    asset["manifest_sha256"],
+                ],
+                text=True,
+            )
+            duration = time.monotonic() - start
+            records = list(map(json.loads, out.splitlines()))
+            assert records[-1]["state"] == "COMPLETED"
+            assert (
+                json.loads(subprocess.check_output([program, "update", "status"]))["current"][
+                    "package"
+                ]["version"]
+                == doc["version"]
+            )
+            assert list(prefix.glob("maintenance/*/edge.db"))
+            started = time.monotonic()
+            out = subprocess.check_output(
+                [
+                    program,
+                    "update",
+                    "rollback",
+                    "--config",
+                    config,
+                    "--approve",
+                    previous["manifest_sha256"],
+                ],
+                text=True,
+            )
+            assert json.loads(out.splitlines()[-1])["state"] == "ROLLED_BACK"
+            assert tool.describe(prefix, "current")["package"] == previous
+            summary["runs"].append(
+                {
+                    "from": previous["version"],
+                    "total_update_s": duration,
+                    "rollback_s": time.monotonic() - started,
+                    "states": records,
+                    "disk_bytes": sum(
+                        x.stat().st_size
+                        for x in prefix.rglob("*")
+                        if x.is_file() and not x.is_symlink()
+                    ),
+                }
+            )
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    summary.update(
+        children_cpu_s=usage.ru_utime + usage.ru_stime, child_peak_rss_kib=usage.ru_maxrss
+    )
+    return summary
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        print(json.dumps(trial(Path(sys.argv[1]).resolve(), Path(work)), indent=2))

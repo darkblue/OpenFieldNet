@@ -31,6 +31,15 @@ def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["update"]:
+        helper = PROCESS.root / "maintenance-tools/edge_update.py"
+        if not helper.is_file():
+            print(
+                "Use the offline bundle scripts/edge_update.py for standalone wheels",
+                file=sys.stderr,
+            )
+            return 2
+        os.execv(sys.executable, [sys.executable, "-I", "-B", str(helper), *sys.argv[2:]])
     parser = argparse.ArgumentParser(prog="ofn-edge", formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument(
         "--build-info",

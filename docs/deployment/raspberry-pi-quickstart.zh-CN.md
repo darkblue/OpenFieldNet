@@ -1,5 +1,7 @@
 # Raspberry Pi 首次安装与验收
 
+> 0.7.8 请先使用[统一发布索引](edge-release-management.zh-CN.md)和[本地安装更新手册](edge-update-client.zh-CN.md)。以下旧版本和制品名称只用于历史复核。不要中断进行中的实验。
+
 本手册适用于 Raspberry Pi 3 Model B 1 GB 的 Lite 配置和 Raspberry Pi 4 Model B 8 GB 的 Standard 配置。首次只运行本地 Runtime。fixed-station 是本地角色，Phase 5.2 联网站点、MQTT broker 和媒体需要单独启用和验收。
 
 ## 1. 准备系统
