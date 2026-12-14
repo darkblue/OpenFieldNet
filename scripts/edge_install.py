@@ -514,6 +514,7 @@ def install(
                         raise ValueError("Installed versions differ from verified wheel selections")
                     subprocess.run(
                         [str(python), "-I", "-m", "pip", "--isolated", "check"],
+                        capture_output=True,
                         check=True,
                         timeout=20,
                     )

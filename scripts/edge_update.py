@@ -29,6 +29,35 @@ def utc():
     return datetime.now(UTC).isoformat()
 
 
+def running(prefix):
+    """Use immutable shebang paths only. Never infer the process version from current."""
+    found = []
+    for cmd in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            if cmd.stat().st_uid != os.getuid():
+                continue
+            with cmd.open("rb") as stream:
+                args = stream.read(8192).split(b"\0")
+            exe = Path(os.fsdecode(args[0]))
+            if (
+                exe.parent.parent.parent != prefix / "releases"
+                or b"run" not in args
+                or not any(os.path.basename(arg) == b"ofn-edge" for arg in args[:3])
+            ):
+                continue
+            receipt = json.loads((exe.parent.parent / installer.RECEIPT).read_bytes())
+            found.append(
+                {
+                    "pid": int(cmd.parent.name),
+                    "package": receipt["package"],
+                    "basis": "PROCESS_LAUNCHER_RECEIPT",
+                }
+            )
+        except (OSError, ValueError, KeyError):
+            continue
+    return found
+
+
 def protected(prefix):
     if (prefix / "PROTECTED").exists():
         return True
@@ -70,7 +99,15 @@ def backup(db, dest):
         )
         for name in ("events", "observations"):
             cols = [x[1] for x in src.execute(f"PRAGMA table_info({name})")]
-            require(not cols or cols == ["id", "payload", "confirmed"], "unsafe journal schema")
+            require(
+                (not cols and name == "observations")
+                or cols == ["id", "payload", "confirmed"]
+                or (
+                    name == "events"
+                    and cols == ["id", "payload", "confirmed", "stored_at", "route"]
+                ),
+                "unsafe journal schema",
+            )
         with closing(sqlite3.connect(dest)) as dst:
             src.backup(dst, pages=128, progress=progress)
             require(
@@ -86,6 +123,15 @@ def precheck(prefix, config, folder, unit):
     old = installer.linked(prefix, "current")
     if old:
         installer.check(old, config)
+    if not unit and old:
+        for f in (Path.home() / ".config/systemd/user").glob("*.service"):
+            if (
+                f.is_file()
+                and f.stat().st_size < 65536
+                and str(prefix / "current/bin/ofn-edge")
+                in f.read_text(errors="replace").replace("%h", str(Path.home()))
+            ):
+                raise ValueError("supply bound --unit for service installation")
     data = tomllib.loads(config.read_text())
     require(data.get("version") == 1, "configuration schema incompatible")
     state = (config.parent / data["storage"]["directory"]).resolve()
@@ -122,6 +168,7 @@ def precheck(prefix, config, folder, unit):
         require(active == "inactive", "service must be inactive")
         shutil.copyfile(unit, folder / "service")
     if db.exists():
+        require(db.is_file() and not db.is_symlink(), "unsafe database path")
         backup(db, folder / "edge.db")
     return data["node"]["id"]
 
@@ -283,7 +330,6 @@ def run(a, prefix, db):
     interrupted = last.get("state", "IDLE") not in {
         "IDLE",
         "BLOCKED",
-        "FAILED",
         "ROLLED_BACK",
         "COMPLETED",
         "UPDATE_AVAILABLE",
@@ -305,6 +351,10 @@ def run(a, prefix, db):
     cfg = policy(prefix / "update.toml")
     channel = cfg["channel"]
     current = installer.describe(prefix, "current")
+    processes = running(prefix)
+    restart = (
+        any(proc["package"] != current.get("package") for proc in processes) if processes else None
+    )
     if op == "status":
         print(
             json.dumps(
@@ -318,7 +368,10 @@ def run(a, prefix, db):
                     "free_bytes": shutil.disk_usage(prefix).free,
                     "last": last,
                     "interrupted": interrupted,
-                    "running": "UNKNOWN",
+                    "os": platform.system() + " " + platform.release(),
+                    "observed_at": utc(),
+                    "running": processes or "UNKNOWN",
+                    "restart_required": restart,
                 }
             )
         )
@@ -345,10 +398,18 @@ def run(a, prefix, db):
         "from_build": old.get("build_id"),
         "from_version": old.get("version"),
         "approved": False,
+        "restart_required": restart,
+        "features": current.get("features"),
+        "from_manifest": old.get("manifest_sha256"),
     }
+
+    if a.config:
+        event["device"] = tomllib.loads(a.config.read_text())["node"]["id"]
 
     def log(state, **fields):
         event.update(fields, state=state, at=utc())
+        if state in ("COMPLETED", "ROLLED_BACK", "BLOCKED"):
+            event["ended"] = event["at"]
         with db:
             db.execute("INSERT INTO history VALUES (?)", (json.dumps(event),))
         print(json.dumps(event), flush=True)
@@ -393,6 +454,8 @@ def run(a, prefix, db):
                 prefix / "publisher.pem",
                 None if cfg["require_signature"] else a.unsigned_index,
             )
+            if op == "check":
+                event["eligible"] = not event["protected"] and event["free_bytes"] > BUDGET
             direction = (
                 "FIRST"
                 if not old
@@ -419,7 +482,7 @@ def run(a, prefix, db):
                 require(cfg["allow_downgrade"] and trust == "VERIFIED", "downgrade denied")
             same = old.get("manifest_sha256") == row["manifest_sha256"]
             log("COMPLETED" if same else "UPDATE_AVAILABLE", same_build=same)
-            if op == "check" or (same and op == "install"):
+            if op == "check":
                 return 0
             archive = index.parent / row["file"] if a.index else cache / row["sha256"]
             if not a.index and op == "download":
@@ -438,11 +501,24 @@ def run(a, prefix, db):
                 )
             log("VERIFYING")
             require(shutil.disk_usage(prefix).free > BUDGET, "insufficient extraction space")
+            require(
+                archive.is_file()
+                and not archive.is_symlink()
+                and archive.stat().st_size == row["bytes"],
+                "missing or incomplete asset",
+            )
+            copy = work / "verified.zip"
+            with archive.open("rb") as src, copy.open("xb") as dst:
+                for _ in range(1 + MAX // 262144):
+                    block = src.read(262144)
+                    if not block:
+                        break
+                    dst.write(block)
             folder = work / "bundle"
             folder.mkdir()
-            manifest = extract(archive, folder, doc, row)
+            manifest = extract(copy, folder, doc, row)
             log("STAGED")
-            if op != "install":
+            if op != "install" or same:
                 return 0
             log("WAITING_APPROVAL")
             require(a.approve == row["manifest_sha256"], "approve exact target manifest SHA-256")

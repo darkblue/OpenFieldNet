@@ -1,0 +1,49 @@
+name: Manual signed Edge release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: Successful native run ID, type: string, required: true}
+      tag: {description: Approved existing version tag, type: string, required: true}
+      signature: {description: Base64 Ed25519 signature of stable-index.json, type: string, required: true}
+permissions:
+  actions: read
+  contents: write
+concurrency: edge-stable
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment: edge-stable
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      RUN: ${{ inputs.run_id }}
+      KEY: ${{ vars.EDGE_PUBLISHER_PEM }}
+      SIGNATURE: ${{ inputs.signature }}
+    steps:
+      - name: Require a protected approval, matching commit and offline publisher signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $RUN =~ ^[0-9]+$ && $TAG =~ ^v0\.[0-9]+\.[0-9]+$ && -n "$KEY" ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          jq -e --arg sha "$sha" '.conclusion=="success" and .head_sha==$sha and .path==".github/workflows/phase-06-edge.yml"' run.json
+          attempt=$(jq -r .run_attempt run.json)
+          gh run download "$RUN" -n "release-candidate-$sha-$RUN.$attempt" --dir incoming
+          cd incoming
+          printf '%s\n' "$KEY" > ../key.pem
+          printf '%s' "$SIGNATURE" | base64 -d > release-index.sig
+          mv stable-index.json release-index.json
+          openssl pkeyutl -verify -pubin -inkey ../key.pem -rawin -in release-index.json -sigfile release-index.sig
+          jq -e --arg sha "$sha" --arg tag "$TAG" --arg repo "$GH_REPO" '.repository==$repo and .commit==$sha and .tag==$tag and .channel=="stable" and ("v"+.version)==$tag and .workflow==".github/workflows/phase-06-edge.yml"' release-index.json
+          jq -r '(.assets[] | .sha256+"  "+.file), (.metadata|to_entries[]|.value+"  "+.key)' release-index.json | sha256sum -c -
+          files=(release-index.json release-index.sig NOTES.md)
+          for arch in arm64 amd64; do
+            name="ofn-edge-${TAG#v}-$arch"
+            files+=("$name.zip" "$name.release.json" "$name.cdx.json")
+          done
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$TAG" --verify-tag --draft --notes-file NOTES.md "${files[@]}" SHA256SUMS
+          gh release edit "$TAG" --draft=false

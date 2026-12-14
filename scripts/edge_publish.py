@@ -71,6 +71,8 @@ def create(root, out, platforms=(("arm64", "aarch64"), ("amd64", "x86_64"))):
         + Path("KNOWN_ISSUES.md").read_text()
     )
     (out / "NOTES.md").write_text(notes)
+    for trial in root.glob("*-trial.json"):
+        (out / trial.name).write_bytes(trial.read_bytes())
     info["metadata"] = {f.name: digest_file(f) for f in sorted(out.iterdir()) if f.suffix != ".zip"}
     for name, channel in [("release-index", "candidate"), ("stable-index", "stable")]:
         (out / (name + ".json")).write_text(
