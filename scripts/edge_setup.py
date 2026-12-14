@@ -19,6 +19,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import edge_install as installer
+import edge_layout as layout
 import edge_pi_config as profiles
 import edge_update as update
 from edge_channel import ARCH, catalogue, extract, require
@@ -88,108 +89,217 @@ def legacy(prefix, config):
 def units(prefix):
     return [
         f
-        for f in (Path.home() / ".config/systemd/user").glob("*.service")
+        for f in (layout.unit_dir()).glob("*.service")
         if f.is_file()
         and f.stat().st_size < 65536
         and str(prefix) + "/" in f.read_text(errors="replace").replace("%h", str(Path.home()))
     ]
 
 
-def service_info(ctl, unit):
-    fields = subprocess.check_output(
-        [
-            *ctl,
-            "show",
-            unit.name,
-            "-p",
-            "ActiveState,MainPID,FragmentPath,DropInPaths,UnitFileState",
-        ],
-        text=True,
-        timeout=8,
-    )
-    values = dict(line.split("=", 1) for line in fields.splitlines() if "=" in line)
-    require(
-        values.get("FragmentPath") == str(unit) and not values.get("DropInPaths"),
-        "unexpected unit source or overrides",
-    )
-    return values
+def service_snapshot(unit, p, c):
+    local = unit.is_symlink()
+    masked = local and unit.readlink() == Path("/dev/null")
+    info = {}
+    try:
+        raw = subprocess.check_output(
+            [
+                "systemctl",
+                "--user",
+                "show",
+                unit.name,
+                "-p",
+                "LoadState,ActiveState,MainPID,FragmentPath,DropInPaths,UnitFileState,NRestarts,NeedDaemonReload",
+            ],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+        )
+        info = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    origin = info.get("FragmentPath")
+    mode = info.get("UnitFileState", "")
+    active = info.get("ActiveState", "")
+    pid = info.get("MainPID", "0")
+    running = next((r for r in update.running(p) if str(r["pid"]) == pid), None)
+    status = "UNKNOWN"
+    if (
+        info.get("DropInPaths")
+        or (local and not masked)
+        or (origin and origin != str(unit) and not (masked and origin == "/dev/null"))
+    ):
+        status = "CONFLICT"
+    elif masked or mode.startswith("masked") or info.get("LoadState") == "masked":
+        status = "MASKED"
+    elif not unit.exists():
+        status = (
+            "NOT_INSTALLED"
+            if not origin and info.get("LoadState", "not-found") == "not-found"
+            else "CONFLICT"
+        )
+    elif not unit.is_file() or unit.stat().st_uid != os.getuid():
+        status = "CONFLICT"
+    else:
+        try:
+            update.validate_unit(unit, p, c)
+        except ValueError:
+            status = "BINDING_MISMATCH"
+        else:
+            if info.get("NeedDaemonReload") == "yes":
+                status = "BINDING_MISMATCH"
+            elif info.get("LoadState") == "loaded" and origin == str(unit):
+                status = {"active": "RUNNING", "inactive": "INACTIVE", "failed": "FAILED"}.get(
+                    active, "LOADED"
+                )
+                if running and running["package"] != installer.describe(p, "current").get(
+                    "package"
+                ):
+                    status = "RESTART_REQUIRED"
+    return {
+        "service": status,
+        "unit": info,
+        "enabled": mode.upper() or "UNKNOWN",
+        "running": running,
+        "process_exists": pid.isdigit() and int(pid) > 0 and Path("/proc", pid).is_dir(),
+        "health": "UNKNOWN",
+    }
+
+
+def verify_service(result, unit, p, c):
+    import time
+
+    from edge_pi_bench import fresh, peripheral_evidence, process_binding
+
+    cfg = tomllib.loads(c.read_text())
+    diag = cfg.get("diagnostics", {})
+    result.update(diagnostics="DISABLED" if not diag.get("port") else "UNKNOWN", growth="UNKNOWN")
+    if result["service"] != "RUNNING" or not result["running"]:
+        return
+    pid = result["running"]["pid"]
+    result["binding"] = process_binding(pid, p / "current/bin/ofn-edge", c)
+    db = c.parent / cfg["storage"]["directory"] / "edge.db"
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=2)) as conn:
+        sql = "SELECT max(rowid) FROM events"
+        start = conn.execute(sql).fetchone()[0] or 0
+        time.sleep(min(30, cfg.get("runtime", {}).get("sample_interval", 5) + 1))
+        result["growth"] = (conn.execute(sql).fetchone()[0] or 0) > start
+    if diag.get("port"):
+        view = peripheral_evidence(
+            f"http://127.0.0.1:{diag['port']}", c.parent / diag["token_file"]
+        )
+        result["diagnostics"] = "PASS" if fresh(view.get("observed_at")) else "UNKNOWN"
+    after = service_snapshot(unit, p, c)
+    if (
+        after["service"] == "RUNNING"
+        and result["running"] == after["running"]
+        and result["growth"]
+        and result["diagnostics"] == "PASS"
+        and result["binding"]["release_matches"]
+        and result["binding"]["config_matches"]
+        and result["unit"].get("NRestarts") == after["unit"].get("NRestarts") == "0"
+    ):
+        result["health"] = "SERVICE_HEALTHY"
 
 
 def service(a, p, c):
     unit = a.unit
     verb = a.verb
     require(
-        unit.parent == Path.home() / ".config/systemd/user"
-        and re.fullmatch(r"ofn[a-zA-Z0-9_.-]*\.service", unit.name)
-        and not unit.is_symlink(),
+        unit.parent == layout.unit_dir()
+        and unit.parent.resolve() == unit.parent
+        and re.fullmatch(r"ofn[a-zA-Z0-9_.-]*\.service", unit.name),
         "unsafe unit",
     )
-    require(re.fullmatch(r"[/a-zA-Z0-9._+-]+", str(p) + str(c)), "unsupported systemd path")
     ctl = ["systemctl", "--user"]
-    if verb not in ("status", "logs", "validate"):
-        require(a.approve == unit.name, "approve the exact unit name")
-        require(not (p / "PROTECTED").exists(), "protected installation")
-    if verb == "install":
-        require(not units(p) and not unit.exists(), "service conflict")
-        require(not update.protected(p), "protected workload")
-        existing = subprocess.check_output(
-            [*ctl, "show", unit.name, "-p", "LoadState", "--value"], text=True, timeout=8
-        )
-        require(existing.strip() == "not-found", "unit name already registered")
-        require(
-            installer.describe(p, "current")["state"] == "VERIFIED", "verified install required"
-        )
-        installer.check(installer.linked(p, "current"), c)
-        inspect_state(c, p)
-        template = (BASE / "deployments/systemd/ofn-edge.service").read_text()
-        text = template.replace("%h/.local/share/openfieldnet-edge", str(p)).replace(
-            "%h/.config/openfieldnet/edge.toml", str(c)
-        )
-        unit.parent.mkdir(exist_ok=True, parents=True)
-        with unit.open("x") as f:
-            f.write(text)
-        subprocess.run([*ctl, "daemon-reload"], check=True, timeout=10)
-    update.validate_unit(unit, p, c)
-    service_info(ctl, unit)
+    before = service_snapshot(unit, p, c)
     if verb == "logs":
-        return subprocess.call(["journalctl", "--user", "-u", unit.name, "-n", "60", "--no-pager"])
-    if verb in ("start", "restart", "stop", "enable"):
         require(
-            not update.protected(p, allow_runtime=verb in ("restart", "stop")), "protected workload"
+            before["service"] in ("RUNNING", "INACTIVE", "FAILED", "RESTART_REQUIRED"),
+            "cannot confirm unit",
         )
-        if verb == "start":
-            inspect_state(c, p)
-        subprocess.run([*ctl, verb, unit.name], check=True, timeout=35)
-    values = service_info(ctl, unit)
-    linger = subprocess.run(
-        ["loginctl", "show-user", str(os.getuid()), "-p", "Linger", "--value"],
-        capture_output=True,
-        check=False,
-        text=True,
-        timeout=8,
-    ).stdout.strip()
-    running = next((r for r in update.running(p) if str(r["pid"]) == values.get("MainPID")), None)
-    state = "SERVICE_PENDING"
-    if values.get("ActiveState") == "active":
-        state = (
-            "UNKNOWN"
-            if not running
-            else "SERVICE_RUNNING"
-            if running["package"] == installer.describe(p, "current").get("package")
-            else "RESTART_REQUIRED"
-        )
-    print(
-        json.dumps(
-            {
-                "service": state,
-                "health": "UNKNOWN",
-                "unit": values,
-                "running": running,
-                "linger": linger or "UNKNOWN",
-            }
-        )
+        return subprocess.call(["journalctl", "--user", "-u", unit.name, "-n", "60", "--no-pager"])
+    if verb in ("status", "validate"):
+        if verb == "validate":
+            verify_service(before, unit, p, c)
+        try:
+            before["linger"] = (
+                subprocess.check_output(
+                    ["loginctl", "show-user", str(os.getuid()), "-p", "Linger", "--value"],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=8,
+                ).strip()
+                or "UNKNOWN"
+            )
+        except (OSError, subprocess.SubprocessError):
+            before["linger"] = "UNKNOWN"
+        print(json.dumps(before))
+        return 0
+    require(a.approve == unit.name, "approve the exact unit name")
+    require(
+        not update.protected(p, allow_runtime=verb in ("stop", "restart", "disable")),
+        "protected workload",
     )
-    return 0
+    require(re.fullmatch(r"[/a-zA-Z0-9._+-]+", str(p) + str(c)), "unsupported systemd path")
+    require(installer.describe(p, "current")["state"] == "VERIFIED", "verified install required")
+    with layout.lock(p / ".install.lock"):
+        require(service_snapshot(unit, p, c) == before, "service changed")
+        archive = p / "maintenance" / "service-history"
+        require(archive.resolve() == archive, "unsafe archive")
+        archive.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=archive, delete=False) as folder:
+            layout.atomic(
+                Path(folder) / "before.json",
+                dict(before, verb=verb, name=unit.name, time=update.utc()),
+            )
+            if unit.is_file() and not unit.is_symlink():
+                shutil.copyfile(unit, Path(folder) / "unit")
+        if verb == "install":
+            require(
+                before["service"] == "NOT_INSTALLED"
+                and before["unit"].get("LoadState") == "not-found"
+                and not units(p),
+                "service conflict or user manager unavailable",
+            )
+            installer.check(installer.linked(p, "current"), c)
+            inspect_state(c, p)
+            template = (BASE / "deployments/systemd/ofn-edge.service").read_text()
+            unit.parent.mkdir(exist_ok=True, parents=True)
+            with unit.open("x") as f:
+                f.write(
+                    template.replace("%h/.local/share/openfieldnet-edge", str(p)).replace(
+                        "%h/.config/openfieldnet/edge.toml", str(c)
+                    )
+                )
+            subprocess.run([*ctl, "daemon-reload"], check=True, timeout=10)
+        else:
+            if verb == "unmask":
+                require(
+                    before["service"] == "MASKED"
+                    and unit.is_symlink()
+                    and unit.readlink() == Path("/dev/null")
+                    and before["unit"].get("LoadState") == "masked"
+                    and before["unit"].get("ActiveState") == "inactive",
+                    "only an inactive local /dev/null mask can be removed",
+                )
+            else:
+                require(
+                    verb in ("start", "stop", "restart", "enable", "disable")
+                    and before["service"] in ("RUNNING", "INACTIVE", "FAILED", "RESTART_REQUIRED"),
+                    "service conflict or binding mismatch",
+                )
+                if verb in ("start", "restart"):
+                    inspect_state(
+                        c, p, idle=before["service"] not in ("RUNNING", "RESTART_REQUIRED")
+                    )
+            subprocess.run([*ctl, verb, unit.name], check=True, timeout=35)
+        after = service_snapshot(unit, p, c)
+        print(json.dumps(after))
+        return (
+            0
+            if after["service"] in ("INACTIVE", "RUNNING", "NOT_INSTALLED", "RESTART_REQUIRED")
+            else 2
+        )
 
 
 def smoke(p, c):
@@ -228,6 +338,9 @@ def parser():
             "migrate-legacy",
             "rollback",
             "repair",
+            "normalize",
+            "inspect",
+            "recover",
             "bench",
             "service",
         ],
@@ -235,7 +348,21 @@ def parser():
     cli.add_argument(
         "verb",
         nargs="?",
-        choices=["install", "status", "logs", "validate", "start", "stop", "restart", "enable"],
+        choices=[
+            "install",
+            "status",
+            "logs",
+            "validate",
+            "start",
+            "stop",
+            "restart",
+            "enable",
+            "disable",
+            "unmask",
+            "report",
+            "export",
+            "ack-interruption",
+        ],
     )
     for key in (
         "prefix",
@@ -247,9 +374,16 @@ def parser():
         "candidate-index",
     ):
         cli.add_argument("--" + key, type=Path)
+    cli.add_argument("--instance")
+    cli.add_argument("--source", type=Path)
+    cli.add_argument("--source-config", type=Path)
+    cli.add_argument("--transaction")
+    cli.add_argument("--review-external", action="store_true")
+    cli.add_argument("--run-id")
+    cli.add_argument("--confirm-long", action="store_true")
     cli.add_argument("--node")
     cli.add_argument("--reference", choices=("3B", "4B"))
-    cli.add_argument("--level", choices=(3, 4), type=int)
+    cli.add_argument("--level", choices=range(5), type=int)
     cli.add_argument("--output", type=Path)
     cli.add_argument("--preset", choices=["standard", "lite", "extended"])
     cli.add_argument("--role", choices=profiles.ROLES)
@@ -274,12 +408,10 @@ def host():
         "free": shutil.disk_usage(Path.home()).free,
         "root": str(BASE),
         "prefixes": [
-            str(f.parent)
-            for f in (Path.home() / ".local/share").glob("*/current")
-            if f.is_symlink()
+            str(f.parent) for f in (layout.xdg("DATA")).glob("*/current") if f.is_symlink()
         ],
-        "units": [str(f) for f in (Path.home() / ".config/systemd/user").glob("ofn*.service")],
-        "configs": [str(f) for f in (Path.home() / ".config/openfieldnet").glob("*.toml")],
+        "units": [str(f) for f in (layout.unit_dir()).glob("ofn*.service")],
+        "configs": [str(f) for f in (layout.xdg("CONFIG") / "openfieldnet").glob("*.toml")],
     }
 
 
@@ -339,10 +471,11 @@ def perform(a, interactive):
     preview = a.dry_run or a.preflight_only
     if a.node:
         require(re.fullmatch("[a-z0-9][a-z0-9-]{0,62}", a.node), "invalid node")
-    name = "ofn79-" + a.node if a.node else "openfieldnet-edge"
-    p = (a.prefix or home / ".local/share" / name).absolute()
-    c = (a.config or home / ".config/openfieldnet" / (name + ".toml")).absolute()
-    state = (a.state_dir or home / ".local/state" / name).absolute()
+    p, c, state, default_unit, link = layout.paths(a)
+    if op in ("normalize", "inspect", "recover"):
+        import edge_normalize
+
+        return edge_normalize.dispatch(a, p, c, state, default_unit, link, sys.modules[__name__])
     require(
         p == p.resolve()
         and c == c.resolve()
@@ -353,11 +486,7 @@ def perform(a, interactive):
     require(" " not in str(p), "virtualenv prefix cannot contain spaces")
     existing = units(p)
     if not a.unit:
-        a.unit = (
-            existing[0]
-            if len(existing) == 1
-            else home / ".config/systemd/user" / (name + ".service")
-        )
+        a.unit = existing[0] if len(existing) == 1 else default_unit
     if op in ("status", "inspect-legacy"):
         machine = host()
         result = {
@@ -397,6 +526,11 @@ def perform(a, interactive):
                     result["last_smoke"] = last
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
+    if op == "bench":
+        import edge_field
+
+        require(not preview, "select bench action")
+        return edge_field.run(a, p, c)
     if op == "service":
         require(a.verb and not preview, "select service action")
         return service(a, p, c)
@@ -426,6 +560,7 @@ def perform(a, interactive):
         return 0
     target = None
     args = ["--prefix", str(p), "--config", str(c)]
+    layout.check_link(link, p)
     if op == "rollback":
         previous = installer.describe(p, "previous")
         require(previous["state"] == "VERIFIED", "no verified rollback target")
@@ -440,44 +575,6 @@ def perform(a, interactive):
         doc, row, trust = catalogue(index, policy["channel"], p / "publisher.pem", a.unsigned_index)
         with tempfile.TemporaryDirectory() as temp:
             extract(index.parent / row["file"], Path(temp), doc, row)
-            if op == "bench":
-                require(
-                    not preview and a.reference and a.level and a.output,
-                    "supply --level, --reference and --output",
-                )
-                update.validate_unit(a.unit, p, c)
-                info = inspect_state(c, p, idle=False)
-                current = installer.describe(p, "current")
-                require(
-                    current["state"] == "VERIFIED"
-                    and current["package"]["manifest_sha256"] == row["manifest_sha256"],
-                    "bench kit differs from installation",
-                )
-                return subprocess.call(
-                    [
-                        sys.executable,
-                        "-B",
-                        Path(temp) / "scripts/edge_pi_bench.py",
-                        "--reference",
-                        a.reference,
-                        "--level",
-                        str(a.level),
-                        "--interval",
-                        "5" if a.level == 3 else "60",
-                        "--unit",
-                        "edge=" + a.unit.name,
-                        "--storage",
-                        info["path"],
-                        "--output",
-                        a.output,
-                        "--config",
-                        c,
-                        "--program",
-                        p / "current/bin/ofn-edge",
-                        "--bundle",
-                        temp,
-                    ]
-                )
         target = row["manifest_sha256"]
         args += ["--index", str(index)]
         if trust == "UNSIGNED":
@@ -633,6 +730,7 @@ def perform(a, interactive):
     if res.returncode:
         return res.returncode
     info = inspect_state(c, p)
+    layout.bind(p, c, a.unit, link)
     ready = {
         "installation": "INSTALLATION_COMPLETED",
         "environment": "ENVIRONMENT_READY",

@@ -1,6 +1,7 @@
 """Measure offline upgrades with two historical source trees, never a live prefix."""
 
 import json
+import os
 import platform
 import resource
 import subprocess
@@ -35,7 +36,7 @@ def trial(root, work):
         "service_downtime_s": None,
         "runs": [],
     }
-    for rev in ("6b5d97a", "4662330", "64527b8"):
+    for rev in ("6b5d97a", "4662330", "64527b8", "69b32de"):
         with tempfile.TemporaryDirectory(dir=work) as case:
             source = Path(case) / rev
             source.mkdir()
@@ -103,7 +104,7 @@ def trial(root, work):
                     "--commit",
                     sha,
                     "--stage",
-                    "7.8" if rev == "64527b8" else "7.7",
+                    "7.9" if rev == "69b32de" else "7.8" if rev == "64527b8" else "7.7",
                 ],
                 check=True,
             )
@@ -120,6 +121,40 @@ def trial(root, work):
                 check=True,
                 capture_output=True,
             )
+            if rev in ("64527b8", "69b32de", "4662330"):
+                home = source / "home"
+                home.mkdir()
+                env = {**os.environ, "HOME": str(home)}
+                normalize = [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    "scripts/edge_setup.py",
+                    "normalize",
+                    "--source",
+                    prefix,
+                    "--source-config",
+                    config,
+                    "--candidate-index",
+                    index,
+                    "--unsigned-index",
+                    tool.digest_file(index),
+                ]
+
+                def invoke(args, cmd=normalize, environment=env):
+                    result = subprocess.run(
+                        [*cmd, *args], env=environment, text=True, capture_output=True, check=False
+                    )
+                    assert result.returncode == 0, (result.stdout[-1100:], result.stderr[-500:])
+                    return json.loads(result.stdout.splitlines()[-1])
+
+                approval = invoke(["--dry-run"])["approve"]
+                migrated = invoke(["--approve", approval])
+                assert migrated["counts"]["events"] > 0
+                assert (home / ".local/share/openfieldnet-edge/update.toml").read_bytes() == (
+                    prefix / "update.toml"
+                ).read_bytes()
+                assert tool.describe(prefix, "current")["package"] == previous
             start = time.monotonic()
             out = subprocess.check_output(
                 [

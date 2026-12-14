@@ -24,6 +24,7 @@ if __name__ == "__main__":
 import edge_install as installer
 from edge_channel import ARCH, BASE, BUDGET, MAX, catalogue, download, extract, require, version
 from edge_environment import inspect_state
+from edge_layout import defaults, unit_dir
 
 
 def utc():
@@ -60,7 +61,11 @@ def running(prefix):
 
 
 def protected(prefix, allow_runtime=False):
-    if (prefix / "PROTECTED").exists() or (prefix / "PROTECTED").is_symlink():
+    if (
+        (prefix / "maintenance/bench-active.json").exists()
+        or (prefix / "PROTECTED").exists()
+        or (prefix / "PROTECTED").is_symlink()
+    ):
         return True
     for f in Path("/proc").glob("[0-9]*/cmdline"):
         if f.parent.name == str(os.getpid()):
@@ -104,7 +109,7 @@ def check_schema(src):
 
 def validate_unit(unit, prefix, config):
     require(
-        unit.parent == Path.home() / ".config/systemd/user"
+        unit.parent == unit_dir()
         and unit.name.startswith("ofn")
         and unit.suffix == ".service"
         and not unit.is_symlink(),
@@ -146,7 +151,7 @@ def precheck(prefix, config, folder, unit):
     if old:
         installer.check(old, config)
     if not unit and old:
-        for f in (Path.home() / ".config/systemd/user").glob("*.service"):
+        for f in (unit_dir()).glob("*.service"):
             if (
                 f.is_file()
                 and f.stat().st_size < 65536
@@ -619,7 +624,7 @@ def main():
         type=Path,
         default=Path(__file__).resolve().parents[3]
         if Path(__file__).parent.name == "maintenance-tools"
-        else Path.home() / ".local/share/openfieldnet-edge",
+        else defaults()[0],
     )
     for arg in ("index", "unit", "config"):
         parser.add_argument("--" + arg, type=Path)

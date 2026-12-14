@@ -39,7 +39,7 @@ def trial(root, work):
         assert result.returncode == (0 if ok else 2), (result.stdout[-1500:], result.stderr[-500:])
         return json.loads(result.stdout.splitlines()[-1])
 
-    state = home / ".local/state/ofn79-pi4-fixed"
+    state = home / ".local/state/openfieldnet-edge"
     state.mkdir(parents=True)
     state.chmod(0o775)
     assert "0775" in launch(*opts, ok=False)["reason"]
@@ -56,8 +56,8 @@ def trial(root, work):
         observed["last_smoke"]["runtime"] == "RUNTIME_SMOKE_PASSED" and not observed["interrupted"]
     )
     assert observed["last"]["storage"]["probe"] == "TEMP_WAL_PASS"
-    old = home / ".local/share/ofn79-pi4-fixed"
-    cfg = home / ".config/openfieldnet/ofn79-pi4-fixed.toml"
+    old = home / ".local/share/openfieldnet-edge"
+    cfg = home / ".config/openfieldnet/edge.toml"
     before = tool.digest_file(state / "edge.db")
     assert launch(*opts, ok=False)["state"] == "BLOCKED"
     # Create a real receipt-less virtual environment via the supported wheel-only path.
@@ -128,6 +128,8 @@ def trial(root, work):
     copied = home / "copy"
     migrated = launch(
         "migrate-legacy",
+        "--instance",
+        "copy",
         *opts,
         "--legacy-prefix",
         legacy,
@@ -149,6 +151,34 @@ def trial(root, work):
         and tool.digest_file(source) == original
         and (old / "current").is_symlink()
         and not (legacy / "current" / tool.RECEIPT).exists()
+    )
+    kit.rename(work / "removed-download")
+    cli = home / ".local/bin/ofn-edge"
+    for args in (
+        ["--version"],
+        ["--build-info"],
+        ["update", "status"],
+        ["update", "history"],
+        ["service", "status"],
+        ["bench", "--help"],
+        *(["bench", "--level", str(i)] for i in range(4)),
+        ["bench", "--level", "4", "--confirm-long"],
+        ["bench", "status"],
+        ["bench", "report"],
+        ["bench", "export"],
+    ):
+        result = subprocess.run(
+            [cli, *args],
+            env={**os.environ, "HOME": str(home)},
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        assert result.returncode == 0, (args, result.stdout[-800:], result.stderr[-500:])
+    evidence = list((home / "ofn-results/pi4-fixed").glob("*/dashboard.json"))
+    assert len(evidence) == 5 and all(
+        json.loads(file.read_text())["status"] == "NOT_RUN" for file in evidence
     )
     print(
         json.dumps(
