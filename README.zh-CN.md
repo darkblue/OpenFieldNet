@@ -1,6 +1,10 @@
 # OpenFieldNet
 
-## Edge 0.7.8 候选版
+## Edge 0.7.9 · Phase 7.8.1
+
+[单包安装、迁移与验收](docs/deployment/edge-install-quickstart.zh-CN.md) · [维护报告](docs/reviews/phase-07-8-1-review.md)
+
+## Edge 0.7.8 历史记录
 
 [统一发布入口](docs/deployment/edge-release-management.zh-CN.md) · [树莓派安装升级](docs/deployment/edge-update-client.zh-CN.md) · [中断恢复](docs/deployment/edge-update-recovery.zh-CN.md)。旧版本链接仅供历史溯源。
 

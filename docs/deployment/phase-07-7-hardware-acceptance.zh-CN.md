@@ -1,4 +1,5 @@
 # Phase 7.7 三节点静态台架与验收
+> [0.7.9 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
 
 > 0.7.8 请先使用[统一发布索引](edge-release-management.zh-CN.md)和[本地安装更新手册](edge-update-client.zh-CN.md)。以下旧版本和制品名称只用于历史复核。不要中断进行中的实验。
 
@@ -36,7 +37,7 @@ tr -d '\0' </proc/device-tree/model
 python3.12 --version
 df -h "$HOME"
 ip -br link
-test ! -e "$BASE" && mkdir -p "$STATE"
+test ! -e "$BASE" && mkdir -p "$BASE"
 (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
 install77() { python3.12 -B "$BUNDLE/scripts/edge_install.py" --prefix "$PREFIX" "$@"; }
 install77 verify --bundle "$BUNDLE"

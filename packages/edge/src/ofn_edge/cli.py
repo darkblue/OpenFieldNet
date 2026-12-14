@@ -14,6 +14,7 @@ from .diagnostics import serve
 from .lifecycle import signal_stop
 from .provenance import PROCESS, config_digest
 from .runtime import Runtime
+from .storage_guard import private_directory
 
 
 def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:
@@ -70,7 +71,20 @@ def main() -> int:
             )
             return 0
         if args.action in ("check-store", "export"):
-            output, code = inspection(config.state / "edge.db", args.action, args.limit)
+            private_directory(config.state)
+            if not (config.state / "edge.db").exists():
+                raise ConfigurationError(
+                    "Database not initialized. Run the approved first sample before check-store."
+                )
+            try:
+                output, code = inspection(config.state / "edge.db", args.action, args.limit)
+            except sqlite3.Error as exc:
+                if getattr(exc, "sqlite_errorcode", 0) in (
+                    sqlite3.SQLITE_BUSY,
+                    sqlite3.SQLITE_LOCKED,
+                ):
+                    raise ConfigurationError("Database busy") from exc
+                raise ConfigurationError(f"Database integrity or read failure: {exc}") from exc
             print(json.dumps(output))
             return code
         if config.profile not in STATIONS | {"robot-edge"}:
@@ -83,9 +97,7 @@ def main() -> int:
                 token = stream.read(257).strip()
             if not 16 <= len(token) <= 256 or any(byte < 33 or byte > 126 for byte in token):
                 raise ConfigurationError("Diagnostics token must be 16..256 printable characters")
-        config.state.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if config.state.stat().st_mode & 0o077:
-            raise ConfigurationError("Runtime state directory must be private to its owner (0700)")
+        private_directory(config.state, create=True)
         runtime = Runtime(config, signal_stop())
         runtime.configuration_digest = config_digest(args.config)
         server, thread = (

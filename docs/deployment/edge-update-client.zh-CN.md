@@ -1,4 +1,5 @@
 # Edge 0.7.8 本地维护
+> [0.7.9 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
 
 统一入口为[候选和正式索引](edge-release-management.zh-CN.md)。所有历史制品链接只用于溯源。普通用户、Linux 64 位、独立 Python 3.12、OpenSSL 3。不要重刷系统或更改系统 Python。仅在设备无采集、录像、长测、数据库写入时安排维护。操作者负责核实外部采集器和其他用户进程，工具只能检查部分本机活动。
 
@@ -26,7 +27,7 @@ up status
 已安装 0.1.0 或 0.7.7 的设备必须选择其原始前缀、原始 CFG 和实际 unit 路径。先核对 current 和 previous。无收据单 wheel 安装显示 UNKNOWN，保留原前缀，另建新前缀及独立配置，不做原地切换。首次安装才生成配置，示例为 4B-1。
 
 ~~~bash
-mkdir -p "$(dirname "$CFG")" "$HOME/.local/state/$NODE"
+mkdir -p "$(dirname "$CFG")"
 test ! -e "$CFG" && python3.12 -B "$B/scripts/edge_pi_config.py" --id "$NODE" --preset standard --role vehicle-station --state "$HOME/.local/state/$NODE" --output "$CFG"
 ~~~
 

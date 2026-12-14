@@ -341,6 +341,13 @@ def preflight(
             raw = config.read_bytes()
             contents = tomllib.loads(raw.decode())
             configuration_sha256 = hashlib.sha256(raw).hexdigest()
+            from edge_environment import inspect_state
+
+            try:
+                info = inspect_state(config, idle=False)
+                checks["runtime_storage"] = result("PASS", info)
+            except (OSError, ValueError, KeyError) as err:
+                checks["runtime_storage"] = result("FAIL", str(err))
             hardware = contents.get("hardware", {})
             configuration_features = {
                 "provider": hardware.get("provider", "mock"),
@@ -521,13 +528,33 @@ def install(
                     if "scripts/edge_update.py" in original["files"]:
                         tools = release / "maintenance-tools"
                         tools.mkdir()
-                        for script in ("edge_install.py", "edge_update.py", "edge_channel.py"):
+                        for script in (
+                            "edge_install.py",
+                            "edge_update.py",
+                            "edge_channel.py",
+                            "edge_environment.py",
+                            "storage_guard.py",
+                            "edge_setup.py",
+                            "edge_pi_config.py",
+                        ):
+                            if "scripts/" + script not in original["files"]:
+                                continue
                             shutil.copyfile(bundle / "scripts" / script, tools / script)
                             if (
                                 digest_file(tools / script)
                                 != original["files"]["scripts/" + script]
                             ):
                                 raise ValueError("Update helper digest mismatch")
+                        for rel, expected_hash in original["files"].items():
+                            if (
+                                rel.startswith("configs/edge/raspberry-pi/")
+                                or rel == "deployments/systemd/ofn-edge.service"
+                            ):
+                                output = release / rel
+                                output.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copyfile(bundle / rel, output)
+                                if digest_file(output) != expected_hash:
+                                    raise ValueError("Template digest mismatch")
                     shutil.copyfile(bundle / "release.json", release / "release.json")
                     if digest_file(release / "release.json") != identity["manifest_sha256"]:
                         raise ValueError("Manifest changed during installation")
@@ -543,6 +570,7 @@ def install(
                                 "features": features,
                                 "installed": versions,
                                 "installed_python": platform.python_version(),
+                                "python_executable": sys.executable,
                             },
                             indent=2,
                         )
@@ -620,7 +648,7 @@ def main() -> int:
     adding.add_argument("--features", choices=("core", "station", "zenoh"), default="core")
     inspect = commands.add_parser("preflight")
     inspect.add_argument("--bundle", type=Path)
-    inspect.add_argument("--storage", type=Path, required=True)
+    inspect.add_argument("--storage", type=Path)
     inspect.add_argument("--program", type=Path)
     verifying = commands.add_parser("verify")
     verifying.add_argument("--bundle", type=Path, required=True)
@@ -646,7 +674,20 @@ def main() -> int:
             manifest(args.bundle, args.commit, args.build_id, args.stage)
             return 0
         if args.action == "preflight":
-            report = preflight(args.config, args.bundle, args.storage, args.program)
+            location = args.storage
+            if args.config:
+                location = (
+                    args.config.absolute().parent
+                    / tomllib.loads(args.config.read_text())["storage"]["directory"]
+                )
+            if not location:
+                raise ValueError("supply --storage or --config")
+            report = preflight(
+                args.config,
+                args.bundle,
+                location if location.is_dir() else Path.home(),
+                args.program,
+            )
             print(json.dumps(report, indent=2))
             return (
                 2
@@ -681,6 +722,10 @@ def main() -> int:
                             "Standalone wheel requires --sha256; use a bundle for extras"
                         )
                     wheel, expected = args.wheel, args.sha256
+                if args.config:
+                    from edge_environment import inspect_state
+
+                    inspect_state(args.config, prefix, create=True)
                 install(prefix, wheel, expected, args.config, args.bundle, args.features)
             elif args.action == "rollback":
                 current, previous = (linked(prefix, name) for name in ("current", "previous"))

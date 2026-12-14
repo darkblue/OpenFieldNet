@@ -38,6 +38,9 @@ type Device = Snapshot & {
   channel?: string;
   protected?: string;
   last?: string;
+  environment?: string;
+  smoke?: string;
+  service?: string;
 };
 export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -138,6 +141,9 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
           features: text(raw.current?.features),
           channel: text(raw.policy?.channel),
           last: text(raw.last?.state),
+          environment: text(raw.storage?.state ?? raw.last?.environment),
+          smoke: text(raw.last_smoke?.runtime ?? raw.last?.runtime_smoke),
+          service: text(raw.last?.service),
           protected: text(raw.protected),
           installed_package: build(p),
           running_package: build(r),
@@ -257,6 +263,10 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
             功能 {d.features ?? "UNKNOWN"} · 渠道 {d.channel ?? "UNKNOWN"} ·
             保护 {d.protected ?? "UNKNOWN"} · 最近结果 {d.last ?? "UNKNOWN"} ·{" "}
             {d.observed_at}
+          </p>
+          <p>
+            历史环境 {d.environment ?? "UNKNOWN"} · 采样 {d.smoke ?? "UNKNOWN"}{" "}
+            · 安装时服务 {d.service ?? "UNKNOWN"}
           </p>
           <details>
             <summary>安装与进程来源</summary>安装 Git{" "}

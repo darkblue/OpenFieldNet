@@ -23,6 +23,7 @@ if __name__ == "__main__":
 
 import edge_install as installer
 from edge_channel import ARCH, BASE, BUDGET, MAX, catalogue, download, extract, require, version
+from edge_environment import inspect_state
 
 
 def utc():
@@ -58,8 +59,8 @@ def running(prefix):
     return found
 
 
-def protected(prefix):
-    if (prefix / "PROTECTED").exists():
+def protected(prefix, allow_runtime=False):
+    if (prefix / "PROTECTED").exists() or (prefix / "PROTECTED").is_symlink():
         return True
     for f in Path("/proc").glob("[0-9]*/cmdline"):
         if f.parent.name == str(os.getpid()):
@@ -80,11 +81,45 @@ def protected(prefix):
             b"phase75_bench.py",
         }:
             return True
-        if any(x.startswith(os.fsencode(prefix) + b"/") for x in args[:3]) and (
-            b"run" in args or b"ofn_mavlink.station" in args
+        if (
+            not allow_runtime
+            and any(x.startswith(os.fsencode(prefix) + b"/") for x in args[:3])
+            and (b"run" in args or b"ofn_mavlink.station" in args)
         ):
             return True
     return False
+
+
+def check_schema(src):
+    require(src.execute("PRAGMA user_version").fetchone() == (0,), "unsupported database schema")
+    for name in ("events", "observations"):
+        cols = [x[1] for x in src.execute(f"PRAGMA table_info({name})")]
+        require(
+            (not cols and name == "observations")
+            or cols == ["id", "payload", "confirmed"]
+            or (name == "events" and cols == ["id", "payload", "confirmed", "stored_at", "route"]),
+            "unsafe journal schema",
+        )
+
+
+def validate_unit(unit, prefix, config):
+    require(
+        unit.parent == Path.home() / ".config/systemd/user"
+        and unit.name.startswith("ofn")
+        and unit.suffix == ".service"
+        and not unit.is_symlink(),
+        "invalid user unit",
+    )
+    cmd = f"ExecStart={prefix}/current/bin/ofn-edge --config {config} run"
+    require(
+        [
+            line
+            for line in unit.read_text().replace("%h", str(Path.home())).splitlines()
+            if line.strip().startswith("ExecStart")
+        ]
+        == [f"ExecStartPre={prefix}/current/bin/ofn-edge --config {config} validate", cmd],
+        "unit binding mismatch",
+    )
 
 
 def backup(db, dest):
@@ -94,20 +129,7 @@ def backup(db, dest):
         def progress(*_):
             require(time.monotonic() < deadline, "database backup timeout")
 
-        require(
-            src.execute("PRAGMA user_version").fetchone() == (0,), "unsupported database schema"
-        )
-        for name in ("events", "observations"):
-            cols = [x[1] for x in src.execute(f"PRAGMA table_info({name})")]
-            require(
-                (not cols and name == "observations")
-                or cols == ["id", "payload", "confirmed"]
-                or (
-                    name == "events"
-                    and cols == ["id", "payload", "confirmed", "stored_at", "route"]
-                ),
-                "unsafe journal schema",
-            )
+        check_schema(src)
         with closing(sqlite3.connect(dest)) as dst:
             src.backup(dst, pages=128, progress=progress)
             require(
@@ -134,7 +156,7 @@ def precheck(prefix, config, folder, unit):
                 raise ValueError("supply bound --unit for service installation")
     data = tomllib.loads(config.read_text())
     require(data.get("version") == 1, "configuration schema incompatible")
-    state = (config.parent / data["storage"]["directory"]).resolve()
+    state = Path(inspect_state(config, prefix, create=True)["path"])
     require(not state.is_relative_to(prefix / "releases"), "data under release tree")
     require(not state.exists() or os.access(state, os.W_OK | os.X_OK), "storage not writable")
     db = state / "edge.db"
@@ -148,18 +170,7 @@ def precheck(prefix, config, folder, unit):
     if old:
         shutil.copyfile(old / installer.RECEIPT, folder / installer.RECEIPT)
     if unit:
-        require(
-            unit.parent == Path.home() / ".config/systemd/user"
-            and unit.name.startswith("ofn")
-            and unit.suffix == ".service"
-            and not unit.is_symlink(),
-            "invalid user unit",
-        )
-        cmd = f"ExecStart={prefix}/current/bin/ofn-edge --config {config} run"
-        require(
-            cmd in unit.read_text().replace("%h", str(Path.home())).splitlines(),
-            "unit binding mismatch",
-        )
+        validate_unit(unit, prefix, config)
         active = subprocess.check_output(
             ["systemctl", "--user", "show", unit.name, "-p", "ActiveState", "--value"],
             timeout=5,
@@ -272,8 +283,27 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
             "installation verification failed",
         )
         health(installer.linked(prefix, "current"), config)
+        info = inspect_state(config, prefix, probe=True)
+        marker = Path(info["path"]) / ".ofn-instance"
+        if not marker.exists():
+            with marker.open("x") as f:
+                f.write(str(prefix))
+        log(
+            "ENVIRONMENT_READY",
+            storage=info,
+            installation="INSTALLATION_COMPLETED",
+            environment="ENVIRONMENT_READY",
+            runtime_smoke="NOT_RUN",
+            sqlite="NOT_RUN",
+            service="SERVICE_PENDING",
+        )
     except Exception:  # noqa: BLE001 - restore links on every activation failure
-        log("FAILED", reason="activation or isolated health failure")
+        log(
+            "FAILED",
+            reason="activation or health failure",
+            environment="UNKNOWN",
+            installation="FAILED",
+        )
         if not old:
             if installer.linked(prefix, "current"):
                 (prefix / "current").unlink()
@@ -293,7 +323,7 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
     log(
         "ROLLED_BACK" if rollback else "COMPLETED",
         health="ISOLATED_PASS",
-        service="RESTART_REQUIRED",
+        service="SERVICE_PENDING",
     )
     return 0
 
@@ -323,11 +353,8 @@ def policy(path):
     return settings
 
 
-def run(a, prefix, db):
-    op = a.action
-    last = db.execute("SELECT record FROM history ORDER BY rowid DESC LIMIT 1").fetchone()
-    last = json.loads(last[0]) if last else {}
-    interrupted = last.get("state", "IDLE") not in {
+def unfinished(last):
+    return last.get("state", "IDLE") not in {
         "IDLE",
         "BLOCKED",
         "ROLLED_BACK",
@@ -336,6 +363,13 @@ def run(a, prefix, db):
         "WAITING_APPROVAL",
         "STAGED",
     }
+
+
+def run(a, prefix, db):
+    op = a.action
+    last = db.execute("SELECT record FROM history ORDER BY rowid DESC LIMIT 1").fetchone()
+    last = json.loads(last[0]) if last else {}
+    interrupted = unfinished(last)
     if op == "history":
         print(
             json.dumps(
@@ -420,6 +454,8 @@ def run(a, prefix, db):
                 (interrupted or last.get("recovery_required")) and a.config,
                 "no pending recovery or missing config",
             )
+            require(not protected(prefix), "protected workload")
+            inspect_state(a.config, prefix)
             health(installer.linked(prefix, "current"), a.config)
             log("COMPLETED", ack=last["transaction"])
             return 0
@@ -452,7 +488,16 @@ def run(a, prefix, db):
                 index,
                 channel,
                 prefix / "publisher.pem",
-                None if cfg["require_signature"] else a.unsigned_index,
+                None
+                if cfg["require_signature"]
+                and not (
+                    a.allow_unsigned_candidate
+                    and a.index
+                    and channel == "candidate"
+                    and not (prefix / "update.toml").exists()
+                    and not (prefix / "update.toml").is_symlink()
+                )
+                else a.unsigned_index,
             )
             if op == "check":
                 event["eligible"] = not event["protected"] and event["free_bytes"] > BUDGET
@@ -537,7 +582,7 @@ def run(a, prefix, db):
         reason = str(exc) if type(exc) is ValueError else type(exc).__name__
         log(
             "BLOCKED",
-            reason=reason[:160],
+            reason=reason[:600],
             recovery_required=event.get("state")
             in ("ROLLING_BACK", "FAILED", "HEALTH_CHECK", "INSTALLING"),
         )
@@ -545,6 +590,15 @@ def run(a, prefix, db):
 
 
 def main():
+    if sys.argv[1:2] in (["inspect-legacy"], ["migrate-legacy"], ["service"]):
+        import edge_setup
+
+        if Path(__file__).parent.name == "maintenance-tools":
+            if sys.argv[1] == "migrate-legacy" and "--legacy-prefix" not in sys.argv:
+                sys.argv.extend(["--legacy-prefix", str(Path(__file__).resolve().parents[3])])
+            elif sys.argv[1] != "migrate-legacy" and "--prefix" not in sys.argv:
+                sys.argv.extend(["--prefix", str(Path(__file__).resolve().parents[3])])
+        return edge_setup.main()
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "action",
@@ -571,6 +625,11 @@ def main():
         parser.add_argument("--" + arg, type=Path)
     parser.add_argument("--approve")
     parser.add_argument("--unsigned-index")
+    parser.add_argument(
+        "--allow-unsigned-candidate",
+        action="store_true",
+        help="one pinned offline candidate only, cannot override an existing policy",
+    )
     parser.add_argument("--features", choices=["core", "station", "zenoh"], default="core")
     a = parser.parse_args()
     prefix = a.prefix.resolve()

@@ -1,6 +1,10 @@
 # OpenFieldNet
 
-## Edge 0.7.8 candidate
+## Edge 0.7.9 · Phase 7.8.1
+
+[Single-architecture installer](docs/deployment/edge-install-quickstart.zh-CN.md) · [Maintenance report](docs/reviews/phase-07-8-1-review.md)
+
+## Edge 0.7.8 history
 
 [Release channels](docs/deployment/edge-release-management.zh-CN.md) · [Local update CLI](docs/deployment/edge-update-client.zh-CN.md) · [Report](docs/reviews/phase-07-8-review.md). Upgrades require local authorization. Board acceptance remains NOT_RUN.
 

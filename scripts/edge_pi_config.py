@@ -4,8 +4,12 @@ import argparse
 import json
 import os
 import re
+import sys
 import tomllib
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from edge_environment import private_directory
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = ("robot-edge", "fixed-station", "vehicle-station", "vessel-station", "portable-station")
@@ -46,6 +50,9 @@ def main() -> int:
     try:
         contents = serialize(profile(args.preset, args.role, args.id, args.state))
         os.umask(0o077)
+        if args.output.exists() or args.output.is_symlink():
+            raise ValueError("Refusing to replace configuration")
+        private_directory(args.state.expanduser(), create=True)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as stream:
             stream.write(contents)
