@@ -62,7 +62,14 @@ function utc(at?: number) {
     : new Date(performance.timeOrigin + at).toISOString();
 }
 
-export function LiveVideo({ telemetry }: { telemetry?: Device }) {
+export function LiveVideo({
+  telemetry,
+  overlay,
+}: {
+  telemetry?: Device;
+  overlay?: string[];
+}) {
+  const [visible, show] = useState(true);
   const video = useRef<HTMLVideoElement>(null);
   const lastFrame = useRef<FrameClock | undefined>(undefined);
   const [source, setSource] = useState<Source>();
@@ -80,7 +87,7 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
     async function poll() {
       try {
         const response = await fetch("/api/v1/media/source", {
-          signal: abort.signal,
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5500)]),
         });
         if (!response.ok) throw Error();
         setSource(await response.json());
@@ -147,7 +154,7 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
           method: "POST",
           headers: { "Content-Type": "application/sdp" },
           body: peer.localDescription?.sdp,
-          signal: abort.signal,
+          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5500)]),
         });
         if (!response.ok) throw Error();
         location = response.headers.get("Location");
@@ -228,21 +235,62 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
           ? "正在连接"
           : "等待播放";
 
+  const desktop = source?.source_type === "desktop_uvc";
+  const fresh = status === "正在播放" && idle !== undefined && idle <= 3;
   return (
     <section className="panel research" aria-label="实时视频">
       <div className="section-title">
         <h2>实时视频</h2>
-        <span>WebRTC · 合成摄像头</span>
+        <span>
+          WebRTC ·{" "}
+          {desktop
+            ? "USB 桌面 · 操作者声明"
+            : source
+              ? "合成摄像头"
+              : "来源未知"}
+        </span>
       </div>
       <p>
-        {source?.device_id ?? "sim-01"} · {source?.codec ?? "H264"} ·{" "}
+        {source?.device_id ?? "UNKNOWN"} · {source?.codec ?? "H264"} ·{" "}
         {source?.stream_status === "ready"
           ? "来源可用"
           : source?.stream_status === "disabled"
             ? "媒体服务未启用"
             : "来源不可用"}
       </p>
-      <video ref={video} autoPlay muted playsInline aria-label="合成实时画面" />
+      {overlay && (
+        <label>
+          <input
+            type="checkbox"
+            checked={visible}
+            onChange={(e) => show(e.target.checked)}
+          />{" "}
+          Viewer OSD · 仅本地显示
+        </label>
+      )}
+      <div className="monitor-player">
+        <video
+          style={{ opacity: fresh ? 1 : 0 }}
+          ref={video}
+          autoPlay
+          muted
+          playsInline
+          aria-label={desktop ? "桌面实时画面" : "合成实时画面"}
+        />
+        {overlay && visible && (
+          <div aria-label="视频信息叠加" className="monitor-osd">
+            <div>
+              {source?.camera_id ?? "UNKNOWN"} ·{" "}
+              {source?.source_type ?? "UNKNOWN"} · {status} ·{" "}
+              {fresh && stats.width ? stats.width + "×" + stats.height : "—"} ·{" "}
+              {fresh ? (stats.fps ?? "—") : "—"} fps
+            </div>
+            {overlay.map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="research-actions">
         <button
           disabled={source?.stream_status !== "ready"}
@@ -256,7 +304,7 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
         {stream && <button onClick={() => setStream(false)}>停止播放</button>}
       </div>
       <p role="status">{status}</p>
-      {stream && (
+      {fresh && (
         <>
           <p
             aria-label="接收统计"
@@ -281,8 +329,8 @@ export function LiveVideo({ telemetry }: { telemetry?: Device }) {
           </p>
           <p>
             最近呈现 {idle?.toFixed(1) ?? "未知"} s · 端到端延迟未知 ·
-            {source?.device_id ?? "sim-01"} 遥测采集{" "}
-            {telemetry?.captured_at ?? "未知"}
+            {source?.device_id ?? "UNKNOWN"} 遥测采集{" "}
+            {desktop ? "未关联" : (telemetry?.captured_at ?? "未知")}
           </p>
         </>
       )}

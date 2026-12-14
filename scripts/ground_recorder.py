@@ -23,12 +23,13 @@ def main():
     record.add_argument("--interval", type=float, default=1)
     record.add_argument("--clock", choices=("system", "local", "chrony", "ptp"), default="local")
     record.add_argument("--nmea", type=Path)
+    record.add_argument("--segment-samples", type=int, default=5000)
     attach = commands.add_parser("attach")
     attach.add_argument("name")
     attach.add_argument("source", type=Path)
     commands.add_parser("note").add_argument("text")
     commands.add_parser("pack").add_argument("output", type=Path)
-    for name in ("stop", "check", "seal", "verify"):
+    for name in ("stop", "check", "seal", "verify", "inspect"):
         commands.add_parser(name)
     args = parser.parse_args()
     folder = args.folder
@@ -37,7 +38,9 @@ def main():
         case "create":
             recorder.create(folder, args.experiment, args.device)
         case "start":
-            recorder.record(folder, args.seconds, args.interval, args.clock, args.nmea)
+            recorder.record(
+                folder, args.seconds, args.interval, args.clock, args.nmea, args.segment_samples
+            )
         case "stop":
             if not (folder / "recording").is_file():
                 parser.error("not recording")
@@ -51,6 +54,7 @@ def main():
                 result = recorder.verify(folder)
             else:
                 with recorder.exclusive(folder) as store:
+                    recorder.check_parts(folder)
                     hardware = LinuxProvider(None).sample()
                     result = {
                         "journal_ok": store.check(),
@@ -62,6 +66,8 @@ def main():
                         "unclean_exit": (folder / "recording").exists(),
                         "partial_files": sum(p.name.endswith(".partial") for p in folder.iterdir()),
                     }
+        case "inspect":
+            result = recorder.inspect(folder)
         case "seal":
             result = recorder.seal(folder)
         case "pack":

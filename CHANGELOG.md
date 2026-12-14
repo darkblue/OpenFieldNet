@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.7 · Edge candidate
+
+- Aligned the four edge distributions, added schema 3 build manifests, independent installation receipts, versioned native artifacts, build comparison and read-only device inventory. Preserved old report readers.
+
+## Phase 7.7
+
+- Separated historical station recovery checks from the live receipt page so new observations cannot displace the outage evidence.
+- Fixed an Nginx redirect loop that hid the recording catalogue and prevented selecting clips for historical video alignment.
+- Scheduled recorder samples by monotonic deadline. Retained immutable volumes, missed slots, clock evidence and capture diagnostics.
+- Added Ground Test Monitor, browser-only OSD, independent desktop media input and a hardware evidence manifest.
+- Connected series playback, raw sample statistics, scoped exports and segmented media sidecars to Flight Review.
+- Packaged the bench instructions and added native recorder and browser regression checks.
+
 ## Phase 7.6
 
 - Added a private Linux recorder with interrupted-session checks, sealed originals and offline verification in both native candidate bundles.

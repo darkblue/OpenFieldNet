@@ -17,7 +17,9 @@ def serve(runtime: Runtime, host: str, port: int, key: bytes) -> tuple[HTTPServe
             if not hmac.compare_digest(authorization, b"Bearer " + key):
                 self.reply(401, {"error": "unauthorized"})
                 return
-            if self.path == "/v1/state":
+            if self.path == "/v1/inventory":
+                self.reply(200 if runtime.view else 503, runtime.view.get("inventory", {}))
+            elif self.path == "/v1/state":
                 self.reply(200 if runtime.view else 503, runtime.view)
             elif self.path == "/v1/events":
                 self.reply(200, {"records": runtime.recent})

@@ -309,9 +309,13 @@ def create_app() -> FastAPI:
         return {"mode": "REPLAY", "records": app.state.edge_archive.summary(node_id, limit)}
 
     @app.get("/api/v1/sitl-stations")
-    def station_receptions(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40):
+    def station_receptions(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 40,
+        observed_through: AwareDatetime | None = None,
+    ):
         require(request)
-        return app.state.station_archive.summary(limit)
+        return app.state.station_archive.summary(limit, observed_through=observed_through)
 
     @app.get("/api/v1/sitl-topology")
     def station_topology(

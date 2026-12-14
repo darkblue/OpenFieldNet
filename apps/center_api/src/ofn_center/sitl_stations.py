@@ -106,7 +106,7 @@ class StationArchive:
                     id=receipt_key,
                     event_id=event_key,
                     station_id=record.station.station_id,
-                    observed_at=record.observed_at.isoformat(),
+                    observed_at=record.observed_at.astimezone(UTC).isoformat(),
                     payload=receipt,
                 )
                 .on_conflict_do_nothing()
@@ -173,7 +173,8 @@ class StationArchive:
             raise ValueError("Mismatched presence identity")
         self.membership.apply(report, event.observed_at)
 
-    def summary(self, limit: int) -> dict:
+    def summary(self, limit: int, *, observed_through: datetime | None = None) -> dict:
+        """Optional UTC cutoff applies only to the receipt page, never to archive totals."""
         with self.engine.connect() as db:
             counts = dict(
                 db.execute(
@@ -185,11 +186,15 @@ class StationArchive:
                 .all()
             )
             unique = db.scalar(select(func.count()).select_from(station_events))
+            page = select(station_receipts.c.payload, station_events.c.payload).join(station_events)
+            if observed_through is not None:
+                # The transport stamps UTC. Preserve the original timestamp inside payload.
+                cutoff = observed_through.astimezone(UTC).isoformat()
+                page = page.where(station_receipts.c.observed_at <= cutoff)
             entries = db.execute(
-                select(station_receipts.c.payload, station_events.c.payload)
-                .join(station_events)
-                .order_by(station_receipts.c.observed_at.desc())
-                .limit(limit)
+                page.order_by(
+                    station_receipts.c.observed_at.desc(), station_receipts.c.id.desc()
+                ).limit(limit)
             )
             records = [{**row[0], "event": row[1]} for row in entries]
         return {

@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from uuid import NAMESPACE_URL, uuid5
 
-VERSION = "ground-7.6.1"
+VERSION = "ground-7.7.0"
 
 
 def lineage(

@@ -1,3 +1,4 @@
+import {GroundMonitor} from "./GroundMonitor";
 import { FormEvent, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -159,6 +160,7 @@ function App() {
           <nav className="research-tabs" aria-label="工作区页面">
             {[
               "Operations",
+              "Ground Test Monitor",
               "Network",
               "Dynamic Topology",
               "Protocol Lab",
@@ -218,6 +220,10 @@ function App() {
         )}
         {snapshot && page === "GCS Compatibility" && <GcsCompatibility />}
         {snapshot && page === "Station Observation" && <StationObservations />}
+        {snapshot && page === "Ground Test Monitor" && <GroundMonitor operator={!!snapshot.operator} openReplay={(key) => {
+          setReplaySource(key);
+          setPage("Flight Review");
+        }} />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
         {snapshot && page === "Flight Review" && (
           <FlightReview initialSource={replaySource} key={replaySource ?? "default"}

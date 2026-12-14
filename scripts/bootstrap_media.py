@@ -1,5 +1,6 @@
 """Create local credentials for the media profile without rotating an existing set."""
 
+import argparse
 import json
 import os
 import secrets
@@ -24,11 +25,16 @@ def provision_srt(target: Path) -> None:
 
 
 def main() -> None:
-    target = ROOT / ".local" / "media"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--desktop", action="store_true")
+    desktop = parser.parse_args().desktop
+    stream = "desktop" if desktop else "synthetic"
+    target = ROOT / ".local" / ("desktop-media" if desktop else "media")
     if target.exists():
         if not all((target / file).is_file() for file in ("server.yml", "publish.env", "reader")):
             raise RuntimeError("Media development credentials are incomplete")
-        provision_srt(target)
+        if not desktop:
+            provision_srt(target)
         return
     target.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
@@ -49,24 +55,25 @@ def main() -> None:
             "authMethod": "internal",
             "authInternalUsers": [
                 {
-                    "user": "simulation-camera",
+                    "user": "bench-camera" if desktop else "simulation-camera",
                     "pass": publisher,
-                    "permissions": [{"action": "publish", "path": "synthetic"}],
+                    "permissions": [{"action": "publish", "path": stream}],
                 },
                 {
                     "user": "viewer-gateway",
                     "pass": reader,
-                    "permissions": [{"action": "read", "path": "synthetic"}, {"action": "api"}],
+                    "permissions": [{"action": "read", "path": stream}, {"action": "api"}],
                 },
             ],
-            "paths": {"synthetic": {"source": "publisher", "maxReaders": 8}},
+            "paths": {stream: {"source": "publisher", "maxReaders": 8}},
         }
         (bundle / "server.yml").write_text(json.dumps(config, indent=2) + "\n")
         (bundle / "reader").write_text(reader + "\n")
         (bundle / "publish.env").write_text("OFN_MEDIA_PUBLISH_PASSWORD=" + publisher + "\n")
         for file in bundle.iterdir():
             file.chmod(0o444 if file.name == "reader" else 0o400)
-        provision_srt(bundle)
+        if not desktop:
+            provision_srt(bundle)
         bundle.rename(target)
 
 

@@ -131,6 +131,20 @@ def preflight(args, plan: dict) -> dict:
     if free < 128 * 1024 * 1024:
         raise ValueError("at least 128 MiB of available storage is required")
     return {
+        **{
+            k: identity[k]
+            for k in (
+                "release_version",
+                "stage",
+                "build_python",
+                "build_timestamp",
+                "ci_run_id",
+                "ci_run_attempt",
+                "dependency_lock_sha256",
+                "core_sha256",
+            )
+            if k in identity
+        },
         "git_commit": identity["git_commit"],
         "build_id": identity["build_id"],
         "software_version": identity["version"],

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -52,3 +52,36 @@ def test_distinct_receptions_and_durable_retries(tmp_path):
     conflicting = a.model_copy(update={"event": event.model_copy(update={"wire_sha256": "b" * 64})})
     with pytest.raises(ValueError):
         archive.persist(conflicting)
+
+
+def test_recovered_receipt_outside_latest_page(tmp_path):
+    store = Store("sqlite:///" + str(tmp_path / "backlog.db"))
+    metadata.create_all(store.engine)
+    archive = StationArchive(store.engine, None)
+    sender = common.MAVLink(None, srcSystem=1, srcComponent=1)
+    frame = decode_frame(sender.heartbeat_encode(2, 3, 0, 0, 3).pack(sender))
+    station = StationMetadata(station_id="station-fixed-a", kind="fixed", position_enu_m=(0, 0, 0))
+    boot, session = uuid4(), uuid4()
+    cutoff = datetime(2026, 1, 1, tzinfo=UTC)
+    # Deliver the historical receipt last, using a different offset for the same instant.
+    for index in [*range(1, 101), 0]:
+        observed = cutoff + timedelta(milliseconds=index)
+        if not index:
+            observed = observed.astimezone(timezone(timedelta(hours=8)))
+        archive.persist(
+            ReceptionRecord(
+                station=station,
+                station_session=session,
+                observed_at=observed,
+                event=TelemetryEvent.create(boot, index, frame, observed),
+            )
+        )
+    assert all(
+        datetime.fromisoformat(r["observed_at"]) > cutoff for r in archive.summary(100)["records"]
+    )
+    history = StationArchive(store.engine, None).summary(100, observed_through=cutoff)
+    assert len(history["records"]) == 1
+    assert history["records"][0]["observed_at"] == "2026-01-01T08:00:00+08:00"
+    assert history["station_counts"] == {"station-fixed-a": 101}
+    assert history["unique_events"] == 101
+    assert not archive.summary(100, observed_through=cutoff - timedelta(seconds=1))["records"]

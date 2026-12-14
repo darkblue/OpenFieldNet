@@ -31,6 +31,23 @@ class Build(StrictModel):
     python: ID
     manifest_sha256: SHA
     signature: Literal["UNSIGNED"]
+    release_version: ID | None = None
+    stage: ID | None = None
+    build_python: ID | None = None
+    build_timestamp: AwareDatetime | None = None
+    ci_run_id: ID | None = None
+    ci_run_attempt: Count | None = None
+    dependency_lock_sha256: SHA | None = None
+    core_sha256: SHA | None = None
+
+    @model_validator(mode="after")
+    def validate_lineage(self):
+        if self.release_version and (
+            self.release_version != self.software_version
+            or self.release_version != "0." + str(self.stage)
+        ):
+            raise ValueError("Inconsistent release and stage")
+        return self
 
 
 class Connection(StrictModel):

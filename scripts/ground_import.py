@@ -253,6 +253,10 @@ def recording_stream(path: Path, setup: dict):
                 serial_state=item["serial_state"],
                 camera_state=item["camera_state"],
             )
+            for field in ("slot", "missed_before", "lateness_s", "read_s", "clock_probe"):
+                row[field] = item.get(field)
+            if item.get("error") or item.get("missed_before"):
+                row["event"] = "GAP"
             if item["temperature"]:
                 row.update(temperature_c=item["temperature"][0]["value"])
             for network in item["network"]:
@@ -308,7 +312,7 @@ def segments(path: Path, setup: dict, kind: str, output: Path, limit: int = 5000
         if len(raw) > 8 * 1024**2 or len(result) >= 256:
             raise ValueError("archive quota exceeded")
         name = f"{run.session}.json"
-        with (output / name).open("xb") as f:
+        with (output / (name + ".pending")).open("xb") as f:
             f.write(raw)
         result.append(
             {
@@ -352,6 +356,17 @@ def segments(path: Path, setup: dict, kind: str, output: Path, limit: int = 5000
             flush(name)
     if not result or digest(path) != fingerprint:
         raise ValueError("empty or changed source")
+    for volume in result:
+        pending = output / (volume["file"] + ".pending")
+        document = GroundRun.model_validate_json(pending.read_bytes())
+        document.part_count = parts[volume["topic"], volume["epoch"]]
+        payload = document.model_dump_json(exclude_none=True).encode()
+        if len(payload) > 8 * 1024**2:
+            raise ValueError("volume too large")
+        with (output / volume["file"]).open("xb") as stream_out:
+            stream_out.write(payload)
+        volume["sha256"] = sha256(payload).hexdigest()
+        pending.unlink()
     with (output / "index.json").open("x") as f:
         json.dump({"source_sha256": fingerprint, "parts": result}, f, indent=2)
     return result

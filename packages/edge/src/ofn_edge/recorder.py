@@ -4,9 +4,7 @@ import fcntl
 import json
 import os
 import re
-import resource
 import shutil
-import signal
 import struct
 import time
 import zipfile
@@ -14,11 +12,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
-from threading import Event
 from uuid import UUID, uuid4
 
-from .clock import observe
-from .hardware import LinuxProvider, resources
 from .journal import Journal
 
 FILES = {
@@ -29,6 +24,7 @@ FILES = {
     "camera.webm",
     "camera.mp4",
     "bench.json",
+    "segments.json",
     "events.jsonl",
     "experiment.json",
 }
@@ -82,19 +78,21 @@ def exclusive(folder: Path):
 
 
 def add(store: Journal, kind: str, **fields):
+    identifier = str(uuid4())
     if not store.append(
         "events",
-        uuid4(),
+        identifier,
         encode(
             {"kind": kind, "utc": datetime.now(UTC).isoformat(), "mono": time.monotonic(), **fields}
         ).decode(),
     ):
         raise ValueError("journal full")
+    return identifier
 
 
 def attach(folder: Path, name: str, source: Path):
     if (
-        name not in FILES - {"events.jsonl", "experiment.json"}
+        name not in FILES - {"events.jsonl", "experiment.json", "segments.json"}
         or not source.is_file()
         or source.is_symlink()
     ):
@@ -148,7 +146,14 @@ def note(folder: Path, text: str):
             store.close()
 
 
-def record(folder: Path, seconds: int, interval: float, method: str, serial: Path | None = None):
+def record(
+    folder: Path,
+    seconds: int,
+    interval: float,
+    method: str,
+    serial: Path | None = None,
+    segment_samples: int = 5000,
+):
     if not 1 <= seconds <= 259200 or not 0.1 <= interval <= 300 or seconds / interval > 290000:
         raise ValueError("invalid sampling budget")
     with exclusive(folder) as store:
@@ -159,76 +164,22 @@ def record(folder: Path, seconds: int, interval: float, method: str, serial: Pat
             ).fetchone()
         ):
             raise ValueError("use a new acquisition directory")
-        metadata = json.loads((folder / "experiment.json").read_bytes())
-        boot = str(UUID(Path("/proc/sys/kernel/random/boot_id").read_text().strip()))
-        stop = Event()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            signal.signal(sig, lambda *_: stop.set())
-        provider = LinuxProvider(serial)
-        provider.start()
-        started = last = time.monotonic()
-        previous = time.process_time()
-        marker = folder / "recording"
-        marker.touch(exist_ok=False)
-        add(store, "start", boot_session=boot, method=method, interval=interval)
-        raw = (folder / "nmea.txt").open("xb") if serial else None
-        try:
-            clock_due = 0.0
-            while (
-                time.monotonic() - started < seconds
-                and not stop.is_set()
-                and not (folder / "stop").exists()
-            ):
-                system = resources(folder)
-                if (
-                    system["disk_free_bytes"] < RESERVE
-                    or sum(p.stat().st_size for p in folder.iterdir()) > LIMIT
-                ):
-                    add(store, "storage_limit")
-                    break
-                snap = provider.sample()
-                chunk = snap["serial_input"].pop("data_hex", None)
-                if raw and chunk:
-                    raw.write(bytes.fromhex(chunk))
-                    raw.flush()
-                now = time.monotonic()
-                cpu = time.process_time()
-                clock = None
-                if now >= clock_due:
-                    clock = observe(metadata["device"], boot, method)
-                    clock_due = now + 60
-                interfaces = [
-                    {k: row[k] for k in ("name", "operstate", "carrier", "rx_bytes", "tx_bytes")}
-                    for row in snap["network"]["value"][:32]
-                ]
-                add(
-                    store,
-                    "sample",
-                    clock=clock,
-                    temperature=snap["temperature_c"]["value"],
-                    network=interfaces,
-                    serial_state=snap["serial_input"]["state"],
-                    camera_state=snap["camera"]["state"],
-                    disk_free_bytes=system["disk_free_bytes"],
-                    peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                    cpu_pct=100 * (cpu - previous) / (now - last)
-                    if last > started and now > last
-                    else None,
-                )
-                previous, last = cpu, now
-                until = min(started + seconds, now + interval)
-                while not stop.is_set() and not (folder / "stop").exists():
-                    remaining = until - time.monotonic()
-                    if remaining <= 0:
-                        break
-                    stop.wait(min(remaining, 0.25))
-            add(store, "stop")
-        finally:
-            if raw:
-                raw.close()
-            provider.close()
-        if marker.exists():
-            marker.unlink()
+        from .capture import run
+
+        run(folder, store, seconds, interval, method, serial, segment_samples)
+
+
+def check_parts(folder: Path):
+    index = folder / "segments.json"
+    if not index.exists():
+        return
+    if index.stat().st_size > 2 * 1024**2:
+        raise ValueError("segment index too large")
+    for i, item in enumerate(json.loads(index.read_bytes())["segments"]):
+        name = f"samples-{i:04d}.jsonl"
+        path = folder / name
+        if item["file"] != name or path.is_symlink() or digest(path) != item["sha256"]:
+            raise ValueError("segment digest mismatch")
 
 
 def seal(folder: Path):
@@ -236,6 +187,7 @@ def seal(folder: Path):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if any(p.name.endswith(".partial") for p in folder.iterdir()):
             raise ValueError("incomplete attachment")
+        check_parts(folder)
         if (folder / "recording").exists():
             add(store, "unclean_exit")
         events = folder / "events.jsonl"
@@ -342,3 +294,93 @@ def verify_zip(path: Path):
             if h.hexdigest() != value:
                 raise ValueError("digest mismatch")
         return files
+
+
+def inspect(folder: Path) -> dict:
+    """Reconcile segment hashes against raw journal export, even after transferring the ZIP."""
+    files = verify(folder)
+    meta = json.loads((folder / "experiment.json").read_bytes())
+    index: dict = {}
+    if "segments.json" in files:
+        if (folder / "segments.json").stat().st_size > 2 * 1024**2:
+            raise ValueError("oversize index")
+        index = json.loads((folder / "segments.json").read_bytes())
+    parts = index.get("segments", [])
+    pos = actual = errors = count = clock_count = 0
+    checksum = sha256()
+    start: dict = {}
+    end: dict = {}
+    last_clock = None
+    unclean = False
+    last_slot = -1
+    with (folder / "events.jsonl").open("rb") as stream:
+        while line := stream.readline(65537):
+            if len(line) > 65536:
+                raise ValueError("oversize event")
+            event = json.loads(line)
+            kind = event["kind"]
+            if kind == "start":
+                start = event
+            elif kind == "stop":
+                end = event
+            elif kind == "unclean_exit":
+                unclean = True
+            elif kind == "sample":
+                if event.get("clock"):
+                    clock_count += 1
+                    last_clock = event["clock"]
+                if "slot" in event:
+                    if event["slot"] <= last_slot:
+                        raise ValueError("slot regression")
+                    last_slot = event["slot"]
+                actual += 1
+                errors += int(bool(event.get("error")))
+                checksum.update(line)
+                count += 1
+                if pos < len(parts) and count == parts[pos]["actual"]:
+                    p = parts[pos]
+                    if (
+                        checksum.hexdigest() != p["sha256"]
+                        or p["index"] != pos
+                        or any(p[k] != meta[k] for k in ("experiment", "session", "device"))
+                        or p["boot_session"] != start["boot_session"]
+                        or p["build"] != start.get("build")
+                    ):
+                        raise ValueError("segment mismatch")
+                    pos += 1
+                    count = 0
+                    checksum = sha256()
+    planned = start.get("planned")
+    passed = bool(
+        parts
+        and start
+        and end
+        and not unclean
+        and index.get("complete")
+        and not errors
+        and pos == len(parts)
+        and not count
+        and actual == planned == end.get("actual") == index.get("actual")
+        and last_slot == actual - 1
+        and end.get("reason") == "COMPLETED"
+    )
+    return {
+        "kind": "capture",
+        "experiment": meta["experiment"],
+        "device": meta["device"],
+        "session": meta["session"],
+        "build": start.get("build"),
+        "boot_session": start.get("boot_session"),
+        "files": files,
+        "segments": pos,
+        "actual": actual,
+        "planned": planned,
+        "errors": errors,
+        "missed": planned - actual if planned is not None else None,
+        "clock_count": clock_count,
+        "clock": last_clock,
+        "unclean_exit": unclean,
+        "unsealed_samples": count,
+        "status": "PASS" if passed else "FAIL" if unclean or errors else "PARTIAL",
+        "scope": "RECORDER_INTEGRITY_ONLY",
+    }

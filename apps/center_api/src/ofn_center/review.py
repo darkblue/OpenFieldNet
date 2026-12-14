@@ -153,7 +153,10 @@ def routes(
     operator: Callable[[Request], None],
     lab_archive: Callable[..., dict],
 ) -> APIRouter:
+    from . import acceptance
+
     router = APIRouter(prefix="/api/v1/review")
+    router.include_router(acceptance.routes(require, operator, root))
     router.include_router(recorded_media.routes(require, operator, lambda: root() / "media"))
     router.include_router(physical_bench.routes(require, operator, lambda: root() / "bench"))
 
@@ -174,6 +177,17 @@ def routes(
             data = demo()
             tracks = fixture_tracks(data)
             recording = data["recording"]
+        elif source.startswith("series:"):
+            from .series import timeline
+
+            try:
+                tracks = [timeline(root() / "ground", UUID(source[7:]))]
+            except ValueError as exc:
+                raise HTTPException(422, "invalid_series") from exc
+            master.update(
+                timestamp_basis=tracks[0]["basis"], time_limit_s=tracks[0]["time_limit_s"]
+            )
+            recording = None
         elif source.startswith("ground:"):
             try:
                 session = UUID(source.removeprefix("ground:"))

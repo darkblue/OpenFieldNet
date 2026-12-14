@@ -215,7 +215,10 @@ def download(name: str, data: bytes):
 
 
 def routes(require, operator, root, report_for):
+    from . import series
+
     router = APIRouter(prefix="/ground")
+    router.include_router(series.routes(require, root))
 
     @router.get("")
     def catalogue(request: Request):
@@ -264,8 +267,13 @@ def routes(require, operator, root, report_for):
     def summary(request: Request, ids: Annotated[list[UUID], Query(min_length=1, max_length=6)]):
         require(request)
         rows = []
+        seen = set()
         for key in dict.fromkeys(ids):
             meta, analysis, _, _ = read(root(), key)
+            series_id = meta.get("series_id")
+            if series_id and series_id in seen:
+                raise HTTPException(409, "use_series_summary_for_multiple_parts")
+            seen.add(series_id)
             rows.extend(summary_rows(meta, analysis))
         return download("multi-run.csv", table(rows))
 

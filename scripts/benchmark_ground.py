@@ -5,10 +5,11 @@ import json
 import platform
 import resource
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from time import perf_counter
+from time import perf_counter, process_time
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -18,6 +19,7 @@ from ofn_center.ground import routes
 def sustained(hours: int):
     from ground_import import segments
 
+    wall, cpu = perf_counter(), process_time()
     count = hours * 3600 * 10
     with TemporaryDirectory() as directory:
         root = Path(directory)
@@ -41,7 +43,7 @@ def sustained(hours: int):
         start = perf_counter()
         parts = segments(data, metadata, "jsonl", root / "parts")
         measurements = {
-            "stage": "7.6",
+            "stage": "7.7",
             "source": "SYNTHETIC_SOFTWARE_ONLY",
             "machine": platform.machine(),
             "python": platform.python_version(),
@@ -65,6 +67,29 @@ def sustained(hours: int):
             measurements.update(
                 import_s=perf_counter() - start,
                 sqlite_bytes=(root / "ground.sqlite").stat().st_size,
+            )
+            start = perf_counter()
+            url = "/ground/series/" + json.loads(raw)["series_id"]
+            with ThreadPoolExecutor(2) as pool:
+                for r in pool.map(
+                    lambda _: client.get(url + "/samples?metric=temperature_c&offset=4998&limit=4"),
+                    range(2),
+                ):
+                    r.raise_for_status()
+                    page = r.json()
+                    assert (
+                        page["valid"] == count and len({row["part"] for row in page["rows"]}) == 2
+                    )
+            measurements.update(
+                concurrent_queries_s=perf_counter() - start,
+                clients=2,
+                missing=count - page["count"],
+            )
+            start = perf_counter()
+            result = client.get(url + "/archive?metric=temperature_c")
+            result.raise_for_status()
+            measurements.update(
+                series_export_s=perf_counter() - start, series_zip_bytes=len(result.content)
             )
             start = perf_counter()
             rows = 0
@@ -103,12 +128,13 @@ def sustained(hours: int):
             peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         )
         db.close()
+        measurements.update(wall_s=perf_counter() - wall, cpu_s=process_time() - cpu)
         print(json.dumps(measurements, indent=2))
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--hours", type=int, choices=(1, 4))
+    parser.add_argument("--hours", type=int, choices=(1, 4, 24))
     args = parser.parse_args()
     if args.hours:
         sustained(args.hours)
