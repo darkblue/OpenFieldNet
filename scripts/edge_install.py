@@ -341,6 +341,13 @@ def preflight(
             raw = config.read_bytes()
             contents = tomllib.loads(raw.decode())
             configuration_sha256 = hashlib.sha256(raw).hexdigest()
+            from edge_environment import inspect_state
+
+            try:
+                info = inspect_state(config, idle=False)
+                checks["runtime_storage"] = result("PASS", info)
+            except (OSError, ValueError, KeyError) as err:
+                checks["runtime_storage"] = result("FAIL", str(err))
             hardware = contents.get("hardware", {})
             configuration_features = {
                 "provider": hardware.get("provider", "mock"),
@@ -521,13 +528,33 @@ def install(
                     if "scripts/edge_update.py" in original["files"]:
                         tools = release / "maintenance-tools"
                         tools.mkdir()
-                        for script in ("edge_install.py", "edge_update.py", "edge_channel.py"):
+                        for script in (
+                            "edge_install.py",
+                            "edge_update.py",
+                            "edge_channel.py",
+                            "edge_environment.py",
+                            "storage_guard.py",
+                            "edge_setup.py",
+                            "edge_pi_config.py",
+                        ):
+                            if "scripts/" + script not in original["files"]:
+                                continue
                             shutil.copyfile(bundle / "scripts" / script, tools / script)
                             if (
                                 digest_file(tools / script)
                                 != original["files"]["scripts/" + script]
                             ):
                                 raise ValueError("Update helper digest mismatch")
+                        for rel, expected_hash in original["files"].items():
+                            if (
+                                rel.startswith("configs/edge/raspberry-pi/")
+                                or rel == "deployments/systemd/ofn-edge.service"
+                            ):
+                                output = release / rel
+                                output.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copyfile(bundle / rel, output)
+                                if digest_file(output) != expected_hash:
+                                    raise ValueError("Template digest mismatch")
                     shutil.copyfile(bundle / "release.json", release / "release.json")
                     if digest_file(release / "release.json") != identity["manifest_sha256"]:
                         raise ValueError("Manifest changed during installation")
@@ -543,6 +570,7 @@ def install(
                                 "features": features,
                                 "installed": versions,
                                 "installed_python": platform.python_version(),
+                                "python_executable": sys.executable,
                             },
                             indent=2,
                         )

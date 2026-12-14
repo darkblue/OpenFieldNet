@@ -35,7 +35,7 @@ def trial(root, work):
         "service_downtime_s": None,
         "runs": [],
     }
-    for rev in ("6b5d97a", "4662330"):
+    for rev in ("6b5d97a", "4662330", "64527b8"):
         with tempfile.TemporaryDirectory(dir=work) as case:
             source = Path(case) / rev
             source.mkdir()
@@ -74,7 +74,7 @@ def trial(root, work):
                 ],
                 check=True,
             )
-            if rev == "4662330":
+            if rev != "6b5d97a":
                 for package in ("mavlink", "transport", "protocol"):
                     subprocess.run(
                         [
@@ -95,7 +95,16 @@ def trial(root, work):
             config = source / "node.toml"
             config.write_bytes(Path("configs/edge/robot.toml").read_bytes())
             subprocess.run(
-                [*legacy, "manifest", "--bundle", custom, "--commit", sha, "--stage", "7.7"],
+                [
+                    *legacy,
+                    "manifest",
+                    "--bundle",
+                    custom,
+                    "--commit",
+                    sha,
+                    "--stage",
+                    "7.8" if rev == "64527b8" else "7.7",
+                ],
                 check=True,
             )
             subprocess.run(

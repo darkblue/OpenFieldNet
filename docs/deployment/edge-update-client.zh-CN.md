@@ -26,7 +26,7 @@ up status
 已安装 0.1.0 或 0.7.7 的设备必须选择其原始前缀、原始 CFG 和实际 unit 路径。先核对 current 和 previous。无收据单 wheel 安装显示 UNKNOWN，保留原前缀，另建新前缀及独立配置，不做原地切换。首次安装才生成配置，示例为 4B-1。
 
 ~~~bash
-mkdir -p "$(dirname "$CFG")" "$HOME/.local/state/$NODE"
+mkdir -p "$(dirname "$CFG")"
 test ! -e "$CFG" && python3.12 -B "$B/scripts/edge_pi_config.py" --id "$NODE" --preset standard --role vehicle-station --state "$HOME/.local/state/$NODE" --output "$CFG"
 ~~~
 

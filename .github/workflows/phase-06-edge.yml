@@ -106,7 +106,7 @@ jobs:
           for pair in "lite fixed-station" "standard vehicle-station" "extended vessel-station" "lite robot-edge"; do
             set -- $pair
             config="$dest/pi-$1-$2.toml"
-            python3 scripts/edge_pi_config.py --preset "$1" --role "$2" --id node-example --state "$dest/state" --output "$config"
+            python3 scripts/edge_pi_config.py --preset "$1" --role "$2" --id node-example --state "$dest/pi-private" --output "$config"
             uv run --locked --package ofn-edge ofn-edge --config "$config" validate
           done
           python3 scripts/edge_pi_bench.py --reference 3B --pid shell=$$ \
@@ -227,3 +227,19 @@ jobs:
         with:
           name: release-candidate-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
           path: candidate/
+      - name: Create self-contained native deployments
+        run: |
+          echo "RELEASE=$(cat VERSION)" >> "$GITHUB_ENV"
+          echo "Candidate index SHA-256 $(sha256sum candidate/release-index.json)" >> "$GITHUB_STEP_SUMMARY"
+          for arch in arm64 amd64; do
+            PYTHONPATH=scripts python3 -B -c "from pathlib import Path; from edge_publish import deployment; deployment(Path('inputs'),Path('candidate'),Path('deploy/$arch'),'$arch')"
+            (cd deploy/$arch && sha256sum -c SHA256SUMS)
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ofn-install-${{ env.RELEASE }}-arm64-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: deploy/arm64/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ofn-install-${{ env.RELEASE }}-amd64-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
+          path: deploy/amd64/

@@ -85,3 +85,21 @@ def create(root, out, platforms=(("arm64", "aarch64"), ("amd64", "x86_64"))):
 
 if __name__ == "__main__":
     create(Path(sys.argv[1]), Path(sys.argv[2]))
+
+
+def deployment(root, out, dest, arch):
+    """Ship only the requested ZIP plus its launcher and the unchanged index."""
+    import shutil
+
+    dest.mkdir(parents=True)
+    index = out / "release-index.json"
+    row = json.loads(index.read_text())["assets"][arch]
+    folder = root / ("pi-" + arch)
+    for path in (index, out / row["file"], folder / "install.sh"):
+        shutil.copyfile(path, dest / path.name)
+    for name in ("scripts", "configs", "deployments", "docs"):
+        shutil.copytree(folder / name, dest / name)
+    with (dest / "SHA256SUMS").open("x") as f:
+        for path in sorted(dest.rglob("*")):
+            if path.is_file() and path.name != "SHA256SUMS":
+                f.write(f"{digest_file(path)}  {path.relative_to(dest)}\n")

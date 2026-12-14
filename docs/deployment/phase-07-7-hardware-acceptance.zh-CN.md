@@ -36,7 +36,7 @@ tr -d '\0' </proc/device-tree/model
 python3.12 --version
 df -h "$HOME"
 ip -br link
-test ! -e "$BASE" && mkdir -p "$STATE"
+test ! -e "$BASE" && mkdir -p "$BASE"
 (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
 install77() { python3.12 -B "$BUNDLE/scripts/edge_install.py" --prefix "$PREFIX" "$@"; }
 install77 verify --bundle "$BUNDLE"
