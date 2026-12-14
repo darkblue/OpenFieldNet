@@ -192,6 +192,15 @@ def trial(root, work):
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
                 "permission_rejected": "0775",
+                "bench_without_download": len(evidence),
+                "hardware": "NOT_RUN",
+                "user_manager": subprocess.run(
+                    ["systemctl", "--user", "is-system-running"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout.strip()
+                or "UNKNOWN",
                 "real_config": first,
                 "receiptless_migration": migrated,
             }

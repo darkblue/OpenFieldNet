@@ -28,13 +28,15 @@ def reasons(report, model):
             continue
         if status == "NOT_APPLICABLE":
             code, action = "OUT_OF_SCOPE", "select the applicable level"
+        elif name == "peripheral" and not report.get("peripherals_start") and status == "NOT_RUN":
+            code, action = "NOT_CONFIGURED", "review configured peripherals"
         elif report.get("mode") in ("NON_REFERENCE", "CLOUD_SMOKE"):
             code, action = (
                 ("NON_REFERENCE" if model else "CLOUD_OR_UNKNOWN"),
                 "use a reference board and image",
             )
         elif name == "peripheral" and status == "NOT_RUN":
-            code, action = "NOT_CONFIGURED", "review configured peripherals"
+            code, action = "NOT_EXECUTED", "check diagnostic evidence"
         elif status == "FAIL":
             code, action = "CHECK_FAILED", "inspect local measurements"
         else:
@@ -163,7 +165,7 @@ def run(a, p, c):
         if diag.get("port"):
             flags += [
                 "--diagnostics-url",
-                f"http://127.0.0.1:{diag['port']}",
+                f"http://{diag.get('listen', '127.0.0.1')}:{diag['port']}",
                 "--token-file",
                 c.parent / diag["token_file"],
             ]

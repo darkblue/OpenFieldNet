@@ -92,6 +92,8 @@ def paths(a):
             raise ValueError("unsafe binding")
         binding = json.loads(file.read_text())
         c, unit, link = (Path(binding[k]) for k in ("config", "unit", "cli"))
+        if (a.unit and a.unit != unit) or (a.config and a.config.absolute() != c):
+            raise ValueError("conflicting instance binding")
         if link.parent != Path.home() / ".local/bin" or not re.fullmatch(
             "ofn-edge(-[a-z][a-z0-9-]{0,39})?", link.name
         ):

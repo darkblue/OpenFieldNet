@@ -62,7 +62,7 @@ def running(prefix):
 
 def protected(prefix, allow_runtime=False):
     if (
-        (prefix / "maintenance/bench-active.json").exists()
+        os.path.lexists(prefix / "maintenance/bench-active.json")
         or (prefix / "PROTECTED").exists()
         or (prefix / "PROTECTED").is_symlink()
     ):

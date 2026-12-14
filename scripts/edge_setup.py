@@ -151,8 +151,10 @@ def service_snapshot(unit, p, c):
                 status = {"active": "RUNNING", "inactive": "INACTIVE", "failed": "FAILED"}.get(
                     active, "LOADED"
                 )
-                if running and running["package"] != installer.describe(p, "current").get(
-                    "package"
+                if (
+                    active == "active"
+                    and running
+                    and running["package"] != installer.describe(p, "current").get("package")
                 ):
                     status = "RESTART_REQUIRED"
     return {
@@ -185,9 +187,14 @@ def verify_service(result, unit, p, c):
         result["growth"] = (conn.execute(sql).fetchone()[0] or 0) > start
     if diag.get("port"):
         view = peripheral_evidence(
-            f"http://127.0.0.1:{diag['port']}", c.parent / diag["token_file"]
+            f"http://{diag.get('listen', '127.0.0.1')}:{diag['port']}",
+            c.parent / diag["token_file"],
         )
-        result["diagnostics"] = "PASS" if fresh(view.get("observed_at")) else "UNKNOWN"
+        result["diagnostics"] = (
+            "PASS"
+            if fresh(view.get("observed_at")) and view.get("node_id") == cfg["node"]["id"]
+            else "UNKNOWN"
+        )
     after = service_snapshot(unit, p, c)
     if (
         after["service"] == "RUNNING"
@@ -235,6 +242,7 @@ def service(a, p, c):
             before["linger"] = "UNKNOWN"
         print(json.dumps(before))
         return 0
+    require(unit.parent == unit.parent.resolve(), "unsafe unit directory")
     require(a.approve == unit.name, "approve the exact unit name")
     require(
         not update.protected(p, allow_runtime=verb in ("stop", "restart", "disable")),
@@ -486,7 +494,11 @@ def perform(a, interactive):
     require(" " not in str(p), "virtualenv prefix cannot contain spaces")
     existing = units(p)
     if not a.unit:
-        a.unit = existing[0] if len(existing) == 1 else default_unit
+        a.unit = (
+            existing[0]
+            if len(existing) == 1 and not (p / "maintenance/layout.json").exists()
+            else default_unit
+        )
     if op in ("status", "inspect-legacy"):
         machine = host()
         result = {
@@ -594,9 +606,13 @@ def perform(a, interactive):
             return 0
     require(not update.protected(p), "protected workload")
     require(len(existing) <= 1 and (not existing or existing == [a.unit]), "conflicting services")
-    if existing or a.unit.exists():
+    if existing or a.unit.exists() or a.unit.is_symlink():
         require(op in ("upgrade", "rollback"), "service conflict")
         update.validate_unit(a.unit, p, c)
+        require(
+            service_snapshot(a.unit, p, c)["service"] == "INACTIVE",
+            "check unit binding and stop the service first",
+        )
         args += ["--unit", str(a.unit)]
     current = installer.describe(p, "current")
     source = None

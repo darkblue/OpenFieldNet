@@ -141,6 +141,11 @@ def plan(api, a, p, c, state, unit, link):
     old = details(api, p, c) if p.exists() else None
     require(old or not (c.exists() or state.exists()), "unrecognized target files")
     require(not unit.exists() or (old and str(unit) in old["units"]), "unit conflict")
+    if not unit.exists():
+        require(
+            api.service_snapshot(unit, p, c)["service"] == "NOT_INSTALLED",
+            "unexpected systemd binding",
+        )
     if old:
         require(not old["units"] or old["units"] == [str(unit)], "unexpected target unit")
         require(
@@ -226,12 +231,20 @@ def restore(journal, record, paths):
         "transaction not recoverable",
     )
     require(
-        not update.protected(p) and not unit.exists() and not database_busy(state / "edge.db"),
+        not update.protected(p) and not unit.is_symlink() and not database_busy(state / "edge.db"),
         "stop workload and review service",
     )
     layout.check_link(link, p)
     for path in (p, c, state):
         owned(path)
+    if unit.exists():
+        import edge_setup
+
+        require(
+            str(unit) in (record["plan"].get("occupied") or {}).get("units", [])
+            and edge_setup.service_snapshot(unit, p, c)["service"] == "INACTIVE",
+            "unexpected or active unit during recovery",
+        )
     for path in (link, state, c, p):
         backup = sibling(path, tx, "original")
         if backup.exists():
@@ -263,6 +276,10 @@ def rebuild(journal, record, paths, encoded, a):
                 "policy changed",
             )
     snapshot = journal.parent / "edge.db"
+    for target in (p, state, journal.parent):
+        disk = next(x for x in (target, *target.parents) if x.exists())
+        required = update.BUDGET + sum(x.stat().st_size for x in db.parent.glob("edge.db*")) * 4
+        require(shutil.disk_usage(disk).free > required, "insufficient snapshot and rebuild space")
     if db.exists():
         update.backup(db, snapshot)
         record["counts"] = count(snapshot)
@@ -344,12 +361,21 @@ def dispatch(a, p, c, state, unit, link, api):
             )
             journal = owned(root / a.transaction / "journal.json")
             record = json.loads(journal.read_text())
-            require(a.approve == digest(record["plan"]), "approve original plan")
+            require(
+                paths == layout.defaults(a.instance) and a.approve == digest(record["plan"]),
+                "approve original plan",
+            )
             if p.exists():
                 stack.enter_context(layout.lock(p / ".install.lock"))
             restore(journal, record, paths)
             print(json.dumps({"state": "RESTORED"}))
             return 0
+        for prior in root.glob("*/journal.json"):
+            past = json.loads(owned(prior).read_text())
+            require(
+                past["state"] in ("RESTORED", "COMPLETED") or past["plan"]["target"][0] != str(p),
+                f"recover transaction {prior.parent.name} first",
+            )
         for target in sorted({Path(proposal["source"]["prefix"]), p}):
             if target.exists():
                 stack.enter_context(layout.lock(target / ".install.lock"))

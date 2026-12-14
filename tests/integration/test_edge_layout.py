@@ -1,0 +1,202 @@
+"""0.8.0 isolated maintenance contracts. No host services or devices."""
+
+import importlib
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+@pytest.fixture
+def kit(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for key in ("STATE", "CONFIG", "DATA"):
+        monkeypatch.delenv("XDG_" + key + "_HOME", raising=False)
+    return importlib.import_module("edge_setup")
+
+
+@pytest.mark.parametrize("node", ["pi4-mobile", "pi4-fixed", "pi3-observer", "custom"])
+def test_paths(kit, tmp_path, node):
+    paths = kit.layout.paths(kit.parser().parse_args(["--node", node]))
+    assert paths == tuple(
+        tmp_path / x
+        for x in (
+            ".local/share/openfieldnet-edge",
+            ".config/openfieldnet/edge.toml",
+            ".local/state/openfieldnet-edge",
+            ".config/systemd/user/ofn-edge.service",
+            ".local/bin/ofn-edge",
+        )
+    )
+    other = kit.layout.defaults("lab-a")
+    assert not set(other) & set(paths)
+    with pytest.raises(ValueError):
+        kit.layout.defaults("../escape")
+
+
+def test_xdg_and_link(kit, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    p, c, _, u, link = kit.layout.defaults()
+    assert p.parent == tmp_path / "data"
+    (p / "maintenance").mkdir(parents=True)
+    link.parent.mkdir(parents=True)
+    link.write_text("foreign")
+    with pytest.raises(ValueError):
+        kit.layout.bind(p, c, u, link)
+    assert link.read_text() == "foreign"
+    link.unlink()
+    kit.layout.bind(p, c, u, link)
+    for build in ["one", "two", "one"]:
+        folder = p / "releases" / build / "bin"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "ofn-edge").write_text(build)
+        (p / "current").unlink(missing_ok=True)
+        (p / "current").symlink_to(folder.parent)
+        assert link.read_text() == build
+        assert kit.layout.paths(kit.parser().parse_args(["status"]))[:2] == (p, c)
+
+
+def test_mask(kit, monkeypatch):
+    p, c, _, u, _ = kit.layout.defaults()
+    (p / "maintenance").mkdir(parents=True)
+    u.parent.mkdir(parents=True)
+    u.symlink_to("/dev/null")
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *args, **kw: (
+            "LoadState=masked\nActiveState=inactive\nFragmentPath=/dev/null"
+            if u.is_symlink()
+            else "LoadState=not-found"
+        ),
+    )
+    monkeypatch.setattr(kit.installer, "describe", lambda *args: {"state": "VERIFIED"})
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: u.unlink() if cmd[2:] == ["unmask", u.name] else pytest.fail(),
+    )
+    assert kit.service_snapshot(u, p, c)["service"] == "MASKED"
+    args = kit.parser().parse_args(["service", "unmask"])
+    with pytest.raises(ValueError, match="approve"):
+        kit.perform(args, False)
+    assert u.is_symlink()
+    args.approve = u.name
+    assert kit.perform(args, False) == 0
+    assert not u.is_symlink() and list(p.glob("maintenance/service-history/*/before.json"))
+
+
+@pytest.mark.parametrize(
+    ("extra", "result"),
+    [
+        ("DropInPaths=/other", "CONFLICT"),
+        ("FragmentPath=/other", "CONFLICT"),
+        ("ActiveState=failed", "FAILED"),
+        ("ActiveState=inactive", "INACTIVE"),
+        ("NeedDaemonReload=yes", "BINDING_MISMATCH"),
+        ("", "RESTART_REQUIRED"),
+    ],
+)
+def test_service_states(kit, monkeypatch, extra, result):
+    p, c, _, u, _ = kit.layout.defaults()
+    u.parent.mkdir(parents=True)
+    exe = f"{p}/current/bin/ofn-edge --config {c}"
+    u.write_text(f"ExecStartPre={exe} validate\nExecStart={exe} run\n")
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *args, **kw: (
+            f"LoadState=loaded\nFragmentPath={u}\nMainPID=21\nActiveState=active\n{extra}"
+        ),
+    )
+    monkeypatch.setattr(kit.update, "running", lambda p: [{"pid": 21, "package": "old"}])
+    monkeypatch.setattr(kit.installer, "describe", lambda *args: {"package": "new"})
+    snap = kit.service_snapshot(u, p, c)
+    assert snap["service"] == result and snap["health"] == "UNKNOWN"
+
+
+def test_long_lock(kit):
+    field = importlib.import_module("edge_field")
+    p, c, _, _, _ = kit.layout.defaults()
+    (p / "maintenance").mkdir(parents=True)
+    c.parent.mkdir(parents=True)
+    c.write_text('[node]\nid="pi4-fixed"')
+    with pytest.raises(ValueError, match="confirm-long"):
+        kit.perform(kit.parser().parse_args(["bench", "--level", "4"]), False)
+    marker = p / "maintenance/bench-active.json"
+    marker.write_text('{"directory":"someone else"}')
+    assert kit.update.protected(p)
+    with (
+        kit.layout.lock(p / ".install.lock"),
+        pytest.raises(ValueError, match="active"),
+        kit.layout.lock(p / ".install.lock"),
+    ):
+        pytest.fail()
+    assert (
+        field.reasons(
+            {"mode": "NON_REFERENCE", "acceptance": {"environment": {"status": "NOT_RUN"}}}, None
+        )["environment"]["reason_code"]
+        == "CLOUD_OR_UNKNOWN"
+    )
+
+
+def test_recovery(kit, tmp_path):
+    worker = importlib.import_module("edge_normalize")
+    paths = kit.layout.defaults()
+    p, c, state, _, _ = paths
+    journal = tmp_path / ("a" * 32) / "journal.json"
+    journal.parent.mkdir()
+    record = {
+        "plan": {"target": list(map(str, paths))},
+        "originals": list(map(str, paths[:3])),
+        "state": "REBUILD",
+    }
+    for path in (p, c, state):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = worker.sibling(path, journal.parent.name, "original")
+        if path == c:
+            old.write_text("original")
+            path.write_text("partial")
+        else:
+            old.mkdir()
+            (old / "proof").touch()
+            path.mkdir()
+    worker.restore(journal, record, paths)
+    assert c.read_text() == "original" and (p / "proof").exists() and (state / "proof").exists()
+    assert worker.sibling(c, journal.parent.name, "interrupted").read_text() == "partial"
+    with pytest.raises(ValueError):
+        worker.restore(journal, json.loads(journal.read_text()), paths)
+
+
+def test_plan_change(kit, tmp_path, monkeypatch):
+    worker = importlib.import_module("edge_normalize")
+    paths = kit.layout.defaults()
+    args = SimpleNamespace(action="normalize", dry_run=False, preflight_only=False, approve=None)
+    src = tmp_path / "source"
+    src.mkdir()
+    proposal = {"source": {"prefix": str(src)}, "external_fields": [], "fingerprint": "before"}
+    args.approve = worker.digest(proposal)
+    plans = iter([proposal, dict(proposal, fingerprint="after")])
+    monkeypatch.setattr(worker, "plan", lambda *args: (next(plans), ""))
+    with pytest.raises(ValueError, match="plan changed"):
+        worker.dispatch(args, *paths, kit)
+    assert not paths[0].exists()
+
+
+def test_conversion(kit, tmp_path):
+    worker = importlib.import_module("edge_normalize")
+    c = tmp_path / "config"
+    c.write_text(
+        'version=1\n[node]\nid="pi4-fixed"\n[storage]\ndirectory="state"\n[runtime]\nsample_interval=7\n[diagnostics]\ntoken_file="token"'
+    )
+    text, review = worker.converted(c, tmp_path / "new", [])
+    assert (
+        review == ["diagnostics.token_file"]
+        and str(tmp_path / "token") in text
+        and "sample_interval = 7" in text
+    )
+    with pytest.raises(ValueError):
+        worker.converted(c, tmp_path / "new", [tmp_path])

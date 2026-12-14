@@ -57,6 +57,7 @@ def trial(root, work):
                     "VERSION",
                     "uv.lock",
                     "scripts/edge_install.py",
+                    "scripts/edge_environment.py",
                 ],
                 text=True,
             ).splitlines():
@@ -92,9 +93,53 @@ def trial(root, work):
                 for filename in ("VERSION", "uv.lock"):
                     (custom / filename).write_bytes((source / filename).read_bytes())
             legacy = [sys.executable, "-B", source / "scripts/edge_install.py"]
+            home = work / "pi4" if rev == "64527b8" else source / "home"
+            if rev == "6b5d97a":
+                # Keep the first-generation, wheel-only installation in the default slot.
+                occupied = work / "pi4/.local/share/openfieldnet-edge"
+                wheel = next(custom.glob("ofn_edge-*.whl"))
+                subprocess.run(
+                    [
+                        *legacy,
+                        "--prefix",
+                        occupied,
+                        "install",
+                        "--wheel",
+                        wheel,
+                        "--sha256",
+                        tool.digest_file(wheel),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+                original = work / "pi4/.config/openfieldnet/edge.toml"
+                original.parent.mkdir(parents=True)
+                original.write_bytes(Path("configs/edge/robot.toml").read_bytes())
+                subprocess.run(
+                    [
+                        occupied / "current/bin/ofn-edge",
+                        "--config",
+                        original,
+                        "run",
+                        "--samples",
+                        "2",
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
             prefix = source / "installation"
             config = source / "node.toml"
             config.write_bytes(Path("configs/edge/robot.toml").read_bytes())
+            if rev == "64527b8":
+                prefix = home / ".local/share/ofn78-pi4-fixed"
+                config = home / ".config/openfieldnet/ofn78-pi4-fixed.toml"
+                config.write_text(
+                    Path("configs/edge/robot.toml")
+                    .read_text()
+                    .replace("state/robot", str(home / ".local/state/ofn78-pi4-fixed"))
+                    .replace("edge-robot-lab", "pi4-fixed")
+                    .replace("robot-edge", "fixed-station")
+                )
             subprocess.run(
                 [
                     *legacy,
@@ -122,8 +167,7 @@ def trial(root, work):
                 capture_output=True,
             )
             if rev in ("64527b8", "69b32de", "4662330"):
-                home = source / "home"
-                home.mkdir()
+                home.mkdir(exist_ok=True)
                 env = {
                     **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
                     "HOME": str(home),
@@ -151,9 +195,21 @@ def trial(root, work):
                     assert result.returncode == 0, (result.stdout[-1100:], result.stderr[-500:])
                     return json.loads(result.stdout.splitlines()[-1])
 
-                approval = invoke(["--dry-run"])["approve"]
+                preview = invoke(["--dry-run"])
+                if rev == "64527b8":
+                    assert preview["plan"]["occupied"]["current"]["state"] == "LEGACY_IDENTIFIED"
+                approval = preview["approve"]
                 migrated = invoke(["--approve", approval])
                 assert migrated["counts"]["events"] > 0
+                if rev == "64527b8":
+                    assert (
+                        home
+                        / ".local/share"
+                        / (".openfieldnet-edge." + migrated["transaction"] + ".original")
+                        / "releases"
+                    ).is_dir()
+                    assert "pi4-fixed" in (home / ".config/openfieldnet/edge.toml").read_text()
+                    assert (home / ".config/openfieldnet/state/robot/edge.db").exists()
                 assert (home / ".local/share/openfieldnet-edge/update.toml").read_bytes() == (
                     prefix / "update.toml"
                 ).read_bytes()

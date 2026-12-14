@@ -723,7 +723,12 @@ def main() -> int:
         if releases.is_symlink():
             raise ValueError("The releases directory cannot be a symbolic link")
         with (prefix / ".install.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if any(
+                os.path.lexists(flag)
+                for flag in (prefix / "PROTECTED", prefix / "maintenance/bench-active.json")
+            ):
+                raise ValueError("protected installation")
             if args.action == "install":
                 if args.bundle:
                     if args.sha256:
