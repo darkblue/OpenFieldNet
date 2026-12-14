@@ -126,6 +126,7 @@ jobs:
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
             jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+          python3 -B scripts/edge_setup_trial.py "$dest" | tee "$dest/setup-trial.json"
           python3 scripts/edge_upgrade_trial.py "$dest" | tee "$dest/upgrade-trial.json"
           python3 scripts/edge_release_check.py "$bundle" | tee "$dest/build-check.json"
           installer="$bundle/scripts/edge_install.py"
@@ -191,6 +192,7 @@ jobs:
             ${{ runner.temp }}/ofn-edge/wheels/*.whl
             ${{ runner.temp }}/ofn-edge/build-check.json
             ${{ runner.temp }}/ofn-edge/upgrade-trial.json
+            ${{ runner.temp }}/ofn-edge/setup-trial.json
             ${{ runner.temp }}/ofn-edge/images.txt
             ${{ runner.temp }}/ofn-edge/mqtt-history.json
             ${{ runner.temp }}/ofn-edge/robot.json

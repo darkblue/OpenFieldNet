@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ -f "$root/edge_setup.py" ]]; then root="$(dirname -- "$root")"; fi
 args=()
 py=""
 while (($#)); do

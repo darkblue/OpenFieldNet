@@ -648,7 +648,7 @@ def main() -> int:
     adding.add_argument("--features", choices=("core", "station", "zenoh"), default="core")
     inspect = commands.add_parser("preflight")
     inspect.add_argument("--bundle", type=Path)
-    inspect.add_argument("--storage", type=Path, required=True)
+    inspect.add_argument("--storage", type=Path)
     inspect.add_argument("--program", type=Path)
     verifying = commands.add_parser("verify")
     verifying.add_argument("--bundle", type=Path, required=True)
@@ -674,7 +674,20 @@ def main() -> int:
             manifest(args.bundle, args.commit, args.build_id, args.stage)
             return 0
         if args.action == "preflight":
-            report = preflight(args.config, args.bundle, args.storage, args.program)
+            location = args.storage
+            if args.config:
+                location = (
+                    args.config.absolute().parent
+                    / tomllib.loads(args.config.read_text())["storage"]["directory"]
+                )
+            if not location:
+                raise ValueError("supply --storage or --config")
+            report = preflight(
+                args.config,
+                args.bundle,
+                location if location.is_dir() else Path.home(),
+                args.program,
+            )
             print(json.dumps(report, indent=2))
             return (
                 2
@@ -709,6 +722,10 @@ def main() -> int:
                             "Standalone wheel requires --sha256; use a bundle for extras"
                         )
                     wheel, expected = args.wheel, args.sha256
+                if args.config:
+                    from edge_environment import inspect_state
+
+                    inspect_state(args.config, prefix, create=True)
                 install(prefix, wheel, expected, args.config, args.bundle, args.features)
             elif args.action == "rollback":
                 current, previous = (linked(prefix, name) for name in ("current", "previous"))

@@ -423,6 +423,17 @@ def perform(a, interactive):
         )
         preset, role = PRESETS.get(a.node, (None, None))
         profile = profiles.profile(a.preset or preset, a.role or role, a.node, state)
+        require(
+            "releases" not in state.parts
+            and not state.is_relative_to(p)
+            and not c.is_relative_to(state),
+            "use independent state",
+        )
+        disk = next(parent for parent in [state, *state.parents] if parent.exists())
+        require(
+            shutil.disk_usage(disk).free >= profile["storage"]["min_free_bytes"],
+            "not enough free space",
+        )
         if state.exists():
             private_directory(state)
             require(not any(state.iterdir()), "fresh state must be empty")
@@ -463,6 +474,23 @@ def perform(a, interactive):
                 "legacy unavailable or protected",
             )
             require(report["schema"] != "INCOMPATIBLE", "incompatible database")
+            require(not update.protected(old), "protected legacy installation")
+            if not preview:
+                for old_unit in report["units"]:
+                    active = subprocess.check_output(
+                        [
+                            "systemctl",
+                            "--user",
+                            "show",
+                            Path(old_unit).name,
+                            "-p",
+                            "ActiveState",
+                            "--value",
+                        ],
+                        text=True,
+                        timeout=8,
+                    )
+                    require(active.strip() == "inactive", "stop original service manually")
             if a.copy_db:
                 require(
                     report["schema"] == "COMPATIBLE"
@@ -500,6 +528,7 @@ def perform(a, interactive):
         "--approve",
         target,
     ]
+    sys.stdout.flush()
     res = subprocess.run(command, check=False)
     if res.returncode:
         return res.returncode
@@ -514,7 +543,7 @@ def perform(a, interactive):
         "health": "UNKNOWN",
     }
     if a.smoke:
-        ready.update(runtime=smoke(p, c), sqlite="OK")
+        ready.update(runtime=smoke(p, c), sqlite="OK", storage=inspect_state(c, p))
     print(json.dumps(ready))
     return 0
 
