@@ -353,11 +353,8 @@ def policy(path):
     return settings
 
 
-def run(a, prefix, db):
-    op = a.action
-    last = db.execute("SELECT record FROM history ORDER BY rowid DESC LIMIT 1").fetchone()
-    last = json.loads(last[0]) if last else {}
-    interrupted = last.get("state", "IDLE") not in {
+def unfinished(last):
+    return last.get("state", "IDLE") not in {
         "IDLE",
         "BLOCKED",
         "ROLLED_BACK",
@@ -366,6 +363,13 @@ def run(a, prefix, db):
         "WAITING_APPROVAL",
         "STAGED",
     }
+
+
+def run(a, prefix, db):
+    op = a.action
+    last = db.execute("SELECT record FROM history ORDER BY rowid DESC LIMIT 1").fetchone()
+    last = json.loads(last[0]) if last else {}
+    interrupted = unfinished(last)
     if op == "history":
         print(
             json.dumps(
@@ -485,7 +489,14 @@ def run(a, prefix, db):
                 channel,
                 prefix / "publisher.pem",
                 None
-                if cfg["require_signature"] and (prefix / "update.toml").exists()
+                if cfg["require_signature"]
+                and not (
+                    a.allow_unsigned_candidate
+                    and a.index
+                    and channel == "candidate"
+                    and not (prefix / "update.toml").exists()
+                    and not (prefix / "update.toml").is_symlink()
+                )
                 else a.unsigned_index,
             )
             if op == "check":
@@ -614,6 +625,11 @@ def main():
         parser.add_argument("--" + arg, type=Path)
     parser.add_argument("--approve")
     parser.add_argument("--unsigned-index")
+    parser.add_argument(
+        "--allow-unsigned-candidate",
+        action="store_true",
+        help="one pinned offline candidate only, cannot override an existing policy",
+    )
     parser.add_argument("--features", choices=["core", "station", "zenoh"], default="core")
     a = parser.parse_args()
     prefix = a.prefix.resolve()

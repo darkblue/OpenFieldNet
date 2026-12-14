@@ -193,3 +193,65 @@ def test_unit_and_protected(kit, tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="protected"):
         kit.perform(a, False)
+
+
+def test_real_wal_probe_is_disposable(kit, tmp_path):
+    cfg = config(tmp_path)
+    info = kit.inspect_state(cfg, create=True, probe=True)
+    assert info["probe"] == "TEMP_WAL_PASS"
+    assert not list((tmp_path / "state").iterdir())
+
+
+def test_smoke_refuses_existing_evidence(kit, tmp_path):
+    cfg = config(tmp_path)
+    kit.inspect_state(cfg, create=True)
+    evidence = tmp_path / "state/edge.db"
+    evidence.write_bytes(b"evidence")
+    with pytest.raises(ValueError, match="empty state"):
+        kit.smoke(tmp_path, cfg)
+    assert evidence.read_bytes() == b"evidence"
+
+
+def test_failed_service_smoke_is_not_healthy(kit, tmp_path, monkeypatch):
+    cfg = config(tmp_path)
+    kit.inspect_state(cfg, create=True)
+    monkeypatch.setattr(kit.update, "protected", lambda p: False)
+    with pytest.raises(OSError):
+        kit.smoke(tmp_path, cfg)
+    result = kit.legacy(tmp_path, cfg)
+    assert result["current"]["state"] == "NOT_INSTALLED" and result["schema"] == "NOT_INITIALIZED"
+
+
+def test_diagnostics_port_conflict(kit, tmp_path):
+    import socket
+
+    cfg = config(tmp_path)
+    key = tmp_path / "token"
+    key.write_text("x" * 32)
+    key.chmod(0o600)
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        cfg.write_text(
+            cfg.read_text() + f'[diagnostics]\nport={other.getsockname()[1]}\ntoken_file="token"\n'
+        )
+        with pytest.raises(OSError):
+            kit.inspect_state(cfg, create=True)
+
+
+def test_guard_old_workload_during_repair(kit, tmp_path):
+    cfg = config(tmp_path)
+    (tmp_path / "PROTECTED").touch()
+    args = kit.parser().parse_args(
+        ["repair", "--prefix", str(tmp_path), "--config", str(cfg), "--approve", str(cfg)]
+    )
+    with pytest.raises(ValueError):
+        kit.perform(args, False)
+
+
+def test_reject_broken_db_symlink(kit, tmp_path):
+    c = config(tmp_path)
+    kit.inspect_state(c, create=True)
+    (tmp_path / "state/edge.db").symlink_to(tmp_path / "unrelated")
+    with pytest.raises(ValueError, match="permission/type"):
+        kit.inspect_state(c)
+    assert not (tmp_path / "unrelated").exists()

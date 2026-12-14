@@ -51,6 +51,11 @@ def trial(root, work):
         and first["runtime"] == "RUNTIME_SMOKE_PASSED"
         and first["service"] == "SERVICE_PENDING"
     )
+    observed = launch("status", "--node", "pi4-fixed")
+    assert (
+        observed["last_smoke"]["runtime"] == "RUNTIME_SMOKE_PASSED" and not observed["interrupted"]
+    )
+    assert observed["last"]["storage"]["probe"] == "TEMP_WAL_PASS"
     old = home / ".local/share/ofn79-pi4-fixed"
     cfg = home / ".config/openfieldnet/ofn79-pi4-fixed.toml"
     before = tool.digest_file(state / "edge.db")

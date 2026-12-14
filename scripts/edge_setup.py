@@ -359,7 +359,20 @@ def perform(a, interactive):
             else home / ".config/systemd/user" / (name + ".service")
         )
     if op in ("status", "inspect-legacy"):
-        result = {"host": host(), **legacy(p, c), "health": "UNKNOWN"}
+        machine = host()
+        result = {
+            "host": machine,
+            "architecture": ARCH,
+            "hardware": machine["hardware"],
+            "os": machine["os"],
+            "observed_at": update.utc(),
+            **legacy(p, c),
+            "health": "UNKNOWN",
+        }
+        result["verification"] = result["current"]["state"]
+        if c.is_file():
+            result["device"] = tomllib.loads(c.read_text())["node"]["id"]
+            result["configuration_sha256"] = installer.digest_file(c)
         if c.is_file():
             try:
                 result["storage"] = inspect_state(c, p, idle=False)
@@ -372,6 +385,16 @@ def perform(a, interactive):
                     "SELECT record FROM history ORDER BY rowid DESC LIMIT 1"
                 ).fetchone()
                 result["last"] = json.loads(record[0]) if record else {}
+                result["interrupted"] = update.unfinished(result["last"])
+        evidence = p / "maintenance/samples"
+        if evidence.is_dir():
+            latest = max(evidence.glob("*.json"), default=None)
+            if latest:
+                last = json.loads(latest.read_text())
+                if last["manifest"] == result["current"].get("package", {}).get(
+                    "manifest_sha256"
+                ) and last["config"] == result.get("configuration_sha256"):
+                    result["last_smoke"] = last
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
     if op == "service":
@@ -404,7 +427,10 @@ def perform(a, interactive):
     target = None
     args = ["--prefix", str(p), "--config", str(c)]
     if op == "rollback":
-        target = installer.describe(p, "previous").get("package", {}).get("manifest_sha256")
+        previous = installer.describe(p, "previous")
+        require(previous["state"] == "VERIFIED", "no verified rollback target")
+        target = previous["package"]["manifest_sha256"]
+        print(json.dumps({"rollback": previous["package"]["version"], "approve": target}))
         require(target, "no previous build")
     else:
         index = a.candidate_index or BASE / "release-index.json"
@@ -455,7 +481,7 @@ def perform(a, interactive):
         target = row["manifest_sha256"]
         args += ["--index", str(index)]
         if trust == "UNSIGNED":
-            args += ["--unsigned-index", a.unsigned_index]
+            args += ["--unsigned-index", a.unsigned_index, "--allow-unsigned-candidate"]
         print(
             json.dumps(
                 {
@@ -575,7 +601,12 @@ def perform(a, interactive):
     if interactive:
         a.approve = input("Paste target manifest SHA-256 to approve: ")
     require(a.approve == target, "approval required, rerun with --approve manifest digest")
+    require(not update.protected(p), "protected workload")
     if op in ("install", "migrate-legacy"):
+        if source:
+            require(not update.protected(old), "legacy activity resumed")
+            if a.copy_db:
+                inspect_state(cfg, old)
         p.mkdir(parents=True, mode=0o700)
         private_directory(state, create=True)
         c.parent.mkdir(parents=True, exist_ok=True)
@@ -618,6 +649,22 @@ def perform(a, interactive):
             ready.update(runtime="FAILED", sqlite="UNKNOWN", reason=str(exc))
             print(json.dumps(ready))
             return 2
+        finally:
+            records = p / "maintenance/samples"
+            records.mkdir(exist_ok=True)
+            require(records.resolve() == records, "invalid sample archive")
+            at = update.utc()
+            with (records / (at + ".json")).open("x") as f:
+                json.dump(
+                    {
+                        "observed_at": at,
+                        "manifest": target,
+                        "config": installer.digest_file(c),
+                        "runtime": ready["runtime"],
+                        "sqlite": ready["sqlite"],
+                    },
+                    f,
+                )
     print(json.dumps(ready))
     return 0
 
