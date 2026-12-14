@@ -1,0 +1,85 @@
+"""Assemble immutable release inputs from the native jobs in one workflow run."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+from edge_channel import REPO, WORKFLOW, require, version
+from edge_install import digest_file, verify, wheel_versions
+
+
+def create(root, out, platforms=(("arm64", "aarch64"), ("amd64", "x86_64"))):
+    v = Path("VERSION").read_text().strip()
+    version(v)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    out.mkdir()
+    assets = {}
+    builds = set()
+    for arch, cpu in platforms:
+        folder = root / ("pi-" + arch)
+        d = verify(folder)
+        require(
+            d["architecture"] == cpu
+            and d["release_version"] == v
+            and d["git_commit"] == commit
+            and d["dependency_lock_sha256"] == digest_file(Path("uv.lock")),
+            "build drift",
+        )
+        builds.add(d["build_id"])
+        stem = f"ofn-edge-{v}-{arch}"
+        archive = out / (stem + ".zip")
+        with ZipFile(archive, "x") as z:
+            for name in sorted([*d["files"], "release.json", "SHA256SUMS"]):
+                z.write(folder / name, name)
+        manifest = folder / "release.json"
+        (out / (stem + ".release.json")).write_bytes(manifest.read_bytes())
+        bom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.5",
+            "version": 1,
+            "components": [
+                {"type": "library", "name": n, "version": w, "purl": f"pkg:pypi/{n}@{w}"}
+                for n, w in wheel_versions(d["files"]).items()
+            ],
+        }
+        (out / (stem + ".cdx.json")).write_text(json.dumps(bom, indent=2))
+        assets[arch] = {
+            "file": archive.name,
+            "bytes": archive.stat().st_size,
+            "sha256": digest_file(archive),
+            "manifest_sha256": digest_file(manifest),
+        }
+    require(len(builds) == 1, "mixed native runs")
+    info = {
+        "schema": 1,
+        "version": v,
+        "tag": "v" + v,
+        "repository": REPO,
+        "workflow": WORKFLOW,
+        "commit": commit,
+        "build_id": builds.pop(),
+        "created": d["build_timestamp"],
+        "assets": assets,
+    }
+    changes = subprocess.check_output(["git", "log", "-10", "--format=- %h %s"], text=True)
+    notes = (
+        f"# OpenFieldNet {v}\n\nLinux ARM64 and AMD64, Python 3.12. Candidate software checks only. Hardware NOT_RUN. No database migration. Older clients need offline bootstrap. Stop protected experiments before maintenance.\n\n"
+        + changes
+        + "\n"
+        + Path("KNOWN_ISSUES.md").read_text()
+    )
+    (out / "NOTES.md").write_text(notes)
+    info["metadata"] = {f.name: digest_file(f) for f in sorted(out.iterdir()) if f.suffix != ".zip"}
+    for name, channel in [("release-index", "candidate"), ("stable-index", "stable")]:
+        (out / (name + ".json")).write_text(
+            json.dumps(info | {"channel": channel}, sort_keys=True, indent=2) + "\n"
+        )
+    (out / "SHA256SUMS").write_text(
+        "".join(f"{digest_file(f)}  {f.name}\n" for f in sorted(out.iterdir()))
+    )
+
+
+if __name__ == "__main__":
+    create(Path(sys.argv[1]), Path(sys.argv[2]))

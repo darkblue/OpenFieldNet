@@ -414,7 +414,7 @@ def check(release: Path, config: Path | None) -> None:
         if config
         else [str(program), "--version"]
     )
-    subprocess.run(command, check=True, timeout=15)
+    subprocess.run(command, check=True, timeout=15, capture_output=True)
 
 
 def install(
@@ -487,6 +487,7 @@ def install(
                     ],
                     check=True,
                     timeout=120,
+                    capture_output=True,
                 )
                 if bundle and original["schema"] >= 2:
                     staged = copied.parent
@@ -516,6 +517,16 @@ def install(
                         check=True,
                         timeout=20,
                     )
+                    if "scripts/edge_update.py" in original["files"]:
+                        tools = release / "maintenance-tools"
+                        tools.mkdir()
+                        for script in ("edge_install.py", "edge_update.py", "edge_channel.py"):
+                            shutil.copyfile(bundle / "scripts" / script, tools / script)
+                            if (
+                                digest_file(tools / script)
+                                != original["files"]["scripts/" + script]
+                            ):
+                                raise ValueError("Update helper digest mismatch")
                     shutil.copyfile(bundle / "release.json", release / "release.json")
                     if digest_file(release / "release.json") != identity["manifest_sha256"]:
                         raise ValueError("Manifest changed during installation")

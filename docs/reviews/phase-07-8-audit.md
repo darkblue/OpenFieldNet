@@ -1,0 +1,7 @@
+# 7.8 baseline and plan
+
+Main 46623303b0e170110d85a5a301700d120db33f6463da9f4d22d58fbaf455277d merged #21. Clean local 0cda910 had identical tree. No open PRs, tags or Releases at inspection. Native run 49209687158 retained both architecture artifacts. The existing preview process was left alone. Baseline pytest 147 passed with a TestClient warning. No physical devices were accessed.
+
+VERSION and four wheel declarations agree on 0.7.7. Version management, upgrade guide, three-board instructions and the original 7.7 review refer to different generations of candidate. The earlier 0.1.0 archive is historical. Phase 7.7 media, time, Windows and long hardware evidence remains pending. Existing edge_install verifies hashes, locks installs with .install.lock and exposes isolated current/previous receipts. Its links are individually atomic, not jointly transactional. A pinned systemd user unit launches current/bin/ofn-edge. Switching a link cannot change the running interpreter. Acceptance stores immutable role snapshots and compares the active and installed identities. Missing evidence cannot prove health.
+
+Plan: reuse the installer and archive contract. Add an authenticated bounded release envelope, test native offline transitions with old packages, fail closed around active capture, incompatible schemas and interrupted transactions. Exercise a local plan and export in the browser. Never publish or start board maintenance during development.
