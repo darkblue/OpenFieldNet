@@ -1,6 +1,6 @@
 # 发布索引
 
-- [当前候选入口](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)。选择目标分支已成功的同一次运行，下载 release-candidate 制品和对应 ofn-edge 原生制品。开发分支只生成临时制品。
+- [当前候选入口](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)。0.7.9 按[快速安装](edge-install-quickstart.zh-CN.md)选择成功的 ofn-install 单架构制品。0.7.8 历史流程才需要两包。开发分支只生成临时制品。
 - [正式发布入口](https://github.com/darkblue/OpenFieldNet/releases/latest)。尚无经批准正式版，未发布时此地址可能返回 404。
 - [安装、离线及联网升级](edge-update-client.zh-CN.md) · [故障恢复](edge-update-recovery.zh-CN.md)。
 

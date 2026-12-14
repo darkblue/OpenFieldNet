@@ -29,7 +29,7 @@ def trial(root, work):
 
     def launch(*args, ok=True):
         result = subprocess.run(
-            ["bash", kit / "install.sh", *args],
+            ["bash", kit / "install.sh", "--json", *args],
             env={**os.environ, "HOME": str(home)},
             text=True,
             capture_output=True,
@@ -56,12 +56,40 @@ def trial(root, work):
     before = tool.digest_file(state / "edge.db")
     assert launch(*opts, ok=False)["state"] == "BLOCKED"
     # Create a real receipt-less virtual environment via the supported wheel-only path.
-    wheel = next((root / ("pi-" + ARCH)).glob("ofn_edge-*.whl"))
+    revision = "6b5d97a"
+    for name in subprocess.check_output(
+        [
+            "git",
+            "ls-tree",
+            "-r",
+            "--name-only",
+            revision,
+            "packages/edge",
+            "scripts/edge_install.py",
+        ],
+        text=True,
+    ).splitlines():
+        dest = work / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(subprocess.check_output(["git", "show", revision + ":" + name]))
+    subprocess.run(
+        [
+            "uv",
+            "build",
+            "--no-sources",
+            "--wheel",
+            work / "packages/edge",
+            "--out-dir",
+            work / "legacy-wheels",
+        ],
+        check=True,
+    )
+    wheel = next((work / "legacy-wheels").glob("ofn_edge-0.1.0-*.whl"))
     legacy = home / "legacy"
     subprocess.run(
         [
             sys.executable,
-            "scripts/edge_install.py",
+            work / "scripts/edge_install.py",
             "--prefix",
             legacy,
             "install",
@@ -73,6 +101,20 @@ def trial(root, work):
         check=True,
         capture_output=True,
     )
+    cfg = home / "legacy.toml"
+    cfg.write_text(
+        Path("configs/edge/robot.toml")
+        .read_text()
+        .replace("edge-robot-lab", "pi4-fixed")
+        .replace("robot-edge", "fixed-station")
+    )
+    subprocess.run(
+        [legacy / "current/bin/ofn-edge", "--config", cfg, "run", "--samples", "2"],
+        check=True,
+        capture_output=True,
+    )
+    source = home / "state/robot/edge.db"
+    original = tool.digest_file(source)
     assert (
         launch("inspect-legacy", "--prefix", legacy, "--config", cfg)["current"]["state"]
         == "LEGACY_IDENTIFIED"
@@ -99,6 +141,7 @@ def trial(root, work):
         assert db.execute("SELECT count(*) FROM events").fetchone()[0] > 0
     assert (
         tool.digest_file(state / "edge.db") == before
+        and tool.digest_file(source) == original
         and (old / "current").is_symlink()
         and not (legacy / "current" / tool.RECEIPT).exists()
     )

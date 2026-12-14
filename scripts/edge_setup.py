@@ -228,6 +228,7 @@ def parser():
             "migrate-legacy",
             "rollback",
             "repair",
+            "bench",
             "service",
         ],
     )
@@ -246,7 +247,10 @@ def parser():
         "candidate-index",
     ):
         cli.add_argument("--" + key, type=Path)
-    cli.add_argument("--node", choices=None)
+    cli.add_argument("--node")
+    cli.add_argument("--reference", choices=("3B", "4B"))
+    cli.add_argument("--level", choices=(3, 4), type=int)
+    cli.add_argument("--output", type=Path)
     cli.add_argument("--preset", choices=["standard", "lite", "extended"])
     cli.add_argument("--role", choices=profiles.ROLES)
     cli.add_argument("--features", choices=["core", "station", "zenoh"], default="core")
@@ -274,6 +278,7 @@ def host():
             for f in (Path.home() / ".local/share").glob("*/current")
             if f.is_symlink()
         ],
+        "units": [str(f) for f in (Path.home() / ".config/systemd/user").glob("ofn*.service")],
         "configs": [str(f) for f in (Path.home() / ".config/openfieldnet").glob("*.toml")],
     }
 
@@ -354,7 +359,20 @@ def perform(a, interactive):
             else home / ".config/systemd/user" / (name + ".service")
         )
     if op in ("status", "inspect-legacy"):
-        print(json.dumps({"host": host(), **legacy(p, c)}, indent=None if a.json else 2))
+        result = {"host": host(), **legacy(p, c), "health": "UNKNOWN"}
+        if c.is_file():
+            try:
+                result["storage"] = inspect_state(c, p, idle=False)
+            except (ValueError, OSError) as exc:
+                result["storage"] = {"state": "BLOCKED", "reason": str(exc)}
+        db = p / "maintenance/transactions.sqlite"
+        if db.is_file():
+            with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as history:
+                record = history.execute(
+                    "SELECT record FROM history ORDER BY rowid DESC LIMIT 1"
+                ).fetchone()
+                result["last"] = json.loads(record[0]) if record else {}
+        print(json.dumps(result, indent=None if a.json else 2))
         return 0
     if op == "service":
         require(a.verb and not preview, "select service action")
@@ -367,6 +385,19 @@ def perform(a, interactive):
             and c.stat().st_uid == os.getuid()
             and a.approve == str(c),
             "approve the dedicated config path",
+        )
+        require(
+            not existing
+            or all(
+                subprocess.check_output(
+                    ["systemctl", "--user", "show", x.name, "-p", "ActiveState", "--value"],
+                    text=True,
+                    timeout=8,
+                ).strip()
+                == "inactive"
+                for x in existing
+            ),
+            "stop service first",
         )
         print(json.dumps(inspect_state(c, p, repair=True)))
         return 0
@@ -383,6 +414,44 @@ def perform(a, interactive):
         doc, row, trust = catalogue(index, policy["channel"], p / "publisher.pem", a.unsigned_index)
         with tempfile.TemporaryDirectory() as temp:
             extract(index.parent / row["file"], Path(temp), doc, row)
+            if op == "bench":
+                require(
+                    not preview and a.reference and a.level and a.output,
+                    "supply --level, --reference and --output",
+                )
+                update.validate_unit(a.unit, p, c)
+                info = inspect_state(c, p, idle=False)
+                current = installer.describe(p, "current")
+                require(
+                    current["state"] == "VERIFIED"
+                    and current["package"]["manifest_sha256"] == row["manifest_sha256"],
+                    "bench kit differs from installation",
+                )
+                return subprocess.call(
+                    [
+                        sys.executable,
+                        "-B",
+                        Path(temp) / "scripts/edge_pi_bench.py",
+                        "--reference",
+                        a.reference,
+                        "--level",
+                        str(a.level),
+                        "--interval",
+                        "5" if a.level == 3 else "60",
+                        "--unit",
+                        "edge=" + a.unit.name,
+                        "--storage",
+                        info["path"],
+                        "--output",
+                        a.output,
+                        "--config",
+                        c,
+                        "--program",
+                        p / "current/bin/ofn-edge",
+                        "--bundle",
+                        temp,
+                    ]
+                )
         target = row["manifest_sha256"]
         args += ["--index", str(index)]
         if trust == "UNSIGNED":
@@ -467,7 +536,7 @@ def perform(a, interactive):
                 backup=str(state / "edge.db") if a.copy_db else "NOT_REQUESTED",
                 handover="Stop old service manually before migration. Validate new service before enabling. To recover stop new and manually restart original with original data.",
             )
-            print(json.dumps(plan))
+            print(json.dumps(plan), flush=True)
             require(
                 report["current"]["state"] in ("LEGACY_IDENTIFIED", "LEGACY_UNVERIFIED")
                 and not report["protected"],
@@ -500,7 +569,7 @@ def perform(a, interactive):
                 )
                 inspect_state(cfg, old)
         else:
-            print(json.dumps(plan))
+            print(json.dumps(plan), flush=True)
     if preview:
         return 0
     if interactive:
@@ -543,7 +612,12 @@ def perform(a, interactive):
         "health": "UNKNOWN",
     }
     if a.smoke:
-        ready.update(runtime=smoke(p, c), sqlite="OK", storage=inspect_state(c, p))
+        try:
+            ready.update(runtime=smoke(p, c), sqlite="OK", storage=inspect_state(c, p))
+        except (ValueError, OSError, subprocess.SubprocessError, sqlite3.Error) as exc:
+            ready.update(runtime="FAILED", sqlite="UNKNOWN", reason=str(exc))
+            print(json.dumps(ready))
+            return 2
     print(json.dumps(ready))
     return 0
 

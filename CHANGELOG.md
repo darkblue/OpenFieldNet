@@ -1,4 +1,7 @@
 # Changelog
+## 0.7.9 · Phase 7.8.1
+
+Single-architecture Pi kit, private runtime directory validation, receipt-less migration, explicit user services and separate setup, smoke and service evidence.
 
 ## 0.7.8 · Edge maintenance candidate
 

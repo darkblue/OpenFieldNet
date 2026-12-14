@@ -60,7 +60,7 @@ def running(prefix):
 
 
 def protected(prefix, allow_runtime=False):
-    if (prefix / "PROTECTED").exists():
+    if (prefix / "PROTECTED").exists() or (prefix / "PROTECTED").is_symlink():
         return True
     for f in Path("/proc").glob("[0-9]*/cmdline"):
         if f.parent.name == str(os.getpid()):
@@ -283,7 +283,7 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
             "installation verification failed",
         )
         health(installer.linked(prefix, "current"), config)
-        info = inspect_state(config, prefix)
+        info = inspect_state(config, prefix, probe=True)
         marker = Path(info["path"]) / ".ofn-instance"
         if not marker.exists():
             with marker.open("x") as f:
@@ -450,6 +450,8 @@ def run(a, prefix, db):
                 (interrupted or last.get("recovery_required")) and a.config,
                 "no pending recovery or missing config",
             )
+            require(not protected(prefix), "protected workload")
+            inspect_state(a.config, prefix)
             health(installer.linked(prefix, "current"), a.config)
             log("COMPLETED", ack=last["transaction"])
             return 0
@@ -580,6 +582,11 @@ def main():
     if sys.argv[1:2] in (["inspect-legacy"], ["migrate-legacy"], ["service"]):
         import edge_setup
 
+        if Path(__file__).parent.name == "maintenance-tools":
+            if sys.argv[1] == "migrate-legacy" and "--legacy-prefix" not in sys.argv:
+                sys.argv.extend(["--legacy-prefix", str(Path(__file__).resolve().parents[3])])
+            elif sys.argv[1] != "migrate-legacy" and "--prefix" not in sys.argv:
+                sys.argv.extend(["--prefix", str(Path(__file__).resolve().parents[3])])
         return edge_setup.main()
     parser = argparse.ArgumentParser()
     parser.add_argument(

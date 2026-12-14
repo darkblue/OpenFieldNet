@@ -1,3 +1,7 @@
+# 0.7.9 · Phase 7.8.1
+
+The technical stage field stays 7.9, derived from VERSION. Phase 7.8.1 names the maintenance task. Schema and wire versions are unchanged. Dashboard reads release and installed versions from manifests and receipts.
+
 # Edge 0.7.8
 
 Use the [maintenance lifecycle](edge-update-lifecycle.md) and [publisher policy](software-supply-chain.md). The earlier receipt format below remains compatible.
