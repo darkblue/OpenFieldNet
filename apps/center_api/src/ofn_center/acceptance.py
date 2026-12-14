@@ -10,9 +10,9 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from ofn_protocol.ground import SHA, PublicID
+from ofn_protocol.ground import SHA, Label, PublicID
 from ofn_protocol.time_evidence import ClockEvidence
-from pydantic import TypeAdapter
+from pydantic import AwareDatetime, TypeAdapter
 
 from . import ground, physical_bench
 
@@ -56,7 +56,54 @@ def project(data: dict, role: str, exp: UUID):
     if status not in STATUSES:
         raise ValueError("verdict")
     result: dict = {}
-    if data.get("kind") == "capture":
+    if data.get("kind") == "inventory":
+        if data["device"] != role:
+            raise ValueError("device mismatch")
+        kind = "inventory"
+        result.update(
+            device=role,
+            hardware=TypeAdapter(Label).validate_python(data["hardware"]),
+            architecture=identifier.validate_python(data["architecture"]),
+            configuration_sha256=digest.validate_python(data["configuration_sha256"]),
+        )
+        for key in ("process_started_at", "installed_at", "observed_at"):
+            result[key] = (
+                TypeAdapter(AwareDatetime).validate_python(data[key]).isoformat()
+                if data.get(key)
+                else None
+            )
+        for key in ("running_package", "installed_package"):
+            raw = data[key]
+            result[key] = (
+                package(raw)
+                | {
+                    "stage": identifier.validate_python(raw["stage"]),
+                    "architecture": identifier.validate_python(raw["architecture"]),
+                }
+                if raw
+                else {}
+            )
+        running = result["running_package"]
+        disk = result["installed_package"]
+        status = "BLOCKED"
+        result["verification"] = "UNKNOWN"
+        if running:
+            result["package"] = package(running)
+        if running and disk:
+            if running != disk or data["verification"] == "RESTART_REQUIRED":
+                result["verification"] = "RESTART_REQUIRED"
+                status = "FAIL"
+            elif (
+                data["verification"] == "MATCH"
+                and running["version"] == data["software_version"]
+                and running["architecture"] == result["architecture"]
+            ):
+                result["verification"] = "MATCH"
+                status = "PASS" if result["architecture"] in ("arm64", "aarch64") else "NOT_RUN"
+            else:
+                result["verification"] = "INTEGRITY_FAILURE"
+                status = "FAIL"
+    elif data.get("kind") == "capture":
         if data["experiment"] != str(exp) or data["device"] != role:
             raise ValueError("capture mismatch")
         kind = "capture"
@@ -181,7 +228,10 @@ def project(data: dict, role: str, exp: UUID):
         status = (
             "PASS"
             if data["installed"].get("ofn-edge") == result["package"]["version"]
-            and result["stage"] == "7.7"
+            and (
+                result["package"]["version"] == "0.1.0"
+                or result["package"]["version"] == "0." + result["stage"]
+            )
             and data["package"]["architecture"] in {"arm64", "aarch64"}
             else "FAIL"
         )
@@ -194,9 +244,13 @@ def project(data: dict, role: str, exp: UUID):
         result["source_sha256"] = digest.validate_python(data["source_sha256"])
         result["method"] = identifier.validate_python(data["method"])
         result["attestation"] = "operator_review"
+        if data.get("package"):
+            result["package"] = package(data["package"])
+        elif role in ROLES and status == "PASS":
+            status = "PARTIAL"
         if kind == "clock":
             error = data.get("uncertainty_s")
-            if error is None and status == "PASS":
+            if error is None and status in {"PASS", "PARTIAL"}:
                 status = "BLOCKED"
             if error is not None and (
                 type(error) not in (float, int) or error < 0 or not math.isfinite(error)
@@ -317,6 +371,20 @@ def manifest(root: Path, exp: UUID):
     except HTTPException as exc:
         if exc.status_code != 404:
             raise
+    if lan:
+        for report in lan["reports"]:
+            role = {
+                "publisher": "pi4-mobile",
+                "receiver-a": "pi4-fixed",
+                "receiver-b": "pi3-observer",
+            }[report["role"]]
+            for r in evidence:
+                if (
+                    r["role"] == role
+                    and r.get("package")
+                    and r["package"]["manifest_sha256"] != report["build"]["manifest_sha256"]
+                ):
+                    checks[role + "/provenance"] = "FAIL"
     checks["physical_lan"] = (
         lan["correlation"]["acceptance"]
         if lan and all(r["source"] == "PHYSICAL_LAN_SYNTHETIC_PAYLOAD" for r in lan["reports"])

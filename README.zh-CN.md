@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## 边缘候选版本 0.7.7
+
+参阅[安装、比较及回滚](docs/deployment/edge-upgrade-rollback.zh-CN.md)。新进程的版本不能代表已启动的服务。请在验收中心分别核对安装与运行构建。
+
 ## Phase 7.7 地面试验监视与综合验收
 
 在独立开发目录依次运行 make demo 和 make review。Ground Test Monitor 可只读观察三个本地挂载的记录目录、独立服务采样和视频。Viewer OSD 可关闭。进入 Hardware Acceptance Center 核对证据，在 Flight Review 选择 Series 跨卷回放。

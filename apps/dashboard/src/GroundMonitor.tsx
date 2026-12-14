@@ -8,7 +8,61 @@ import "./monitor.css";
 const base = "/api/v1/review/acceptance";
 const roles = ["pi4-mobile", "pi4-fixed", "pi3-observer", "windows"];
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+type Build = {
+  version?: string;
+  stage?: string;
+  git_commit?: string;
+  build_id?: string;
+  manifest_sha256?: string;
+};
+type Inventory = {
+  kind: string;
+  device: string;
+  hardware: string;
+  architecture: string;
+  verification: string;
+  observed_at: string;
+  process_started_at: string;
+  installed_at: string;
+  configuration_sha256: string;
+  running_package: Build;
+  installed_package: Build;
+};
+function Software({ row }: { row: Inventory }) {
+  return (
+    <article className="monitor-node" style={{ overflowWrap: "anywhere" }}>
+      <strong>
+        {row.device} · {row.hardware} · {row.architecture}
+      </strong>{" "}
+      <b data-state={row.verification}>{row.verification}</b>
+      {(
+        [
+          ["磁盘安装", row.installed_package, row.installed_at],
+          ["进程运行", row.running_package, row.process_started_at],
+        ] as const
+      ).map(([label, p, time]) => (
+        <div key={label}>
+          <p>
+            {label} · {p?.version ?? "UNKNOWN"} · Phase {p?.stage ?? "UNKNOWN"}{" "}
+            · {p?.build_id ?? "UNKNOWN"}
+          </p>
+          <small>
+            {time ?? "UNKNOWN"} · Git {p?.git_commit ?? "UNKNOWN"}
+          </small>
+        </div>
+      ))}
+      <details>
+        <summary>配置与清单摘要</summary>配置{" "}
+        {row.configuration_sha256 ?? "UNKNOWN"}
+        <p>安装 {row.installed_package?.manifest_sha256 ?? "UNKNOWN"}</p>
+        <p>运行 {row.running_package?.manifest_sha256 ?? "UNKNOWN"}</p>
+      </details>
+      <small>观测时间 {row.observed_at ?? "UNKNOWN"}</small>
+    </article>
+  );
+}
 type Reading = {
+  inventory?: Inventory;
   device: string;
   experiment: string;
   boot_session: string;
@@ -204,7 +258,7 @@ type Manifest = {
   status: string;
   checks: Record<string, string>;
   missing: string[];
-  reports: unknown[];
+  reports: Inventory[];
   ground: GroundMeta[];
   media: unknown[];
   logs: unknown[];
@@ -276,6 +330,14 @@ function Acceptance({
                 下载实验清单
               </a>
             </p>
+            <h3>Device Software Inventory · 历史快照</h3>
+            {data.reports.some((r) => r.kind === "inventory") ? (
+              data.reports
+                .filter((r) => r.kind === "inventory")
+                .map((r) => <Software key={r.device} row={r} />)
+            ) : (
+              <p>UNKNOWN · 请导入节点诊断 inventory JSON</p>
+            )}
             <div className="monitor-checks">
               {Object.entries(data.checks).map(([k, v]) => (
                 <div key={k}>
@@ -442,6 +504,7 @@ export function GroundMonitor(props: Props) {
                       </button>
                     </>
                   ))}
+                {fresh?.inventory && <Software row={fresh.inventory} />}
                 <ServiceTail now={now} key={s?.session ?? i} />
               </article>
             );

@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Edge release 0.7.7
+
+See [version management](docs/architecture/version-management.md) and the [upgrade and rollback guide](docs/deployment/edge-upgrade-rollback.zh-CN.md). Check ofn-edge --build-info locally and use the running service inventory separately.
+
 ## Phase 7.7 · Ground Test Monitor
 
 Use make demo followed by make review in an isolated development checkout. Open Ground Test Monitor to inspect progressing local recordings and independent WebRTC, toggle Viewer OSD and review submitted evidence. Choose Series in Flight Review for cross-part playback and scoped exports. Hardware checks remain separate from cloud results.

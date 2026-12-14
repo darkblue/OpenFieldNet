@@ -102,7 +102,7 @@ def manifest(
         raise ValueError("Expected exactly one core wheel in the bundle")
     document = {
         "schema": 2,
-        "stage": stage or "7.2",
+        "stage": stage,
         "git_commit": commit,
         "build_id": build_id,
         "version": edge[0].split("-")[1],
@@ -127,6 +127,8 @@ def manifest(
         )
     elif document["version"] != "0.1.0":
         raise ValueError("Missing VERSION")
+    else:
+        document["stage"] = stage or "7.2"  # Original schema-2 fixture only
     wheel_versions(document["files"])
     metadata = bundle / "release.json"
     metadata.write_text(json.dumps(document, indent=2) + "\n")
@@ -514,6 +516,9 @@ def install(
                         check=True,
                         timeout=20,
                     )
+                    shutil.copyfile(bundle / "release.json", release / "release.json")
+                    if digest_file(release / "release.json") != identity["manifest_sha256"]:
+                        raise ValueError("Manifest changed during installation")
                     (release / RECEIPT).write_text(
                         json.dumps(
                             {
@@ -565,6 +570,13 @@ def describe(prefix: Path, name: str) -> dict:
         and data["installed"].get("ofn-edge") == data["package"]["version"]
         and installed_versions(path / "bin/python") == data["installed"]
     )
+    if data.get("receipt_schema") == 2:
+        meta = path / "release.json"
+        ok = (
+            ok
+            and meta.is_file()
+            and data["package"] == package_identity(path, json.loads(meta.read_bytes()))
+        )
     return {**data, "path": str(path), "state": "VERIFIED" if ok else "INTEGRITY_FAILURE"}
 
 
@@ -662,6 +674,8 @@ def main() -> int:
                 current, previous = (linked(prefix, name) for name in ("current", "previous"))
                 if not previous or not current:
                     raise ValueError("Two installed releases are needed for rollback")
+                if describe(prefix, "previous")["state"] == "INTEGRITY_FAILURE":
+                    raise ValueError("Previous installation failed integrity check")
                 check(previous, args.config)
                 select(prefix, "current", previous)
                 select(prefix, "previous", current)

@@ -597,13 +597,11 @@ test("authorized video import preserves the file and metadata without automatic 
     .click();
   const panel = page.locator(".flight-media");
   await panel.getByText("导入授权录像").click();
-  await panel
-    .locator('input[name="file"]')
-    .setInputFiles({
-      name: "clock.webm",
-      mimeType: "video/webm",
-      buffer: bytes,
-    });
+  await panel.locator('input[name="file"]').setInputFiles({
+    name: "clock.webm",
+    mimeType: "video/webm",
+    buffer: bytes,
+  });
   const fields = {
     source: "fixture-clock",
     device: "cloud-test",
@@ -646,4 +644,52 @@ test("authorized video import preserves the file and metadata without automatic 
       ).json()
     ).media[0].id,
   ).toBe(metadata.clip.id);
+});
+
+test("device software inventory separates installed from running build", async ({
+  page,
+}) => {
+  const { randomUUID } = await import("node:crypto");
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Ground Test Monitor", exact: true })
+    .click();
+  await page.getByPlaceholder("UUID", { exact: true }).fill(randomUUID());
+  const pkg = {
+    version: "0.7.7",
+    stage: "7.7",
+    git_commit: "a".repeat(40),
+    architecture: "aarch64",
+  };
+  const data = {
+    kind: "inventory",
+    device: "pi4-mobile",
+    hardware: "Software fixture",
+    architecture: "aarch64",
+    configuration_sha256: "c".repeat(64),
+    observed_at: "2026-12-01T00:00:00Z",
+    verification: "MATCH",
+    running_package: {
+      ...pkg,
+      build_id: "prior",
+      manifest_sha256: "e".repeat(64),
+    },
+    installed_package: {
+      ...pkg,
+      build_id: "next",
+      manifest_sha256: "f".repeat(64),
+    },
+  };
+  await page
+    .getByLabel("导入脱敏验收 JSON")
+    .setInputFiles({
+      name: "inventory.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+  await expect(
+    page.getByText("RESTART_REQUIRED", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/磁盘安装.*next/)).toBeVisible();
+  await expect(page.getByText(/进程运行.*prior/)).toBeVisible();
 });

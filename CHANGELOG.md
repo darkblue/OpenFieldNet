@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7 · Edge candidate
+
+- Aligned the four edge distributions, added schema 3 build manifests, independent installation receipts, versioned native artifacts, build comparison and read-only device inventory. Preserved old report readers.
+
 ## Phase 7.7
 
 - Separated historical station recovery checks from the live receipt page so new observations cannot displace the outage evidence.

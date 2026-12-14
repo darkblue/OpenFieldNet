@@ -1,5 +1,9 @@
 # Known issues
 
+## Edge 0.7.7 candidate
+
+- UNSIGNED. Verify the trusted build run and artifact hashes. Legacy processes without inventory and snapshots collected before a switch cannot prove the current build. Restart and deployment remain manual. No physical upgrade has been verified.
+
 ## Phase 7.7
 
 - No physical results submitted. Raspberry Pi, LAN, Xbox 1708, camera, clock accuracy, third-party desktop applications and endurance checks remain NOT_RUN. Only synthetic media ran in CI.

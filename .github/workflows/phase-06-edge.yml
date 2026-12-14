@@ -124,6 +124,7 @@ jobs:
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
             jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+          python3 scripts/edge_release_check.py "$bundle" | tee "$dest/build-check.json"
           installer="$bundle/scripts/edge_install.py"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$bundle" --features zenoh
           "$dest/offline/current/bin/python" -I -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
@@ -185,6 +186,7 @@ jobs:
           name: ofn-edge-${{ env.RELEASE }}-${{ matrix.platform }}-${{ github.sha }}-gha-${{ github.run_id }}.${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/ofn-edge/wheels/*.whl
+            ${{ runner.temp }}/ofn-edge/build-check.json
             ${{ runner.temp }}/ofn-edge/images.txt
             ${{ runner.temp }}/ofn-edge/mqtt-history.json
             ${{ runner.temp }}/ofn-edge/robot.json
