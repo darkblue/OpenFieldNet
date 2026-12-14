@@ -39,7 +39,7 @@ jobs:
           openssl pkeyutl -verify -pubin -inkey ../key.pem -rawin -in release-index.json -sigfile release-index.sig
           jq -e --arg sha "$sha" --arg tag "$TAG" --arg repo "$GH_REPO" '.repository==$repo and .commit==$sha and .tag==$tag and .channel=="stable" and ("v"+.version)==$tag and .workflow==".github/workflows/phase-06-edge.yml"' release-index.json
           jq -r '(.assets[] | .sha256+"  "+.file), (.metadata|to_entries[]|.value+"  "+.key)' release-index.json | sha256sum -c -
-          files=(release-index.json release-index.sig NOTES.md)
+          files=(release-index.json release-index.sig NOTES.md amd64-trial.json arm64-trial.json)
           for arch in arm64 amd64; do
             name="ofn-edge-${TAG#v}-$arch"
             files+=("$name.zip" "$name.release.json" "$name.cdx.json")

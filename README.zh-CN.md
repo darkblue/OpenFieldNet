@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Edge 0.7.8 候选版
+
+[统一发布入口](docs/deployment/edge-release-management.zh-CN.md) · [树莓派安装升级](docs/deployment/edge-update-client.zh-CN.md) · [中断恢复](docs/deployment/edge-update-recovery.zh-CN.md)。旧版本链接仅供历史溯源。
+
 ## 边缘候选版本 0.7.7
 
 参阅[安装、比较及回滚](docs/deployment/edge-upgrade-rollback.zh-CN.md)。新进程的版本不能代表已启动的服务。请在验收中心分别核对安装与运行构建。

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -188,6 +189,19 @@ def extract(archive, folder, doc, row):
             with z.open(f) as source, out.open("xb") as target:
                 shutil.copyfileobj(source, target, 262144)
     d = verify(folder)
+    wheels = {
+        wheel["url"].rsplit("/", 1)[-1]: wheel["hash"]
+        for dep in tomllib.loads((folder / "uv.lock").read_text())["package"]
+        for wheel in dep.get("wheels", [])
+    }
+    internal = {
+        f"ofn_{name}-{d['version']}-py3-none-any.whl"
+        for name in ("edge", "protocol", "mavlink", "transport")
+    }
+    for name, digest in d["files"].items():
+        if name.endswith(".whl") and name not in internal:
+            require(wheels.get(name) == "sha256:" + digest, "unlocked wheel")
+    require(internal <= d["files"].keys(), "missing internal wheel")
     require(
         d["schema"] == 3
         and d["version"] == doc["version"]

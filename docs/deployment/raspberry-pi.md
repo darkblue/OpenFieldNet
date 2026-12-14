@@ -1,5 +1,7 @@
 # Raspberry Pi OS Lite 64-bit 参考部署
 
+> 0.7.8 请先使用[统一发布索引](edge-release-management.zh-CN.md)和[本地安装更新手册](edge-update-client.zh-CN.md)。以下旧版本和制品名称只用于历史复核。不要中断进行中的实验。
+
 当前操作入口为 [Phase 7.2 中文安装手册](raspberry-pi-quickstart.zh-CN.md) 和 [逐级验收命令](phase-07-hardware-bench.md)。下文保留 Phase 7.1 参考说明。
 
 两台参考设备都使用 Raspberry Pi OS Lite 64-bit，运行相同的 aarch64 软件包。角色通过配置选定，在任一设备上均可生成 Robot、Fixed Station、Vehicle Station、Vessel Station 及 Portable Station。PostgreSQL、Dashboard 和大型 SITL 继续在云端运行。

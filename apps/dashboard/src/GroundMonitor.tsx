@@ -1,3 +1,4 @@
+import { EdgeManagement } from "./EdgeManagement";
 import { useEffect, useState } from "react";
 import { LiveVideo } from "./LiveVideo";
 import type { Topology } from "./DynamicTopology";
@@ -525,6 +526,13 @@ export function GroundMonitor(props: Props) {
           </details>
         </section>
       </div>
+      <EdgeManagement
+        inventory={nodes.flatMap(({ feed }) =>
+          state(feed, now) === "RECORDING" && feed.sample?.inventory
+            ? [feed.sample.inventory]
+            : [],
+        )}
+      />
       <section className="panel research">
         <div className="section-title">
           <h2>Hardware Acceptance Center</h2>

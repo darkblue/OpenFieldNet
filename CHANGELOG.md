@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8 · Edge maintenance candidate
+
+- Added release staging, signed-catalogue verification, local update history, SQLite backup, isolated health and one-shot rollback, and local device planning. Fixed legacy journal recognition and machine-readable installer output. No schema migration or unattended upgrade.
+
 ## 0.7.7 · Edge candidate
 
 - Aligned the four edge distributions, added schema 3 build manifests, independent installation receipts, versioned native artifacts, build comparison and read-only device inventory. Preserved old report readers.

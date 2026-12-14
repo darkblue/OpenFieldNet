@@ -680,16 +680,55 @@ test("device software inventory separates installed from running build", async (
       manifest_sha256: "f".repeat(64),
     },
   };
-  await page
-    .getByLabel("导入脱敏验收 JSON")
-    .setInputFiles({
-      name: "inventory.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(data)),
-    });
+  await page.getByLabel("导入脱敏验收 JSON").setInputFiles({
+    name: "inventory.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
   await expect(
     page.getByText("RESTART_REQUIRED", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/磁盘安装.*next/)).toBeVisible();
   await expect(page.getByText(/进程运行.*prior/)).toBeVisible();
+});
+
+test("maintenance plans and upgrade history stay local", async ({ page }) => {
+  await enter(page, true);
+  await page
+    .getByRole("button", { name: "Ground Test Monitor", exact: true })
+    .click();
+  const file = page.getByLabel("载入维护 JSON");
+  const load = async (x: unknown) =>
+    file.setInputFiles({
+      name: "test.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(x)),
+    });
+  await load({
+    current: { package: { version: "0.7.7", build_id: "previous" } },
+    protected: true,
+    architecture: "arm64",
+    restart_required: true,
+  });
+  await page.getByRole("checkbox", { name: /pi4-mobile/ }).check();
+  await load({
+    repository: "darkblue/OpenFieldNet",
+    channel: "candidate",
+    version: "0.7.8",
+    tag: "v0.7.8",
+    build_id: "artifact",
+    assets: { amd64: {}, arm64: {} },
+  });
+  await expect(page.getByText(/pi4-mobile → 0.7.8 · BLOCKED/)).toBeVisible();
+  await load([
+    {
+      transaction: "x",
+      device: "testPi",
+      state: "ROLLED_BACK",
+      target: "0.7.8",
+    },
+  ]);
+  await expect(page.getByText(/testPi · ROLLED_BACK/)).toBeVisible();
+  await page.getByLabel("筛选升级历史").fill("unrelated");
+  await expect(page.getByText(/testPi · ROLLED_BACK/)).toHaveCount(0);
 });
