@@ -11,3 +11,7 @@ Local baseline 147 tests. Expanded suite 162 passed with one existing TestClient
 - Next work includes supervised post-start service checks, broader deployment-specific guards, signed key rotation, interruption testing on disposable systems, resumable transfer, long-term history pagination and physical three-board acceptance.
 
 No official release, real signing, hardware upgrade, control integration or live service change is implied.
+
+## Distribution regression
+
+Run 49212894156 passed both native jobs but failed candidate assembly. uv added a .gitignore file before hashing. By default the Actions artifact omitted it. Packages from this run are rejected. The wheel output now goes into scratch space. Only built wheels move into the package. The native job rejects hidden entries before upload. Candidate assembly rechecks both downloaded trees against the original manifests. Check legacy artifacts after download as well. Never bypass a failed checksum or rewrite a historical manifest.

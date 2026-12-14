@@ -122,6 +122,7 @@ jobs:
           dest="$RUNNER_TEMP/ofn-edge"
           bundle="$dest/pi-${{ matrix.platform }}"
           sh scripts/edge_bundle.sh "$bundle"
+          test -z "$(find "$bundle" -mindepth 1 -name '.*' -print -quit)"
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
             jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'

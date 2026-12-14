@@ -19,8 +19,10 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 uv lock --check
 for package in ofn-edge ofn-mavlink ofn-protocol ofn-transport; do
-  uv build --package "$package" --wheel --out-dir "$output"
+  uv build --package "$package" --wheel --out-dir "$scratch/wheels"
 done
+# uv adds a hidden .gitignore to its output. Only distribute wheel files.
+cp "$scratch"/wheels/*.whl "$output/"
 uv export --locked --package ofn-edge --extra network --extra integrity --no-dev --no-emit-workspace --output-file "$scratch/edge.txt"
 uv export --locked --package ofn-mavlink --no-dev --no-emit-workspace --output-file "$scratch/station.txt"
 uv export --locked --package ofn-transport --extra zenoh --no-dev --no-emit-workspace --output-file "$scratch/zenoh.txt"
