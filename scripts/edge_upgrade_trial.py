@@ -124,7 +124,10 @@ def trial(root, work):
             if rev in ("64527b8", "69b32de", "4662330"):
                 home = source / "home"
                 home.mkdir()
-                env = {**os.environ, "HOME": str(home)}
+                env = {
+                    **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
+                    "HOME": str(home),
+                }
                 normalize = [
                     sys.executable,
                     "-I",

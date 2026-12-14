@@ -30,7 +30,10 @@ def trial(root, work):
     def launch(*args, ok=True):
         result = subprocess.run(
             ["bash", kit / "install.sh", "--json", *args],
-            env={**os.environ, "HOME": str(home)},
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
+                "HOME": str(home),
+            },
             text=True,
             capture_output=True,
             timeout=210,
@@ -169,7 +172,10 @@ def trial(root, work):
     ):
         result = subprocess.run(
             [cli, *args],
-            env={**os.environ, "HOME": str(home)},
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
+                "HOME": str(home),
+            },
             capture_output=True,
             text=True,
             timeout=90,

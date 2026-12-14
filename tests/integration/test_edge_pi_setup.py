@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def kit(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     monkeypatch.setenv("HOME", str(tmp_path))
+    for kind in ("CONFIG", "DATA", "STATE"):
+        monkeypatch.delenv(f"XDG_{kind}_HOME", raising=False)
     return importlib.import_module("edge_setup")
 
 
