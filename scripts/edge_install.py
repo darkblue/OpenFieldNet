@@ -13,7 +13,9 @@ import subprocess
 import sys
 import tomllib
 import venv
+import zipfile
 from datetime import UTC, datetime
+from email.parser import BytesParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
@@ -58,7 +60,37 @@ def wheel_versions(files: dict) -> dict[str, str]:
     return versions
 
 
-def manifest(bundle: Path, commit: str, build_id: str | None = None, stage: str = "7.2") -> dict:
+def release_fields(bundle: Path, files: dict) -> dict:
+    release = (bundle / "VERSION").read_text().strip()
+    if not re.fullmatch(r"0\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)", release):
+        raise ValueError("Invalid release version")
+    versions = wheel_versions(files)
+    for name in ("edge", "protocol", "transport", "mavlink"):
+        stem = "ofn_" + name
+        if versions.get("ofn-" + name) != release:
+            raise ValueError("Internal wheel version mismatch")
+        wheel = next(path for path in files if path.startswith(stem + "-"))
+        try:
+            with zipfile.ZipFile(bundle / wheel) as z:
+                with z.open(f"{stem}-{release}.dist-info/METADATA") as f:
+                    meta = BytesParser().parsebytes(f.read(262144))
+                if meta["Version"] != release or meta["Name"] != "ofn-" + name:
+                    raise ValueError("Metadata version mismatch")
+        except (zipfile.BadZipFile, KeyError) as exc:
+            raise ValueError("Invalid internal wheel") from exc
+    return {
+        "release_version": release,
+        "package_version": release,
+        "stage": release[2:],
+        "dependency_lock_sha256": digest_file(bundle / "uv.lock"),
+        "supported_features": ["core", "station", "zenoh"],
+        "channel": "CANDIDATE",
+    }
+
+
+def manifest(
+    bundle: Path, commit: str, build_id: str | None = None, stage: str | None = None
+) -> dict:
     if not GIT_OBJECT_ID.fullmatch(commit):
         raise ValueError("Bundle manifest requires a full Git commit SHA")
     build_id = build_id or datetime.now(UTC).strftime("local-%Y%m%dT%H%M%S%fZ")
@@ -70,7 +102,7 @@ def manifest(bundle: Path, commit: str, build_id: str | None = None, stage: str 
         raise ValueError("Expected exactly one core wheel in the bundle")
     document = {
         "schema": 2,
-        "stage": stage,
+        "stage": stage or "7.2",
         "git_commit": commit,
         "build_id": build_id,
         "version": edge[0].split("-")[1],
@@ -81,6 +113,20 @@ def manifest(bundle: Path, commit: str, build_id: str | None = None, stage: str 
         "core_wheel": edge[0],
         "files": {name: digest_file(bundle / name) for name in files},
     }
+    if "VERSION" in files:
+        fields = release_fields(bundle, document["files"])
+        if stage and stage != fields["stage"]:
+            raise ValueError("Stage mismatch")
+        ci = re.fullmatch(r"gha-([0-9]+)\.([0-9]+)(?:\..*)?", build_id)
+        document.update(
+            fields,
+            schema=3,
+            build_timestamp=datetime.now(UTC).isoformat(),
+            ci_run_id=ci[1] if ci else None,
+            ci_run_attempt=int(ci[2]) if ci else None,
+        )
+    elif document["version"] != "0.1.0":
+        raise ValueError("Missing VERSION")
     wheel_versions(document["files"])
     metadata = bundle / "release.json"
     metadata.write_text(json.dumps(document, indent=2) + "\n")
@@ -98,7 +144,7 @@ def verify(bundle: Path) -> dict:
     if (
         not isinstance(document, dict)
         or type(document.get("schema")) is not int
-        or document["schema"] not in (1, 2)
+        or document["schema"] not in (1, 2, 3)
         or not GIT_OBJECT_ID.fullmatch(document.get("git_commit", ""))
         or document.get("signature") != "UNSIGNED"
         or not isinstance(document.get("files"), dict)
@@ -111,9 +157,9 @@ def verify(bundle: Path) -> dict:
     ):
         raise ValueError("Invalid bundle manifest")
     files = document["files"]
-    if document["schema"] == 2:
+    if document["schema"] >= 2:
         if (
-            document.get("stage") not in {"7.2", "7.5", "7.6", "7.7"}
+            not re.fullmatch(r"[0-9]+\.[0-9]+", document.get("stage", ""))
             or not BUILD_ID.fullmatch(document.get("build_id", ""))
             or not re.fullmatch(r"3\.12\.[0-9]+", document.get("build_python", ""))
         ):
@@ -129,15 +175,30 @@ def verify(bundle: Path) -> dict:
             raise ValueError("Invalid file digest in manifest")
         if digest_file(bundle / name) != expected:
             raise ValueError(f"SHA-256 mismatch for {name}")
-    if document["schema"] == 2:
+    if document["schema"] >= 2:
         sums = "".join(f"{digest}  {name}\n" for name, digest in files.items())
         if (bundle / "SHA256SUMS").read_text() != sums + f"{digest_file(metadata)}  release.json\n":
             raise ValueError("Checksum list disagrees with manifest")
+    if document["schema"] == 3:
+        expected = release_fields(bundle, files)
+        ci = re.fullmatch(r"gha-([0-9]+)\.([0-9]+)(?:\..*)?", document["build_id"])
+        if (
+            any(document.get(k) != v for k, v in expected.items())
+            or not datetime.fromisoformat(document["build_timestamp"]).tzinfo
+            or document["ci_run_id"] != (ci[1] if ci else None)
+            or document["ci_run_attempt"] != (int(ci[2]) if ci else None)
+        ):
+            raise ValueError("Inconsistent release identity")
     return document
 
 
 def package_identity(bundle: Path, document: dict) -> dict:
     return {
+        **(
+            {k: v for k, v in document.items() if k not in {"files", "core_wheel"}}
+            if document["schema"] == 3
+            else {}
+        ),
         "git_commit": document["git_commit"],
         "version": document["version"],
         "stage": document.get("stage"),
@@ -241,7 +302,7 @@ def preflight(
             checks["bundle"] = result("FAIL", "bundle or SHA-256 validation failed")
     else:
         checks["bundle"] = result("NOT_RUN", "provide --bundle to verify wheels")
-    if package and verified and verified["schema"] == 2 and program:
+    if package and verified and verified["schema"] >= 2 and program:
         try:
             receipt = verify_receipt(program, package, wheel_versions(verified["files"]))
             checks["installed_provenance"] = result(
@@ -268,7 +329,7 @@ def preflight(
             )
     else:
         checks["installed_provenance"] = result(
-            "NOT_RUN", "supply a schema 2 bundle and installed program"
+            "NOT_RUN", "supply a versioned bundle and installed program"
         )
     configuration_sha256 = None
     configuration_features: dict = {}
@@ -425,7 +486,7 @@ def install(
                     check=True,
                     timeout=120,
                 )
-                if bundle and original["schema"] == 2:
+                if bundle and original["schema"] >= 2:
                     staged = copied.parent
                     versions = {}
                     report = json.loads((staged / "pip-install.json").read_text())
@@ -456,6 +517,11 @@ def install(
                     (release / RECEIPT).write_text(
                         json.dumps(
                             {
+                                "receipt_schema": 2,
+                                "installation_path": str(release),
+                                "installed_at": datetime.now(UTC).isoformat(),
+                                "verification": "PASS",
+                                "installation": "PASS",
                                 "package": identity,
                                 "features": features,
                                 "installed": versions,
@@ -473,7 +539,7 @@ def install(
         else:
             if (release / MARKER).read_text().strip() != release_hash:
                 raise ValueError("Existing release digest does not match")
-            if bundle and original["schema"] == 2:
+            if bundle and original["schema"] >= 2:
                 verify_receipt(
                     release / "bin/ofn-edge", identity, wheel_versions(original["files"])
                 )
@@ -481,6 +547,40 @@ def install(
         if old and old != release:
             select(prefix, "previous", old)
         select(prefix, "current", release)
+
+
+def describe(prefix: Path, name: str) -> dict:
+    path = linked(prefix, name)
+    if not path:
+        return {"state": "NOT_INSTALLED"}
+    receipt = path / RECEIPT
+    if not receipt.is_file():
+        return {"state": "UNKNOWN", "path": str(path)}
+    data = json.loads(receipt.read_bytes())
+    key = hashlib.sha256(
+        data["package"]["manifest_sha256"].encode() + data["features"].encode()
+    ).hexdigest()
+    ok = (
+        key == (path / MARKER).read_text().strip()
+        and data["installed"].get("ofn-edge") == data["package"]["version"]
+        and installed_versions(path / "bin/python") == data["installed"]
+    )
+    return {**data, "path": str(path), "state": "VERIFIED" if ok else "INTEGRITY_FAILURE"}
+
+
+def compare(prefix: Path, bundle: Path) -> dict:
+    try:
+        doc = verify(bundle)
+        candidate = package_identity(bundle, doc)
+        current = describe(prefix, "current")
+        state = current["state"]
+        if doc["architecture"] != platform.machine() or sys.version_info[:2] != (3, 12):
+            state = "INCOMPATIBLE"
+        elif state == "VERIFIED":
+            state = "SAME_BUILD" if candidate == current["package"] else "DIFFERENT_BUILD"
+        return {"state": state, "current": current, "candidate": candidate, "direction": "UNKNOWN"}
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, AttributeError):
+        return {"state": "INTEGRITY_FAILURE"}
 
 
 def main() -> int:
@@ -504,8 +604,10 @@ def main() -> int:
     creating.add_argument("--bundle", type=Path, required=True)
     creating.add_argument("--commit", required=True)
     creating.add_argument("--build-id")
-    creating.add_argument("--stage", choices=("7.2", "7.5", "7.6", "7.7"), default="7.2")
-    for action in ("rollback", "status", "uninstall"):
+    creating.add_argument("--stage")
+    commands.add_parser("compare").add_argument("--bundle", type=Path, required=True)
+    commands.add_parser("status").add_argument("--json", action="store_true")
+    for action in ("rollback", "uninstall"):
         commands.add_parser(action)
     args = cli.parse_args()
     prefix = args.prefix.resolve()
@@ -515,6 +617,8 @@ def main() -> int:
             print(json.dumps(verify(args.bundle), indent=2))
             return 0
         if args.action == "manifest":
+            if not (args.bundle / "VERSION").is_file():
+                raise ValueError("New candidates require VERSION")
             manifest(args.bundle, args.commit, args.build_id, args.stage)
             return 0
         if args.action == "preflight":
@@ -525,6 +629,14 @@ def main() -> int:
                 if any(c["status"] in {"FAIL", "BLOCKED"} for c in report["checks"].values())
                 else 0
             )
+        if args.action == "compare":
+            result = compare(prefix, args.bundle)
+            print(json.dumps(result, indent=2))
+            return 2 if result["state"] in {"INCOMPATIBLE", "INTEGRITY_FAILURE", "UNKNOWN"} else 0
+        if args.action == "status" and args.json:
+            info = {name: describe(prefix, name) for name in ("current", "previous")}
+            print(json.dumps(info, indent=2))
+            return 2 if any(row["state"] == "INTEGRITY_FAILURE" for row in info.values()) else 0
         prefix.mkdir(parents=True, exist_ok=True)
         releases = prefix / "releases"
         releases.mkdir(exist_ok=True)

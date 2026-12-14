@@ -26,6 +26,7 @@ on:
       - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
       - 'deployments/systemd/ofn-edge*.service'
       - 'tests/integration/test_edge*'
+      - 'VERSION'
       - 'uv.lock'
 permissions: {contents: read}
 jobs:
@@ -45,6 +46,11 @@ jobs:
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
         with: {version: '0.13.9'}
+      - name: Read candidate version
+        run: |
+          grep -Ex '0\.[1-9][0-9]*\.[0-9]+' VERSION
+          echo "RELEASE=$(cat VERSION)" >> "$GITHUB_ENV"
+          echo "STAGE=$(cut -d. -f2- VERSION)" >> "$GITHUB_ENV"
       - name: Test edge and existing station behavior
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
@@ -75,14 +81,14 @@ jobs:
             python3 scripts/edge_resources.py "$dest/install/current/bin/ofn-edge" "configs/edge/$profile.toml" | tee "$dest/$profile-resources.json"
           done
           cp -a packages/edge "$dest/upgrade-source"
-          sed -i 's/version = "0.1.0"/version = "0.1.1"/' "$dest/upgrade-source/pyproject.toml"
+          sed -i 's/^version = .*/version = "99.0.0"/' "$dest/upgrade-source/pyproject.toml"
           uv build --no-sources --wheel "$dest/upgrade-source" --out-dir "$dest/upgrade-wheel"
           upgrade=$(find "$dest/upgrade-wheel" -type f -name '*.whl' -print -quit)
           upgrade_digest=$(sha256sum "$upgrade" | cut -d' ' -f1)
           python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$upgrade" --sha256 "$upgrade_digest"
-          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.1
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = 99.0.0
           python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" rollback
-          test "$("$dest/install/current/bin/ofn-edge" --version)" = 0.1.0
+          test "$("$dest/install/current/bin/ofn-edge" --version)" = "$RELEASE"
           python3 scripts/edge_install.py --prefix "$dest/install" uninstall
           test ! -e "$dest/install/current"
           test -s "$dest/state/robot/edge.db"
@@ -117,15 +123,18 @@ jobs:
           sh scripts/edge_bundle.sh "$bundle"
           (cd "$bundle" && sha256sum -c SHA256SUMS)
           python3 -B "$bundle/scripts/edge_install.py" verify --bundle "$bundle" |
-            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 2 and .stage == "7.7" and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
+            jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           installer="$bundle/scripts/edge_install.py"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$bundle" --features zenoh
           "$dest/offline/current/bin/python" -I -c "import ofn_mavlink.station, pymavlink, paho.mqtt.client, zenoh, sqlite3"
           program="$dest/offline/current/bin/ofn-edge"
-          test "$("$program" --version)" = 0.1.0
+          test "$("$program" --version)" = "$RELEASE"
+          "$program" --build-info | jq -e '.running_package.version == env.RELEASE and .verification == "MATCH"'
+          python3 -B "$installer" --prefix "$dest/offline" status --json | jq -e '.current.state=="VERIFIED"'
+          python3 -B "$installer" --prefix "$dest/offline" compare --bundle "$bundle" | jq -e '.state=="SAME_BUILD"'
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
-          python3 -B "$installer" manifest --stage 7.7 --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
+          python3 -B "$installer" manifest --stage "$STAGE" --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
@@ -140,7 +149,7 @@ jobs:
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --level 3 --pid edge="$candidate_pid"             --storage "$dest/state/robot" --config "$dest/edge.toml" --program "$program" --bundle "$bundle"             --output "$dest/candidate-cloud.jsonl" --interval 0.5 --smoke-seconds 2
           tail -1 "$dest/candidate-cloud.jsonl" | jq -e             '.status == "NOT_RUN" and .workload.local_runtime_observed and (.workload.phase52_station_agent_observed | not) and .checks.installed_provenance.status == "PASS" and .databases_final.runtime.integrity == "PASS"'
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --bundle "$bundle" --config "$dest/edge.toml"             --import-report "$dest/candidate-cloud.jsonl" --attachment markdown="$dest/candidate-cloud.md"             --output "$dest/candidate-import.json"
-          jq -e '.status == "NOT_RUN" and .package.stage == "7.7"' "$dest/candidate-import.json"
+          jq -e '.status == "NOT_RUN" and .package.stage == env.STAGE' "$dest/candidate-import.json"
       - name: Verify offline evidence recording on both architectures
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
@@ -173,7 +182,7 @@ jobs:
           done | tee "$RUNNER_TEMP/ofn-edge/images.txt"
       - uses: actions/upload-artifact@v6
         with:
-          name: ofn-edge-${{ matrix.platform }}
+          name: ofn-edge-${{ env.RELEASE }}-${{ matrix.platform }}-${{ github.sha }}-gha-${{ github.run_id }}.${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/ofn-edge/wheels/*.whl
             ${{ runner.temp }}/ofn-edge/images.txt

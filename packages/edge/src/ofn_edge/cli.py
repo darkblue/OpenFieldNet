@@ -12,6 +12,7 @@ from . import package_version
 from .config import STATIONS, ConfigurationError, load
 from .diagnostics import serve
 from .lifecycle import signal_stop
+from .provenance import PROCESS, config_digest
 from .runtime import Runtime
 
 
@@ -30,7 +31,12 @@ def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="ofn-edge")
+    parser = argparse.ArgumentParser(prog="ofn-edge", formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument(
+        "--build-info",
+        action="version",
+        version=json.dumps(PROCESS.observe("UNKNOWN", None), separators=(",", ":")),
+    )
     parser.add_argument("--version", action="version", version=package_version())
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("action", choices=("validate", "run", "check-store", "export"))
@@ -72,6 +78,7 @@ def main() -> int:
         if config.state.stat().st_mode & 0o077:
             raise ConfigurationError("Runtime state directory must be private to its owner (0700)")
         runtime = Runtime(config, signal_stop())
+        runtime.configuration_digest = config_digest(args.config)
         server, thread = (
             serve(runtime, config.listen, config.port, token) if token else (None, None)
         )

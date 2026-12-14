@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from . import gnss, media, package_version, uvc
+from . import gnss, media, uvc
 from .clock import observe as clock_sample
 from .config import Config
 from .diagnostic_probe import DiagnosticProbe, utc_now
@@ -25,6 +25,7 @@ from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
 from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
+from .provenance import PROCESS
 
 
 def center_health(address: str | None) -> str:
@@ -45,6 +46,7 @@ def center_health(address: str | None) -> str:
 class Runtime:
     def __init__(self, config: Config, stopped: Event):
         self.config = config
+        self.configuration_digest: str | None = None
         self.id = RuntimeIdentity(config.node_id)
         self.stop = stopped
         self.hardware = provider_for(config)
@@ -385,7 +387,8 @@ class Runtime:
                 "zenoh": "NOT_CONFIGURED",
             },
             "configuration": "VALID",
-            "version": package_version(),
+            "version": PROCESS.version,
+            "inventory": PROCESS.observe(self.config.node_id, self.configuration_digest),
             "historical": {
                 "service": "MQTT_ARCHIVE" if self.history_probe else "LOCAL_ARCHIVE",
                 "remote_pending": self.archive.get("pending") if self.history_probe else None,

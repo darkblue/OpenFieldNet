@@ -7,7 +7,6 @@ import os
 import resource
 import signal
 import sqlite3
-import sys
 import time
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -19,19 +18,13 @@ from .clock import observe
 from .diagnostic_probe import DiagnosticProbe
 from .hardware import LinuxProvider, resources
 from .journal import Journal
+from .provenance import PROCESS
 
 LOG = logging.getLogger(__name__)
 
 
 def build_info() -> dict:
-    receipt = Path(sys.prefix) / "openfieldnet-build.json"
-    if not receipt.exists():
-        return {"build_id": None, "git_commit": None}
-    pkg = json.loads(receipt.read_bytes())["package"]
-    return {
-        key: pkg.get(key)
-        for key in ("build_id", "git_commit", "version", "architecture", "manifest_sha256")
-    }
+    return PROCESS.running or {"build_id": None, "git_commit": None}
 
 
 def publish(folder: Path, name: str, data: dict):
@@ -146,6 +139,9 @@ def run(
         "poll_limit_hits": 0,
     }
     status = {"state": "RECORDING", "source": "LINUX_READ_ONLY", **identity}
+    config_hash = sha256(
+        json.dumps([seconds, interval, method, str(serial), limit]).encode()
+    ).hexdigest()
     raw = None
     reason = "COMPLETED"
     try:
@@ -252,6 +248,7 @@ def run(
                     "sample_s": time.monotonic() - now,
                 }
             )
+            status["inventory"] = PROCESS.observe(meta["device"], config_hash)
             publish(folder, "status.json", status | totals)
             previous, last = cpu, now
         remaining = start + seconds - time.monotonic()

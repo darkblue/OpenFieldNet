@@ -607,8 +607,8 @@ class EvidenceMismatch(ValueError):
 def import_evidence(args) -> dict:
     expected = verify(args.bundle)
     identity = package_identity(args.bundle, expected)
-    if expected["schema"] != SCHEMA:
-        raise ValueError("Import requires a Phase 7.2 candidate")
+    if expected["schema"] not in (2, 3):
+        raise ValueError("Import requires a versioned candidate")
     with args.import_report.open("rb") as evidence:
 
         def entries():
