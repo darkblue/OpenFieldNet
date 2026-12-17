@@ -1,4 +1,6 @@
 # Known issues
+0.8.0 is an unsigned maintenance candidate. Physical 24/72-hour acceptance and real board service handover remain NOT_RUN. Keep space for per-release verification material and SQLite snapshots. Stop unmanaged writers before [normalization](docs/deployment/edge-legacy-migration.zh-CN.md).
+
 0.7.9 candidates are unsigned. Board acceptance, real systemd startup, SSH persistence and power-loss recovery remain NOT_RUN. Only same-user visible processes and managed bindings are detectable. Never schedule updates during collection. See [operator guide](docs/deployment/edge-install-quickstart.zh-CN.md).
 
 ## Phase 7.8

@@ -1,0 +1,7 @@
+# Phase 7.8.2 · Edge 0.8.0 candidate
+
+Base 69b32de (#23). OFN-006 originated in the node-derived default in edge_setup. edge_layout now binds independent XDG paths and launcher. OFN-005 arose from rejecting every symlink. edge_setup checks masks, overrides and service binding before explicitly approved user-manager changes. A live PID alone is insufficient for health.
+
+edge_normalize rechecks a plan digest under locks, preserves occupied paths and snapshots compatible SQLite journals, then delegates activation to the existing updater. The original venv is only usable at its original path. edge_field reuses collection and offline review from retained verified material. See [installation](../deployment/edge-install-quickstart.zh-CN.md) and [recovery](../deployment/edge-legacy-migration.zh-CN.md).
+
+Local pytest 205 passed including 19 new layout cases. [Native trial](https://github.com/darkblue/OpenFieldNet/actions/runs/49254657132) at 7119875 passed both architectures including historical 0.7.7–0.7.9, occupied 0.1.0 slot, detached kit and levels 0–4 under cloud conditions. Earlier trial failures identified inherited XDG settings and an incomplete historical fixture. [PR checks](https://github.com/darkblue/OpenFieldNet/pull/24/checks) track subsequent report and import checks. User manager scenarios used doubles. Real service transitions, board endurance, power cuts and hardware handover remain NOT_RUN. No stable publication.

@@ -1,5 +1,15 @@
+# 0.8.0 标准部署
+
+[安装及维护入口](edge-install-quickstart.zh-CN.md) · [旧版迁移](edge-legacy-migration.zh-CN.md)
+
+普通更新先查询 `ofn-edge update status` 和 `ofn-edge update history`，依据手册区分事务恢复与 previous 回滚。标准化中断请使用[迁移恢复](edge-legacy-migration.zh-CN.md)，不要手动替换 current。
+
+---
+
+以下仅供旧版历史复核，不适用于新安装。
+
 # 中断与回滚
-> [0.7.9 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
+> [0.8.0 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
 
 沿用[客户端手册](edge-update-client.zh-CN.md)的 up、P、CFG 和 NODE。确认无受保护试验。停止本次待维护的用户服务，保持其他服务不变。先导出状态。升级工具在前缀内保留 maintenance/transactions.sqlite、独立事务目录、旧安装及配置和 edge.db 一致性备份。保留整个目录、实验清单和外部录像。不要把程序回退当成数据还原。
 

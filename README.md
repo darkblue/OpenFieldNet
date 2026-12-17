@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Edge 0.8.0 · Phase 7.8.2
+
+[Install](docs/deployment/edge-install-quickstart.zh-CN.md) · [Normalize historical installations](docs/deployment/edge-legacy-migration.zh-CN.md) · [Review](docs/reviews/phase-07-8-2-review.md)
+
 ## Edge 0.7.9 · Phase 7.8.1
 
 [Single-architecture installer](docs/deployment/edge-install-quickstart.zh-CN.md) · [Maintenance report](docs/reviews/phase-07-8-1-review.md)

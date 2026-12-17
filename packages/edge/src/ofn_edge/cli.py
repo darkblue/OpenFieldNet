@@ -32,6 +32,23 @@ def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:
 
 
 def main() -> int:
+    if sys.argv[1:2] in (["service"], ["bench"]):
+        helper = PROCESS.root / "maintenance-tools/edge_setup.py"
+        if not helper.is_file():
+            print("Use a verified offline installation kit", file=sys.stderr)
+            return 2
+        os.execv(
+            sys.executable,
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                str(helper),
+                *sys.argv[1:],
+                "--prefix",
+                str(PROCESS.root.parent.parent),
+            ],
+        )
     if sys.argv[1:2] == ["update"]:
         helper = PROCESS.root / "maintenance-tools/edge_update.py"
         if not helper.is_file():

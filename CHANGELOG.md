@@ -1,4 +1,8 @@
 # Changelog
+## 0.8.0 · Phase 7.8.2
+
+Stable per-user and instance deployments, approved normalization, user service mask handling, and offline Level 0–4 evidence review. See the [operator guide](docs/deployment/edge-install-quickstart.zh-CN.md).
+
 ## 0.7.9 · Phase 7.8.1
 
 Single-architecture Pi kit, private runtime directory validation, receipt-less migration, explicit user services and separate setup, smoke and service evidence.

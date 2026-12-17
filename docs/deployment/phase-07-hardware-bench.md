@@ -1,3 +1,13 @@
+# 0.8.0 标准部署
+
+[安装及维护入口](edge-install-quickstart.zh-CN.md) · [旧版迁移](edge-legacy-migration.zh-CN.md)
+
+从 `ofn-edge bench --level 0` 开始，逐级到 3。长测需要 `ofn-edge bench --level 4 --confirm-long`。通过 `ofn-edge bench report` 查看 dashboard.json，保留原始 JSONL 及 result.json。非参考板、云端和中断均不能作为通过证据。
+
+---
+
+以下仅供旧版历史复核，不适用于新安装。
+
 # Phase 7.2 只读台架验收
 
 先完成 [中文首次安装手册](raspberry-pi-quickstart.zh-CN.md)。Pi 3B 1 GB 选 Lite，Pi 4B 8 GB 选 Standard，Extended 留给后续可选负载。两台运行 Raspberry Pi OS Lite 64-bit 和同一 ARM64 候选。首轮先验证本地 Runtime、SQLite 和 systemd 用户服务，所有真实操作由项目负责人在隔离桌面台架执行。

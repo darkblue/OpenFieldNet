@@ -22,6 +22,8 @@ from urllib.parse import urlsplit
 
 # Running directly out of a verified bundle must leave its file set unchanged.
 sys.dont_write_bytecode = True
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edge_bench_evidence import HOURS, PERIPHERALS, SCHEMA, SamplingEvidence
 from edge_install import digest_file, package_identity, preflight, verify
 
@@ -475,11 +477,7 @@ def measure(args, targets: dict) -> dict:
     board = identity()
     match, reference = reference_check(board, args.reference)
     mode = (
-        "CLOUD_SMOKE"
-        if args.smoke_seconds
-        else "PHYSICAL_REFERENCE"
-        if board_name(board["model"])
-        else "NON_REFERENCE"
+        "CLOUD_SMOKE" if args.smoke_seconds else "PHYSICAL_REFERENCE" if match else "NON_REFERENCE"
     )
     precheck = preflight(args.config, args.bundle, args.storage, args.program)
     precheck["checks"]["reference"] = {
@@ -539,7 +537,7 @@ def measure(args, targets: dict) -> dict:
     done = None
     with args.output.open("x", encoding="utf-8") as output:
         record(output, header)
-        if (match or args.smoke_seconds) and args.level in (1, 3, 4):
+        if (match or board_name(board["model"]) or args.smoke_seconds) and args.level in (1, 3, 4):
             begun = time.monotonic()
             deadline = begun + duration
             next_turn = begun

@@ -535,6 +535,11 @@ def install(
                             "edge_environment.py",
                             "storage_guard.py",
                             "edge_setup.py",
+                            "edge_layout.py",
+                            "edge_normalize.py",
+                            "edge_field.py",
+                            "edge_pi_bench.py",
+                            "edge_bench_evidence.py",
                             "edge_pi_config.py",
                         ):
                             if "scripts/" + script not in original["files"]:
@@ -545,6 +550,15 @@ def install(
                                 != original["files"]["scripts/" + script]
                             ):
                                 raise ValueError("Update helper digest mismatch")
+                        if "scripts/edge_field.py" in original["files"]:
+                            evidence = release / "verified-bundle"
+                            shutil.copytree(bundle, evidence, symlinks=True)
+                            if (
+                                verify(evidence) != original
+                                or digest_file(evidence / "release.json")
+                                != identity["manifest_sha256"]
+                            ):
+                                raise ValueError("retained evidence differs from approved build")
                         for rel, expected_hash in original["files"].items():
                             if (
                                 rel.startswith("configs/edge/raspberry-pi/")
@@ -571,6 +585,7 @@ def install(
                                 "installed": versions,
                                 "installed_python": platform.python_version(),
                                 "python_executable": sys.executable,
+                                "configuration_sha256": digest_file(config) if config else None,
                             },
                             indent=2,
                         )
@@ -708,7 +723,12 @@ def main() -> int:
         if releases.is_symlink():
             raise ValueError("The releases directory cannot be a symbolic link")
         with (prefix / ".install.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if any(
+                os.path.lexists(flag)
+                for flag in (prefix / "PROTECTED", prefix / "maintenance/bench-active.json")
+            ):
+                raise ValueError("protected installation")
             if args.action == "install":
                 if args.bundle:
                     if args.sha256:

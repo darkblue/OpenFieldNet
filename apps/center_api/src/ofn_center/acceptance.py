@@ -53,6 +53,9 @@ def project(data: dict, role: str, exp: UUID):
     if data.get("experiment") not in (None, str(exp)):
         raise ValueError("other experiment")
     status = data.get("status", "NOT_RUN")
+    if status == "NOT_APPLICABLE" and "reference_test_complete" in data and data.get("level") == 2:
+        # An unconfigured peripheral set supplies no physical acceptance evidence.
+        status = "NOT_RUN"
     if status not in STATUSES:
         raise ValueError("verdict")
     result: dict = {}
