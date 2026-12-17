@@ -31,3 +31,7 @@ git tag "$TAG" origin/main && git push origin "refs/tags/$TAG"
 - 同标签串行，读取请求最多三次。上传失败后草稿保留。同输入重跑时只补齐缺失附件。内容、标签目标、制品摘要不同或出现未完成的空附件时停止，交维护人员审核。禁止自动删改历史标签和公开附件。
 - Preview 清单保存基础版本、阶段、完整提交、Build ID、原生运行、构建时间和制品摘要。草稿无法预知实际公开时刻，published_at 保留 null，公开后按清单的 publication_time_source 查询 GitHub Release 的 published_at，同时查发布作业 Summary。避免为填写时间改写已核验文件。
 - 只接受 preview.N。正式标签、rc.N、缺失标签及非法输入不走该渠道。普通 main push 不会公开。实际设备的升级和重启仍需本地批准。
+
+## Phase 8.0.1 验证要求
+
+合并后使用合并提交在 main 的完整成功原生运行，不使用 PR 运行发布。双架构必须取自同一 Run ID 和 Attempt。重试请重跑全部任务。检查两个 trial 的 gnss 结果、开发阶段和原生清单摘要。验证任务传递 sha、tag、run、attempt 和 manifest，写入任务重读并核对摘要。缺少 GNSS 证明的旧 main 仅允许只读 dry-run。若 main 已移动且目标草稿对应旧提交，停止并人工复核，不改历史标签。候选标签暂定 v0.8.0-preview.2，发布前重新检查占用。未经维护者批准不要创建标签或公开发布。

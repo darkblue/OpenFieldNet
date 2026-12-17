@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import fcntl
 import json
 import math
 import os
@@ -13,7 +14,8 @@ import statistics
 import subprocess
 import sys
 import threading
-from contextlib import closing
+import tomllib
+from contextlib import ExitStack, closing
 from pathlib import Path
 
 from . import acquisition as ac
@@ -23,10 +25,15 @@ from .provenance import PROCESS
 
 def service(verb, approve):
     prefix = PROCESS.root.parent.parent
-    unit = "ofn-gnss.service"
+    bindings = ac.layout()
+    suffix = ac.suffix()
+    unit = f"ofn-gnss{suffix}.service"
     target = ac.home("CONFIG", ".config") / "systemd/user" / unit
+    target = Path(bindings.get("gnss", {}).get("unit", target))
+    if target.name != unit or target.parent != ac.home("CONFIG", ".config") / "systemd/user":
+        raise ValueError("invalid GNSS unit binding")
     cfg = ac.config_path()
-    link = Path.home() / ".local/bin/ofn-gnss"
+    link = Path.home() / (".local/bin/ofn-gnss" + suffix)
     program = prefix / "current/bin/ofn-gnss"
     ctl = ["systemctl", "--user"]
     if verb == "status":
@@ -43,13 +50,31 @@ def service(verb, approve):
             check=False,
             timeout=6,
         )
+        snap = ac.snapshot(ac.load(cfg)["root"]) if cfg.exists() else {}
+        fields = dict(x.split("=", 1) for x in result.stdout.splitlines() if "=" in x)
+        active = not result.returncode and fields.get("ActiveState") == "active"
+        build = (
+            snap.get("build")
+            if active
+            and snap.get("fresh")
+            and str(snap.get("pid")) == fields.get("MainPID")
+            and fields.get("FragmentPath") == str(target)
+            else None
+        )
+        disk = PROCESS.observe("GNSS", None)["installed_package"]
         return {
+            "installed": disk,
+            "running": build or "UNKNOWN",
+            "verification": ("MATCH" if build == disk else "RESTART_REQUIRED")
+            if build and disk
+            else "UNKNOWN",
             "manager": result.stdout if not result.returncode else "UNKNOWN",
             "file": target.is_file(),
-            "snapshot": ac.snapshot(ac.load(cfg)["root"]) if cfg.exists() else None,
+            "snapshot": snap,
         }
     if (
-        os.getuid() == 0
+        any(os.path.lexists(prefix / x) for x in ("PROTECTED", "maintenance/bench-active.json"))
+        or os.getuid() == 0
         or approve != unit
         or PROCESS.observe("admin", None)["verification"] != "MATCH"
     ):
@@ -84,11 +109,40 @@ def service(verb, approve):
             raise ValueError("service, config or launcher conflict")
         if target.exists() and target.read_text() != text:
             raise ValueError("existing unit differs")
+        if not bindings.get("config"):
+            raise ValueError("use the standard Edge installer before GNSS service installation")
         for path in (target, cfg, link):
             path.parent.mkdir(parents=True, exist_ok=True)
         if not cfg.exists():
-            with cfg.open("xb") as f:
-                f.write((bundle / "configs/edge/gnss.toml").read_bytes())
+            node = tomllib.loads(Path(bindings["config"]).read_text())["node"]["id"]
+            template = (
+                (bundle / "configs/edge/gnss.toml")
+                .read_text()
+                .replace('"pi4-fixed"', json.dumps(node))
+                .replace('"~/.local/state/openfieldnet-gnss"', json.dumps(str(ac.default_state())))
+            )
+            with cfg.open("x") as f:
+                f.write(template)
+        root = ac.load(cfg)["root"]
+        edge = Path(bindings["config"])
+
+        state = edge.parent / tomllib.loads(edge.read_text())["storage"]["directory"]
+        if any(root.is_relative_to(x) or x.is_relative_to(root) for x in (prefix, state)):
+            raise ValueError("GNSS state overlaps installation or Edge state")
+        binding = {"state": str(root), "cli": str(link), "unit": str(target), "config": str(cfg)}
+        if bindings.get("gnss", binding) != binding or bindings.get("state", str(state)) != str(
+            state
+        ):
+            raise ValueError("conflicting state or service")
+        with store.exclusive(root):
+            marker = root / ".ofn-instance"
+            if marker.is_symlink() or (marker.exists() and marker.read_text() != str(prefix)):
+                raise ValueError("GNSS directory belongs to another installation")
+            if not marker.exists():
+                with marker.open("x") as f:
+                    f.write(str(prefix))
+            bindings.update(gnss=binding, state=str(state))
+            store.save(prefix / "maintenance/layout.json", bindings)
         if not link.is_symlink():
             link.symlink_to(program)
         if not target.exists():
@@ -104,7 +158,7 @@ def service(verb, approve):
     if (
         target.is_symlink()
         or target.read_text() != text
-        or verb not in ("enable", "disable", "start", "stop")
+        or verb not in ("enable", "disable", "start", "stop", "restart")
     ):
         raise ValueError("unknown unit or action")
     info = subprocess.check_output(
@@ -118,7 +172,7 @@ def service(verb, approve):
         or "NeedDaemonReload=no" not in info
     ):
         raise ValueError("review service bindings and reload")
-    if verb in ("enable", "start"):
+    if verb in ("enable", "start", "restart"):
         ac.load(cfg)
     if (
         verb == "enable"
@@ -389,7 +443,19 @@ def main():
     try:
         if not 0 < a.limit <= 20000 or a.start < 0 or a.seconds is not None and a.seconds <= 0:
             raise ValueError("invalid limit or duration")
-        data = execute(a)
+        with ExitStack() as stack:
+            if PROCESS.root.parent.name == "releases" and a.action in (
+                "record",
+                "recover",
+                "self-test",
+                "benchmark",
+            ):
+                prefix = PROCESS.root.parent.parent
+                lock = stack.enter_context((prefix / ".install.lock").open("a"))
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                if PROCESS.current.resolve() != PROCESS.root:
+                    raise ValueError("stale installation; retry using current")
+            data = execute(a)
         print(json.dumps(data, indent=None if a.json else 2))
         return 2 if isinstance(data, dict) and data.get("result") in ("FAIL", "BLOCKED") else 0
     except (

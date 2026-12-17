@@ -6,6 +6,7 @@ import os
 import platform
 import pty
 import resource
+import shutil
 import signal
 import sqlite3
 import struct
@@ -73,7 +74,7 @@ def child(root, device, baud):
     ac.record(cfg, stop, test=True)
 
 
-def trial(seconds, kill=False, baud=115200):
+def trial(seconds, kill=False, baud=115200, *, preserve=None):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         m, s = pty.openpty()
@@ -111,6 +112,9 @@ def trial(seconds, kill=False, baud=115200):
                 os.close(s)
         folder = next((root / "sessions").iterdir())
         raw = b"".join(x.read_bytes() for x in store.parts(folder))
+        if preserve is not None:
+            # Native upgrade trial only. Copy the sealed PTY journal after child exit.
+            shutil.copytree(root, preserve)
         before = ac.snapshot(root)
         if kill:
             with store.exclusive(root):
@@ -240,6 +244,16 @@ def physical(a):
         "result": "BLOCKED" if not signals else "PASS" if passed else "FAIL",
         "position": "OBSERVED" if stats.get("last_fix") else "NOT_AVAILABLE",
         "integrity": ok,
+        "raw_files": [
+            {"file": file.name, "bytes": file.stat().st_size, "sha256": store.sha(file)}
+            for file in store.parts(folder)
+        ],
+        "storage_mode": oct(cfg["root"].stat().st_mode & 0o777),
+        "free_bytes": os.statvfs(folder).f_bavail * os.statvfs(folder).f_frsize,
+        "serial_readable": os.access(cfg["receiver"]["device"], os.R_OK),
+        "reason": None
+        if passed
+        else "review frame continuity, integrity, resource and timing thresholds",
     }
 
 
@@ -268,19 +282,45 @@ def run(a):
     except (OSError, sqlite3.Error, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         result = {"result": "BLOCKED", "reason": type(exc).__name__}
     verdict = result["result"]
+    identity = PROCESS.observe(node, None)
+    result.update(
+        board=PROCESS.model,
+        architecture=platform.machine(),
+        python=platform.python_version(),
+        os_version=platform.release(),
+        build=identity["running_package"],
+        installed_build=identity["installed_package"],
+        build_verification=identity["verification"],
+    )
+    if level in (3, 5):
+        from .gnss_cli import service
+
+        try:
+            view = service("status", None)
+            result["service"] = {k: view[k] for k in ("manager", "running", "verification")}
+        except (OSError, ValueError, subprocess.SubprocessError):
+            result["service"] = "UNKNOWN"
     result.update(
         profile=a.profile,
         level=level,
         started_at=start,
         finished_at=store.now(),
+        reboot_recovery="NOT_RUN",
         physical_power_cut="NOT_RUN",
     )
     for name, val in {
         "report": result,
         "gnss-summary": result,
-        "build-info": {"version": PROCESS.version, "identity": PROCESS.running},
+        "build-info": {
+            k: identity[k]
+            for k in ("installed_package", "running_package", "verification", "process_started_at")
+        }
+        | {"version": PROCESS.version, "identity": PROCESS.running},
         "device-info": {"board": PROCESS.model, "node": node},
         "system-info": {
+            "os": platform.freedesktop_os_release().get("PRETTY_NAME", "UNKNOWN")
+            if Path("/etc/os-release").exists()
+            else "UNKNOWN",
             "kernel": platform.release(),
             "architecture": platform.machine(),
             "python": platform.python_version(),

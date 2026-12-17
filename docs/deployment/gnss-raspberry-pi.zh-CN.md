@@ -30,7 +30,7 @@ ofn-gnss validate
 ofn-gnss probe
 ```
 
-独立升级 GNSS 时，可在尚未绑定 ofn-gnss 的主机使用单独 core 前缀。运行 `bash install.sh install --instance gnss --node pi4-fixed --features core --unsigned-index "$PIN" --dry-run`。核实后将 --dry-run 换成 --approve 加清单摘要，再给 gnss install 命令加 --instance gnss。维护此实例使用 `bash install.sh upgrade --instance gnss --unsigned-index "$PIN" --dry-run` 或 `bash install.sh rollback --instance gnss --dry-run`，复核后同样追加批准。更新前停止 GNSS 并确认没有保护任务，切换后检查 --build-info、配置和历史，再手动启动。保持配置及数据库，若退到不含 GNSS 的版本则服务不可用。
+独立升级 GNSS 时，可在尚未绑定 ofn-gnss 的主机使用单独 core 前缀。运行 `bash install.sh install --instance gnss --node pi4-fixed --features core --unsigned-index "$PIN" --dry-run`。核实后将 --dry-run 换成 --approve 加清单摘要，再执行 `bash install.sh gnss install --instance gnss --approve ofn-gnss-gnss.service`，使用 ofn-gnss-gnss 和 gnss-gnss.toml。维护此实例使用 `bash install.sh upgrade --instance gnss --unsigned-index "$PIN" --dry-run` 或 `bash install.sh rollback --instance gnss --dry-run`，复核后同样追加批准。更新前停止 GNSS 并确认没有保护任务，切换后检查 --build-info、配置和历史，再手动启动。保持配置及数据库，若退到不含 GNSS 的版本则服务不可用。
 
 5. 将 node.id 改成本机身份。receiver 下填实际 id、device 和 baudrate，优先使用 by-id 或 by-path，可另填 devices 输出的字符串 vid、pid、serial、port。默认 115200 8N1。未知时停用所有该串口读者后用 `ofn-gnss probe --scan`。连续三个有效帧才报告速率，UNKNOWN 时检查接线和设备。仅调整 Linux 主机参数。普通 Edge 取消同一串口的 hardware.serial 及 serial_protocol，在原配置保留备份；默认状态路径下自动读取只读快照。首次记录固定设备特征，更换接收机须明确选择新的 receiver.id。无唯一序列号时同端口同特征仍可能无法区分设备。
 

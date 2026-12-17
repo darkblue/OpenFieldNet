@@ -1,5 +1,9 @@
 # Known issues
 
+## Phase 8.0.1
+
+Unsigned candidates. Preview.1 lacks the integrated GNSS feature set. A rollback to a pre-GNSS wheel can leave the optional service without an executable. Keep it disabled on that build. User-manager startup, linger, receiver identity, disconnect, sustained recording and hard power loss on Raspberry Pi remain NOT_RUN. A PTY cannot validate USB or SD-card durability.
+
 ## Phase 8.0 GNSS
 
 One cloud PTY run exceeded the one-second raw durability target. See [evidence](docs/benchmarks/phase-08/). No Pi, power-cut, USB reconnect, linger, PPS or endurance qualification yet. Keep the periodic serial reader off this tty. Interrupted unsealed bytes have no pre-crash checksum. Browser review uses local historical pages only.

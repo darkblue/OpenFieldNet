@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+**Phase 8.0.1** 将被动 GNSS 记录器纳入原生离线包。历史 preview.1 不含完整功能。用构建 ID 和功能清单区分同为 0.8.0 的软件。[安装](docs/deployment/edge-install-quickstart.zh-CN.md) · [自检](docs/deployment/gnss-selftest.zh-CN.md) · [无人值守记录](docs/deployment/gnss-auto-recording.zh-CN.md) · [恢复](docs/deployment/gnss-recovery.zh-CN.md)
+
 ## 下载 OpenFieldNet Edge
 
 [全部发布版本](https://github.com/darkblue/OpenFieldNet/releases) · [开发预览](https://github.com/darkblue/OpenFieldNet/releases?q=preview) · [最新正式版（发布后可用）](https://github.com/darkblue/OpenFieldNet/releases/latest)

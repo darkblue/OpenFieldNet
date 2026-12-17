@@ -39,12 +39,34 @@ def home(key, default):
     return value if value.is_absolute() else Path.home() / default
 
 
+def layout() -> dict:
+    path = PROCESS.root.parent.parent / "maintenance/layout.json"
+    if PROCESS.root.parent.name != "releases" or not path.exists():
+        return {}
+    return read(path)
+
+
+def suffix():
+    name = Path(layout().get("cli", "ofn-edge")).name
+    if not re.fullmatch("ofn-edge(-[a-z][a-z0-9-]{0,39})?", name):
+        raise ValueError("invalid instance")
+    return name.removeprefix("ofn-edge")
+
+
 def default_state():
-    return home("STATE", ".local/state") / "openfieldnet-gnss"
+    return Path(
+        layout()
+        .get("gnss", {})
+        .get("state", home("STATE", ".local/state") / ("openfieldnet-gnss" + suffix()))
+    )
 
 
 def config_path():
-    return home("CONFIG", ".config") / "openfieldnet/gnss.toml"
+    return Path(
+        layout()
+        .get("gnss", {})
+        .get("config", home("CONFIG", ".config") / "openfieldnet" / ("gnss" + suffix() + ".toml"))
+    )
 
 
 def valid_path(device, test=False):
@@ -115,7 +137,8 @@ def load(path):
     storage = data["storage"]
     root = Path(storage["directory"]).expanduser()
     if (
-        not root.is_absolute()
+        (path == config_path() and layout().get("gnss") and root != default_state())
+        or not root.is_absolute()
         or root.resolve() != root
         or root.name in ("openfieldnet-edge", "releases")
         or root == Path.home()
@@ -324,6 +347,7 @@ def record(cfg, stop, duration=None, test=False):
             "source": "SYNTHETIC_PTY" if test else "LINUX_SERIAL",
             "version": PROCESS.version,
             "build": PROCESS.running,
+            "pid": os.getpid(),
             "config_sha256": cfg["config_digest"],
         }
         w = Writer(root, meta, cfg)

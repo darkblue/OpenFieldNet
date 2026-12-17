@@ -48,6 +48,8 @@ def test_xdg_and_link(kit, tmp_path, monkeypatch):
         kit.layout.bind(p, c, u, link)
     assert link.read_text() == "foreign"
     link.unlink()
+    c.parent.mkdir(parents=True)
+    c.write_text('[storage]\ndirectory="local"')
     kit.layout.bind(p, c, u, link)
     for build in ["one", "two", "one"]:
         folder = p / "releases" / build / "bin"
@@ -277,3 +279,96 @@ def test_bench_export_allowlist(kit, tmp_path):
     args.verb = "report"
     with pytest.raises(ValueError, match="altered"):
         field.review(args, tmp_path, tmp_path / "marker", tmp_path)
+
+
+def test_old_layout_pinned_after_bind(kit, tmp_path):
+    p, c, _, u, link = kit.layout.defaults("lab")
+    binding = p / "maintenance/layout.json"
+    binding.parent.mkdir(parents=True)
+    c.parent.mkdir(parents=True)
+    c.write_text('[storage]\ndirectory="observations"')
+    previous = {"config": str(c), "unit": str(u), "cli": str(link), "gnss": {"state": "kept"}}
+    kit.layout.atomic(binding, previous)
+    args = kit.parser().parse_args(["status", "--instance", "lab"])
+    assert kit.layout.paths(args)[2] == c.parent / "observations"
+    assert json.loads(binding.read_text()) == previous
+    kit.layout.bind(p, c, u, link)
+    assert json.loads(binding.read_text())["gnss"] == previous["gnss"]
+    args.state_dir = tmp_path / "not-authorized"
+    with pytest.raises(ValueError, match="conflicting state"):
+        kit.layout.paths(args)
+    args.state_dir = None
+    c.write_text('[storage]\ndirectory="other"')
+    with pytest.raises(ValueError, match="migration"):
+        kit.layout.paths(args)
+
+
+def test_instance_companion_only_exact_template(kit, monkeypatch):
+    from ofn_edge import acquisition
+
+    p, c, _, u, link = kit.layout.defaults("field")
+    (p / "maintenance").mkdir(parents=True)
+    c.parent.mkdir(parents=True)
+    c.write_text('[storage]\ndirectory="local"')
+    kit.layout.bind(p, c, u, link)
+    monkeypatch.setattr(acquisition.PROCESS, "root", p / "releases/test")
+    assert acquisition.config_path().name == "gnss-field.toml"
+    assert acquisition.default_state().name == "openfieldnet-gnss-field"
+    template = p / "current/verified-bundle/deployments/systemd/ofn-gnss.service"
+    template.parent.mkdir(parents=True)
+    template.write_text(Path("deployments/systemd/ofn-gnss.service").read_text())
+    unit = u.with_name("ofn-gnss-field.service")
+    unit.parent.mkdir(parents=True)
+    unit.write_text(template.read_text().replace("%h/.local/share/openfieldnet-edge", str(p)))
+    assert not kit.units(p)
+    unit.write_text(unit.read_text() + "# foreign")
+    assert kit.units(p) == [unit]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scripts/install.sh",
+        "scripts/gnss_pi_test.py",
+        "packages/transport/probe",
+        "configs/edge/gnss.toml",
+        "deployments/systemd/ofn-gnss.service",
+        "docs/deployment/gnss-recovery.zh-CN.md",
+        "DEVELOPMENT_PHASE",
+    ],
+)
+def test_dirty_guard_and_native_trigger(path, tmp_path):
+    from fnmatch import fnmatch
+
+    workflow = Path(".github/workflows/phase-06-edge.yml").read_text()
+    assert any(
+        fnmatch(path, line.strip()[3:-1])
+        for line in workflow.splitlines()
+        if line.strip().startswith("- '")
+    )
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "base",
+    )
+    file = tmp_path / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("dirty")
+    run = subprocess.run(
+        ["sh", Path("scripts/edge_bundle.sh").absolute(), "out"],
+        check=False,
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
+    assert run.returncode == 2 and "Commit candidate" in run.stderr

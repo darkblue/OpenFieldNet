@@ -8,9 +8,12 @@ type Snapshot = {
   verification: string;
   installed_package?: Build;
   running_package?: Build;
+  gnss_recording?: string;
   configuration_sha256?: string;
 };
 type Build = {
+  development_phase?: string;
+  feature_manifest?: { gnss_passive?: string };
   version?: string;
   build_id?: string;
   git_commit?: string;
@@ -129,6 +132,10 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
         const r = raw.running_package ?? raw.running?.[0]?.package;
         const build = (b?: Build) => ({
           version: text(b?.version),
+          development_phase: text(b?.development_phase),
+          feature_manifest: {
+            gnss_passive: text(b?.feature_manifest?.gnss_passive),
+          },
           build_id: text(b?.build_id),
           git_commit: text(b?.git_commit),
           manifest_sha256: text(b?.manifest_sha256),
@@ -145,6 +152,7 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
           smoke: text(raw.last_smoke?.runtime ?? raw.last?.runtime_smoke),
           service: text(raw.last?.service),
           protected: text(raw.protected),
+          gnss_recording: text(raw.gnss_recording),
           installed_package: build(p),
           running_package: build(r),
           observed_at: text(raw.observed_at),
@@ -258,6 +266,14 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
             安装 {d.installed_package?.version} /{" "}
             {d.installed_package?.build_id} · 运行 {d.running_package?.version}{" "}
             / {d.running_package?.build_id} · {d.verification}
+          </p>
+          <p>
+            开发阶段（安装 / 运行）{" "}
+            {text(d.installed_package?.development_phase)} /{" "}
+            {text(d.running_package?.development_phase)} · GNSS（安装 / 运行）{" "}
+            {text(d.installed_package?.feature_manifest?.gnss_passive)} /{" "}
+            {text(d.running_package?.feature_manifest?.gnss_passive)} ·
+            快照时记录状态 {text(d.gnss_recording)} · GNSS 实机验收 UNKNOWN
           </p>
           <p>
             功能 {d.features ?? "UNKNOWN"} · 渠道 {d.channel ?? "UNKNOWN"} ·

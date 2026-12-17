@@ -75,12 +75,22 @@ def project(data: dict, role: str, exp: UUID):
                 if data.get(key)
                 else None
             )
+        result["gnss_recording"] = identifier.validate_python(data.get("gnss_recording", "UNKNOWN"))
         for key in ("running_package", "installed_package"):
             raw = data[key]
             result[key] = (
                 package(raw)
                 | {
                     "stage": identifier.validate_python(raw["stage"]),
+                    "development_phase": identifier.validate_python(
+                        raw.get("development_phase", "UNKNOWN")
+                    ),
+                    "feature_manifest": {
+                        name: "INCLUDED"
+                        if raw.get("feature_manifest", {}).get(name) == "INCLUDED"
+                        else "UNKNOWN"
+                        for name in ("gnss_passive", "gnss_auto_record", "gnss_recovery")
+                    },
                     "architecture": identifier.validate_python(raw["architecture"]),
                 }
                 if raw

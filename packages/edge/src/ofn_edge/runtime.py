@@ -327,8 +327,9 @@ class Runtime:
     def publish_view(self, center, hardware, observed, navigation, media_status) -> None:
         counters = Counter(self.archive.get("counters", {})) + self.unflushed
         history = self.history_probe.view() if self.history_probe else {"state": "NOT_CONFIGURED"}
+        acquisition = gnss_snapshot()
         self.view = {
-            "gnss_acquisition": gnss_snapshot(),
+            "gnss_acquisition": acquisition,
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),
             "profile": self.config.profile,
@@ -390,7 +391,12 @@ class Runtime:
             },
             "configuration": "VALID",
             "version": PROCESS.version,
-            "inventory": PROCESS.observe(self.config.node_id, self.configuration_digest),
+            "inventory": PROCESS.observe(self.config.node_id, self.configuration_digest)
+            | {
+                "gnss_recording": acquisition.get("state", "UNKNOWN")
+                if acquisition.get("fresh")
+                else "UNKNOWN",
+            },
             "historical": {
                 "service": "MQTT_ARCHIVE" if self.history_probe else "LOCAL_ARCHIVE",
                 "remote_pending": self.archive.get("pending") if self.history_probe else None,

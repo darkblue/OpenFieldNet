@@ -144,9 +144,9 @@ jobs:
           )
           mkdir "$dest/gnss-state"
           cp "$bundle/configs/edge/gnss.toml" "$dest/gnss-state/"
-          python3 -c 'import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute("create table sentinel(id integer)")' "$dest/gnss-state/test.db"
-          echo sentinel >"$dest/gnss-state/sample.raw"
-          sha256sum "$dest"/gnss-state/* >"$dest/gnss-preserve"
+          "$dest/offline/current/bin/python" -I -c 'from ofn_edge.gnss_test import trial; import sys; r=trial(2,preserve=sys.argv[1]); assert r["result"]=="PASS" and r["byte_identical"],r' "$dest/gnss-state/history"
+          test -s "$dest/gnss-state/history/gnss.db"
+          find "$dest/gnss-state" -type f -exec sha256sum {} + >"$dest/gnss-preserve"
           gnss_trial
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
@@ -157,6 +157,8 @@ jobs:
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
           gnss_trial
           test "$(readlink "$dest/offline/current")" = "$root_release"
+          jq '.gnss.upgrade_rollback="PASS"' "$dest/setup-trial.json" > "$dest/verified-setup.json"
+          mv "$dest/verified-setup.json" "$dest/setup-trial.json"
           "$program" --config "$dest/edge.toml" run >"$dest/candidate.log" &
           candidate_pid=$!
           trap 'kill -TERM "$candidate_pid" 2>/dev/null || true; wait "$candidate_pid" || true' EXIT
@@ -234,7 +236,7 @@ jobs:
           mkdir inputs
           for arch in amd64 arm64; do
             mv native/*/pi-$arch inputs/
-            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: ($setup[0].gnss + {upgrade_rollback:"PASS"})}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
+            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
           done
           python3 scripts/edge_publish.py inputs candidate
           (cd candidate && sha256sum -c SHA256SUMS)

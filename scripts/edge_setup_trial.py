@@ -157,6 +157,14 @@ def trial(root, work):
     )
     installed = launch("gnss", "install", "--approve", "ofn-gnss.service")
     assert installed["running"] == "UNKNOWN"
+    binding = json.loads((old / "maintenance/layout.json").read_bytes())
+    assert binding["state"] == str(state)
+    assert binding["gnss"]["state"] == str(home / ".local/state/openfieldnet-gnss")
+    assert Path(binding["gnss"]["cli"]).resolve() == (old / "current/bin/ofn-gnss").resolve()
+    assert (
+        launch("gnss", "install", "--approve", "ofn-gnss.service")["installed"]
+        == installed["installed"]
+    )
     test_env = {
         **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
         "HOME": str(home),

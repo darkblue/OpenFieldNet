@@ -461,6 +461,8 @@ def main():
         doc = collect(work, out, run, args.tag, v, lock)
         changes = git("show", sha + ":CHANGELOG.md").split("## ")[1][:1200]
         phase = doc["development_phase"]
+        if phase != "UNKNOWN":
+            require(git("show", sha + ":DEVELOPMENT_PHASE") == phase, "development phase mismatch")
         if args.mode != "dry-run":
             require(
                 phase != "UNKNOWN"

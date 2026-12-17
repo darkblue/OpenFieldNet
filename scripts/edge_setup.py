@@ -93,6 +93,7 @@ def units(prefix):
         if f.is_file()
         and not f.is_symlink()
         and f.stat().st_size < 65536
+        and not layout.companion(prefix, f)
         and str(prefix) + "/" in f.read_text(errors="replace").replace("%h", str(Path.home()))
     ]
 
@@ -541,9 +542,10 @@ def perform(a, interactive):
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
     if op == "gnss":
+        name = link.name.replace("ofn-edge", "ofn-gnss") + ".service"
         require(
-            a.verb == "install" and not preview and a.approve == "ofn-gnss.service",
-            "use gnss install --approve ofn-gnss.service",
+            a.verb == "install" and not preview and a.approve == name,
+            f"use gnss install --approve {name}",
         )
         with layout.lock(p / ".install.lock"):
             require(
@@ -602,7 +604,7 @@ def perform(a, interactive):
             require(index.with_suffix(".sig").is_file(), "existing policy requires signature")
         doc, row, trust = catalogue(index, policy["channel"], p / "publisher.pem", a.unsigned_index)
         with tempfile.TemporaryDirectory() as temp:
-            extract(index.parent / row["file"], Path(temp), doc, row)
+            candidate = extract(index.parent / row["file"], Path(temp), doc, row)
         target = row["manifest_sha256"]
         args += ["--index", str(index)]
         if trust == "UNSIGNED":
@@ -613,6 +615,16 @@ def perform(a, interactive):
                     "package": "PACKAGE_VERIFIED",
                     "signature": trust,
                     "version": doc["version"],
+                    **{
+                        k: candidate.get(k, "UNKNOWN")
+                        for k in (
+                            "development_phase",
+                            "stage",
+                            "feature_manifest",
+                            "git_commit",
+                            "build_id",
+                        )
+                    },
                     "approve": target,
                     "arch": ARCH,
                 }
