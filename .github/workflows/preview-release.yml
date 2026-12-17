@@ -1,0 +1,70 @@
+name: Publish OpenFieldNet Preview
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {description: 'vVERSION-preview.N', required: true, type: string}
+      run_id: {description: 'Successful native main run (optional)', type: string, required: false}
+      publish: {description: 'Publish prerelease now', type: boolean, default: false}
+  push:
+    tags: ['v*-preview.*']
+  pull_request:
+    paths: ['scripts/preview_release.py', '.github/workflows/preview-release.yml', 'tests/integration/test_preview_release.py']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: preview-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    if: github.repository == 'darkblue/OpenFieldNet' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      tag: ${{ steps.target.outputs.tag }}
+      run: ${{ steps.target.outputs.run }}
+      manifest: ${{ steps.target.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            sha=$(git rev-parse origin/main)
+            TAG="v$(git show "$sha:VERSION")-preview.2"
+          fi
+          python3 scripts/preview_release.py --commit "$sha" --tag "$TAG" --run-id "$RUN_ID" --mode dry-run
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: validate
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify again, stage, reconcile all digests then optionally publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          RUN_ID: ${{ needs.validate.outputs.run }}
+          EXPECTED_MANIFEST: ${{ needs.validate.outputs.manifest }}
+          MODE: ${{ (github.event_name == 'push' || inputs.publish) && 'publish' || 'draft' }}
+        run: python3 scripts/preview_release.py --commit "$(git rev-parse HEAD)" --tag "$TAG" --run-id "$RUN_ID" --mode "$MODE"
