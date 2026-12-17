@@ -16,6 +16,7 @@ from pathlib import Path
 
 from edge_channel import BUDGET, MAX, REPO, WORKFLOW, require, version
 from edge_install import digest_file, verify
+from edge_publish import check_gnss
 
 ARCHES = {"arm64": "aarch64", "amd64": "x86_64"}
 API = f"repos/{REPO}/"
@@ -228,6 +229,11 @@ def collect(work, out, run, tag, v, lock):
             "inconsistent release metadata",
         )
         trial = json.loads((out / (arch + "-trial.json")).read_bytes())
+        if "development_phase" in d:
+            check_gnss(d, trial, arch, row["manifest_sha256"])
+        for key in ("development_phase", "feature_manifest"):
+            value = d.get(key, "UNKNOWN")
+            require(doc.setdefault(key, value) == value, "inconsistent native capabilities")
         require(
             trial["arch"] == arch
             and trial["build"] == build
@@ -261,6 +267,7 @@ def describe(out, doc, run, tag, changes, phase):
     pin = digest_file(out / "release-index.json")
     notes = f"""# OpenFieldNet {tag} · Developer Preview / 开发预览
 Base / 基础版本 {doc["version"]} · {phase} · {doc["build_id"]}
+Technical stage {doc["version"][2:]} · Built {doc["created"]} · GNSS {("INCLUDED · NMEA/UBX, PTY raw, SIGKILL, upgrade/rollback PASS" if doc.get("feature_manifest", "UNKNOWN") != "UNKNOWN" else "UNKNOWN")} · Physical serial and power loss NOT_RUN
 [Commit]({WEB}/commit/{sha}) · [Native CI / 原生测试]({url})
 ARM64 + AMD64 Linux offline installation and rollback / 离线安装及回滚 PASS
 Raspberry Pi hardware / 树莓派实机 NOT_RUN · UNSIGNED · Pre-release only / 仅限预览
@@ -285,6 +292,9 @@ Candidate index SHA-256 / 候选索引摘要 `{pin}`
         "release_tag": tag,
         "channel": "preview",
         "phase": phase,
+        "development_phase": doc.get("development_phase", "UNKNOWN"),
+        "feature_manifest": doc.get("feature_manifest", "UNKNOWN"),
+        "stage": doc["version"][2:],
         "commit": sha,
         "run_id": run["id"],
         "run_attempt": run["run_attempt"],
@@ -450,7 +460,14 @@ def main():
         out.mkdir()
         doc = collect(work, out, run, args.tag, v, lock)
         changes = git("show", sha + ":CHANGELOG.md").split("## ")[1][:1200]
-        phase = re.search(r"Phase [0-9.]+", changes.splitlines()[0])
+        phase = doc["development_phase"]
+        if args.mode != "dry-run":
+            require(
+                phase != "UNKNOWN"
+                and os.environ.get("EXPECTED_ATTEMPT") == str(run["run_attempt"])
+                and bool(os.environ.get("EXPECTED_MANIFEST")),
+                "native validation missing or stale",
+            )
         previous = git(
             "tag", "--merged", sha, "--sort=-version:refname", "--list", f"v{v}-preview.*"
         )
@@ -471,9 +488,7 @@ def main():
         else:
             history = git("log", "-12", "--format=- %h %s", sha)
         history = history.replace("@", "＠")
-        notes = describe(
-            out, doc, run, args.tag, changes + "\n\n" + history, phase[0] if phase else "UNKNOWN"
-        )
+        notes = describe(out, doc, run, args.tag, changes + "\n\n" + history, "Phase " + phase)
         if os.environ.get("EXPECTED_MANIFEST"):
             require(
                 digest_file(out / "release-manifest.json") == os.environ["EXPECTED_MANIFEST"],

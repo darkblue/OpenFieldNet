@@ -5,7 +5,8 @@ if [ "$#" -ne 1 ]; then
   echo "usage: sh scripts/edge_bundle.sh OUTPUT_DIRECTORY" >&2
   exit 2
 fi
-if [ -n "$(git status --porcelain --untracked-files=normal -- docs/deployment/edge-update-*.zh-CN.md docs/deployment/edge-release-management.zh-CN.md VERSION KNOWN_ISSUES.md docs/deployment/edge-upgrade-rollback.zh-CN.md uv.lock pyproject.toml LICENSE NOTICE   packages/edge packages/mavlink packages/protocol packages/transport scripts/edge_bundle.sh scripts/gnss_*.py configs/edge/gnss.toml docs/deployment/gnss-*.md scripts/install.sh docs/deployment/edge-install-quickstart.zh-CN.md docs/deployment/edge-legacy-migration.zh-CN.md scripts/edge_install.py scripts/edge_environment.py scripts/edge_setup.py scripts/edge_layout.py scripts/edge_normalize.py scripts/edge_field.py scripts/edge_channel.py scripts/edge_update.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py scripts/phase75_bench.py scripts/phase74_lan.py scripts/ground_recorder.py scripts/ground_import.py configs/bench docs/deployment/phase-07-5-integrated-bench.zh-CN.md docs/deployment/phase-07-7-*.md docs/deployment/time-reference-bench.zh-CN.md docs/deployment/phase-07-6-*.md docs/deployment/xbox-1708-acceptance.zh-CN.md   configs/edge/raspberry-pi deployments/systemd docs/deployment/raspberry-pi.md   docs/deployment/phase-07-hardware-bench.md docs/deployment/raspberry-pi-quickstart.zh-CN.md)" ]; then
+commit=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain --untracked-files=normal -- .github/workflows packages scripts configs/bench configs/edge docs/deployment deployments/systemd VERSION DEVELOPMENT_PHASE uv.lock pyproject.toml LICENSE NOTICE KNOWN_ISSUES.md 'apps/*/pyproject.toml')" ]; then
   echo "Commit candidate source inputs before attributing the wheelhouse to a Git commit" >&2
   exit 2
 fi
@@ -17,6 +18,13 @@ if [ -n "$(ls -A "$output")" ]; then
 fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+output=$(cd "$output" && pwd)
+# Only tracked bytes, including inputs matched by shell globs.
+mkdir "$scratch/source"
+git archive "$commit" > "$scratch/tree.tar"
+tar -xf "$scratch/tree.tar" -C "$scratch/source"
+cd "$scratch/source"
+test -s scripts/preview_release.py && test -s .github/workflows/preview-release.yml || exit 2
 uv lock --check
 for package in ofn-edge ofn-mavlink ofn-protocol ofn-transport; do
   uv build --package "$package" --wheel --out-dir "$scratch/wheels"
@@ -39,10 +47,10 @@ cp docs/deployment/edge-update-*.zh-CN.md docs/deployment/edge-release-managemen
 cp scripts/install.sh "$output/"
 cp scripts/gnss_*.py "$output/scripts/"
 cp configs/edge/gnss.toml "$output/configs/edge/"
-cp docs/deployment/gnss-*.md "$output/docs/"
+cp docs/deployment/automated-release.zh-CN.md docs/deployment/release-download.zh-CN.md docs/deployment/gnss-*.md "$output/docs/"
 cp packages/edge/src/ofn_edge/storage_guard.py "$output/scripts/"
 cp docs/deployment/edge-install-quickstart.zh-CN.md docs/deployment/edge-legacy-migration.zh-CN.md "$output/docs/"
-cp VERSION uv.lock LICENSE NOTICE "$output/"
+cp DEVELOPMENT_PHASE VERSION uv.lock LICENSE NOTICE "$output/"
 cp scripts/edge_install.py scripts/edge_environment.py scripts/edge_setup.py scripts/edge_layout.py scripts/edge_normalize.py scripts/edge_field.py scripts/edge_channel.py scripts/edge_update.py scripts/edge_pi_config.py scripts/edge_pi_bench.py scripts/edge_bench_evidence.py scripts/phase75_bench.py scripts/phase74_lan.py scripts/ground_recorder.py scripts/ground_import.py "$output/scripts/"
 cp configs/bench/phase-07-5.toml configs/bench/ground-lan.toml configs/bench/ground-setup.json "$output/configs/bench/"
 cp -r configs/edge/raspberry-pi "$output/configs/edge/"
@@ -55,4 +63,4 @@ if [ -n "${GITHUB_RUN_ID:-}" ]; then
 else
   set --
 fi
-python -B scripts/edge_install.py manifest --bundle "$output" --commit "$(git rev-parse HEAD)" "$@"
+python -B scripts/edge_install.py manifest --bundle "$output" --commit "$commit" "$@"

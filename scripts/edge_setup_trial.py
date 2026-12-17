@@ -161,19 +161,50 @@ def trial(root, work):
         **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
         "HOME": str(home),
     }
+    test_env.pop("PYTHONPATH", None)
+    manifest = tool.verify(root / ("pi-" + ARCH))
+    subprocess.run(
+        [
+            old / "current/bin/python",
+            "-I",
+            "-c",
+            "from importlib.metadata import distribution; d=distribution('ofn-edge'); assert callable(next(e for e in d.entry_points if e.name=='ofn-gnss').load())",
+        ],
+        check=True,
+        env=test_env,
+        cwd=home,
+    )
     kit.rename(work / "removed-download")
     for parameters in (
         ["validate"],
+        ["status"],
+        ["self-test", "--level", "1"],
         ["--build-info"],
         ["self-test", "--level", "2", "--seconds", "3"],
         ["self-test", "--level", "4", "--seconds", "2"],
     ):
         output = subprocess.check_output(
-            [home / ".local/bin/ofn-gnss", *parameters], env=test_env, text=True, timeout=50
+            [home / ".local/bin/ofn-gnss", *parameters],
+            cwd=home,
+            env=test_env,
+            text=True,
+            timeout=50,
         )
         report = json.loads(output)
         if parameters[0] == "self-test":
-            assert report["result"] == "PASS"
+            assert report["result"] == "PASS", report
+            if report["level"] == 2:
+                assert report["byte_identical"] and report["stored"] > 0
+            if report["level"] == 4:
+                assert report["signal"] == "SIGKILL"
+        elif parameters[0] == "status":
+            assert not report["fresh"]
+        elif parameters[0] == "--build-info":
+            assert (
+                report["verification"] == "MATCH"
+                and report["feature_manifest"] == manifest["feature_manifest"]
+                and report["running_package"]["build_id"] == manifest["build_id"]
+            )
 
     cli = home / ".local/bin/ofn-edge"
     for args in (
@@ -228,6 +259,17 @@ for file in sys.argv[1:]:
             {
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
+                "gnss": {
+                    "arch": ARCH,
+                    "manifest_sha256": target,
+                    "distribution": "PASS",
+                    "no_data": "PASS",
+                    "nmea_ubx": "PASS",
+                    "pty_raw": "PASS",
+                    "sigkill": "PASS",
+                    "physical_serial": "NOT_RUN",
+                    "power_loss": "NOT_RUN",
+                },
                 "permission_rejected": "0775",
                 "bench_without_download": len(evidence),
                 "hardware": "NOT_RUN",

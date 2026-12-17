@@ -59,6 +59,8 @@ class ProcessBuild:
             "installed_at": installed.get("installed_at"),
             "installed_package": disk,
             "running_package": self.running,
+            "development_phase": self.running.get("development_phase", "UNKNOWN"),
+            "feature_manifest": self.running.get("feature_manifest", "UNKNOWN"),
             "configuration_sha256": config_digest,
             "software_version": self.version,
             "architecture": platform.machine(),

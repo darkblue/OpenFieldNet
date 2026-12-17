@@ -24,6 +24,7 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       tag: ${{ steps.target.outputs.tag }}
       run: ${{ steps.target.outputs.run }}
+      attempt: ${{ steps.target.outputs.attempt }}
       manifest: ${{ steps.target.outputs.manifest }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -68,6 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.validate.outputs.tag }}
           RUN_ID: ${{ needs.validate.outputs.run }}
+          EXPECTED_ATTEMPT: ${{ needs.validate.outputs.attempt }}
           EXPECTED_MANIFEST: ${{ needs.validate.outputs.manifest }}
           MODE: ${{ (github.event_name == 'push' || inputs.publish) && 'publish' || 'draft' }}
         run: python3 scripts/preview_release.py --commit "$(git rev-parse HEAD)" --tag "$TAG" --run-id "$RUN_ID" --mode "$MODE"

@@ -8,28 +8,24 @@ on:
         type: string
   push:
     paths:
-      - '.github/workflows/phase-06-edge.yml'
-      - 'packages/edge/**'
-      - 'packages/mavlink/**'
-      - 'packages/protocol/src/ofn_protocol/bench.py'
+      - '.github/workflows/**'
+      - 'packages/**'
+      - 'apps/*/pyproject.toml'
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
-      - 'scripts/edge_*'
-      - 'scripts/preview_release.py'
-      - '.github/workflows/preview-release.yml'
-      - 'scripts/phase75_bench.py'
-      - 'scripts/ground_*.py'
-      - 'packages/protocol/src/ofn_protocol/ground.py'
-      - 'packages/protocol/src/ofn_protocol/time_evidence.py'
-      - 'packages/protocol/src/ofn_protocol/lineage.py'
-      - 'scripts/check_phase75_bench.py'
-      - 'scripts/phase74_lan.py'
+      - 'scripts/**'
       - 'configs/bench/**'
-      - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
-      - 'deployments/systemd/ofn-edge*.service'
+      - 'docs/deployment/**'
+      - 'deployments/systemd/**'
       - 'tests/integration/test_edge*'
+      - 'tests/integration/test_preview_release.py'
       - 'VERSION'
+      - 'DEVELOPMENT_PHASE'
       - 'uv.lock'
+      - 'pyproject.toml'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'KNOWN_ISSUES.md'
 permissions: {contents: read}
 jobs:
   edge:
@@ -139,12 +135,27 @@ jobs:
           "$program" --build-info | jq -e '.running_package.version == env.RELEASE and .verification == "MATCH"'
           python3 -B "$installer" --prefix "$dest/offline" status --json | jq -e '.current.state=="VERIFIED"'
           python3 -B "$installer" --prefix "$dest/offline" compare --bundle "$bundle" | jq -e '.state=="SAME_BUILD"'
+          gnss_trial() (
+            cd "$dest"
+            unset PYTHONPATH
+            "$dest/offline/current/bin/ofn-gnss" --build-info | jq -e '.verification=="MATCH" and .feature_manifest.gnss_raw=="INCLUDED"'
+            "$dest/offline/current/bin/ofn-gnss" self-test --level 1 | jq -e '.result=="PASS"'
+            sha256sum -c "$dest/gnss-preserve"
+          )
+          mkdir "$dest/gnss-state"
+          cp "$bundle/configs/edge/gnss.toml" "$dest/gnss-state/"
+          python3 -c 'import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute("create table sentinel(id integer)")' "$dest/gnss-state/test.db"
+          echo sentinel >"$dest/gnss-state/sample.raw"
+          sha256sum "$dest"/gnss-state/* >"$dest/gnss-preserve"
+          gnss_trial
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
           python3 -B "$installer" manifest --stage "$STAGE" --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
+          gnss_trial
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
+          gnss_trial
           test "$(readlink "$dest/offline/current")" = "$root_release"
           "$program" --config "$dest/edge.toml" run >"$dest/candidate.log" &
           candidate_pid=$!
@@ -215,7 +226,7 @@ jobs:
         with: {fetch-depth: 12}
       - uses: actions/download-artifact@v7
         with:
-          pattern: ofn-edge-*
+          pattern: ofn-edge-*-${{ github.sha }}-gha-${{ github.run_id }}.${{ github.run_attempt }}
           path: native
       - name: Assemble reviewed candidate inputs
         run: |
@@ -223,7 +234,7 @@ jobs:
           mkdir inputs
           for arch in amd64 arm64; do
             mv native/*/pi-$arch inputs/
-            cp native/*-$arch-*/upgrade-trial.json inputs/$arch-trial.json
+            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: ($setup[0].gnss + {upgrade_rollback:"PASS"})}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
           done
           python3 scripts/edge_publish.py inputs candidate
           (cd candidate && sha256sum -c SHA256SUMS)
