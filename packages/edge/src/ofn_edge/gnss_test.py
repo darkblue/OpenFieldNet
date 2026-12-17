@@ -301,6 +301,8 @@ def run(a):
         except (OSError, ValueError, subprocess.SubprocessError):
             result["service"] = "UNKNOWN"
     result.update(
+        kind="gnss_acceptance",
+        device=node,
         profile=a.profile,
         level=level,
         started_at=start,

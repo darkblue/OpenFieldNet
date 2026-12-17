@@ -260,3 +260,35 @@ jobs:
         with:
           name: ofn-install-${{ env.RELEASE }}-amd64-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
           path: deploy/amd64/
+  distribution:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, actions: read}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {persist-credentials: false}
+      - name: Audit uploaded ZIP bytes without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import preview_release as preview
+
+          run = preview.api("actions/runs/" + os.environ["GITHUB_RUN_ID"])
+          preview.require(run["head_sha"] == os.environ["GITHUB_SHA"] and
+                          str(run["run_attempt"]) == os.environ["GITHUB_RUN_ATTEMPT"],
+                          "run changed during distribution audit")
+          with tempfile.TemporaryDirectory() as temp:
+              work = Path(temp)
+              out = work / "verified"
+              out.mkdir()
+              version = Path("VERSION").read_text().strip()
+              doc = preview.collect(work, out, run, "audit", version, preview.digest_file(Path("uv.lock")))
+              preview.require(doc["development_phase"] == Path("DEVELOPMENT_PHASE").read_text().strip(),
+                              "candidate phase mismatch")
+              print("ZIP audit PASS", doc["commit"], doc["build_id"], doc["feature_manifest"])
+              print("Index SHA256", preview.digest_file(out / "release-index.json"))
+          PY

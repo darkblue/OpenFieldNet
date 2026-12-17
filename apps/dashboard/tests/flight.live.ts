@@ -715,6 +715,34 @@ test("maintenance plans and upgrade history stay local", async ({ page }) => {
     restart_required: true,
   });
   await page.getByRole("checkbox", { name: /pi4-mobile/ }).check();
+  const build = {
+    manifest_sha256: "a".repeat(64),
+    version: "0.8.0",
+    development_phase: "8.0.1",
+    feature_manifest: { gnss_passive: "INCLUDED" },
+  };
+  await load({
+    kind: "inventory",
+    device: "bench-801",
+    installed_package: build,
+    running_package: build,
+    gnss_recording: "WAITING_DEVICE",
+  });
+  await expect(page.getByText(/INCLUDED.*WAITING_DEVICE/)).toBeVisible();
+  const report = {
+    kind: "gnss_acceptance",
+    level: 3,
+    device: "bench-801",
+    result: "NOT_RUN",
+    build_verification: "MATCH",
+    build,
+    installed_build: build,
+    finished_at: "2026-01-01T00:00:00Z",
+  };
+  await load({ ...report, device: "other" });
+  await expect(page.getByText(/L3 NOT_RUN/)).toHaveCount(0);
+  await load(report);
+  await expect(page.getByText(/L3 NOT_RUN/)).toBeVisible();
   await load({
     repository: "darkblue/OpenFieldNet",
     channel: "candidate",

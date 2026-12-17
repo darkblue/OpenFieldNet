@@ -22,3 +22,9 @@
 1. 维护者审核后合并，等待同一 main 提交的完整原生运行。重查标签，若未占用选 v0.8.0-preview.2。按[发布流程](../deployment/automated-release.zh-CN.md)用该 Run ID 先建草稿，检查摘要、两份 trial、SBOM、双语说明、UNSIGNED 和 NOT_RUN。授权后才可公开预发布。发生漂移立即停止，保留 preview.1 和所有历史附件。
 2. 核对单架构 ZIP 和独立索引摘要后运行 `bash install.sh`，首次选 2，已验证安装选 3。升级前先在批准窗口停用采集和相关服务，备份整个状态目录。执行 `bash install.sh gnss install --approve ofn-gnss.service`，按[快速指南](../deployment/edge-install-quickstart.zh-CN.md)检查配置、设备及构建，再执行[自检](../deployment/gnss-selftest.zh-CN.md)和[开机记录](../deployment/gnss-auto-recording.zh-CN.md)。切回旧包前确认它是否提供 GNSS。使用[恢复手册](../deployment/gnss-recovery.zh-CN.md)在副本核验原始记录。
 3. 下一步分别采集两种板卡的服务日志、重启前后会话、段摘要和完整性报告。独立验证断电窗口，审核脱敏后再交付实机证据。
+
+### 补充复核
+
+在 493137c 使用离线构建的单独 wheel 和空 venv，从源码目录外运行（Linux x86_64、Python 3.12.14）。缺失测试串口时 WAITING_DEVICE，停止后 SEALED，SQLite integrity_check 为 ok，0 帧。Level 1 解析两个帧。Level 2 和 4 各运行 4 秒，115200 波特率合成 PTY，分别 SIGTERM 和 SIGKILL，均保存 46,075 字节、970 帧、2 段，与输入一致。三个结果目录的 SHA256SUMS 均通过。裸轮包安装身份 UNKNOWN。该结果仅描述本次软件试验。
+
+云工作区读取 Actions 存储重定向时收到 Forbidden。因此新增 distribution 只读作业，在上传后用同一 collect 路径下载本次运行两个 ZIP 与候选集，检查 GitHub 摘要、内部文件、安装证据及功能清单，不调用 promote，不创建标签。PR 上的 Preview 校验仍然只读 main。Dashboard 对本地 GNSS 实机报告分别核对设备 ID、安装及启动构建摘要，展示结论时注明未独立认证。

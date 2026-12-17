@@ -47,6 +47,7 @@ type Device = Snapshot & {
 };
 export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
   const [devices, setDevices] = useState<Device[]>([]);
+  const [reports, setReports] = useState<Row[]>([]);
   const [history, setHistory] = useState<Row[]>([]);
   const [indexes, setIndexes] = useState<Row[]>([]);
   const [target, setTarget] = useState("");
@@ -80,7 +81,25 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
     try {
       if (f.size > 1024 * 1024) throw Error();
       const raw = JSON.parse(await f.text());
-      if (Array.isArray(raw)) {
+      if (raw.kind === "gnss_acceptance") {
+        if (
+          ![3, 5].includes(raw.level) ||
+          !["NOT_RUN", "BLOCKED", "FAIL", "PASS"].includes(raw.result) ||
+          typeof raw.device !== "string" ||
+          !/^[0-9a-f]{64}$/.test(raw.build?.manifest_sha256) ||
+          raw.build_verification !== "MATCH" ||
+          raw.build.manifest_sha256 !== raw.installed_build?.manifest_sha256
+        )
+          throw Error();
+        const report = {
+          device: text(raw.device),
+          digest: text(raw.build.manifest_sha256),
+          level: String(raw.level),
+          result: text(raw.result),
+          at: text(raw.finished_at),
+        };
+        setReports((previous) => [report, ...previous].slice(0, 100));
+      } else if (Array.isArray(raw)) {
         if (
           raw.length > 500 ||
           !raw.every(
@@ -179,7 +198,7 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
         <span className="chip">历史快照 · 在线状态 UNKNOWN</span>
       </div>
       <p>
-        按设备载入脱敏的 status、inventory、history
+        按设备载入脱敏的 status、inventory、history 、GNSS 实机自检 report.json
         或发布索引。缺少节点标识时采用所选归属。快照不会更新实时状态。
       </p>
       <div className="research-actions">
@@ -273,7 +292,16 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
             {text(d.running_package?.development_phase)} · GNSS（安装 / 运行）{" "}
             {text(d.installed_package?.feature_manifest?.gnss_passive)} /{" "}
             {text(d.running_package?.feature_manifest?.gnss_passive)} ·
-            快照时记录状态 {text(d.gnss_recording)} · GNSS 实机验收 UNKNOWN
+            快照时记录状态 {text(d.gnss_recording)} · GNSS
+            实机验收（本地报告，未独立认证）{" "}
+            {reports
+              .filter(
+                (r) =>
+                  r.device === d.device &&
+                  r.digest === d.installed_package?.manifest_sha256,
+              )
+              .map((r) => "L" + r.level + " " + r.result + " " + r.at)
+              .join(" · ") || "UNKNOWN"}
           </p>
           <p>
             功能 {d.features ?? "UNKNOWN"} · 渠道 {d.channel ?? "UNKNOWN"} ·
