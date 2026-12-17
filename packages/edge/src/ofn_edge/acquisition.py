@@ -1,0 +1,428 @@
+"""Linux read-only serial ownership, reconnect and bounded handoff."""
+
+import fcntl
+import os
+import queue
+import re
+import resource
+import select
+import stat
+import termios
+import threading
+import time
+import tomllib
+from contextlib import contextmanager
+from pathlib import Path
+
+from .clock import observe
+from .gnss_store import Writer, event, exclusive, read, recover, save
+from .gnss_stream import Stream
+from .provenance import PROCESS, config_digest
+
+BAUD = (4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
+TTY = r"/dev/tty(?:USB|ACM|AMA|S|THS)[0-9]{1,4}"
+STABLE = r"/dev/serial/by-(?:id|path)/[A-Za-z0-9_.:+-]+"
+BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+LIMITS = {
+    "segment_seconds": (900, 1, 86400),
+    "segment_max_mib": (64, 1, 1024),
+    "flush_interval_ms": (1000, 50, 1000),
+    "commit_interval_ms": (1000, 50, 1000),
+    "min_free_mib": (1024, 1, 10000000),
+    "max_history_mib": (0, 0, 10000000),
+    "retention_days": (30, 1, 36500),
+}
+
+
+def home(key, default):
+    value = Path(os.getenv("XDG_" + key + "_HOME", ""))
+    return value if value.is_absolute() else Path.home() / default
+
+
+def default_state():
+    return home("STATE", ".local/state") / "openfieldnet-gnss"
+
+
+def config_path():
+    return home("CONFIG", ".config") / "openfieldnet/gnss.toml"
+
+
+def valid_path(device, test=False):
+    return bool(
+        re.fullmatch(TTY, device)
+        or re.fullmatch(STABLE, device)
+        or (test and re.fullmatch("/dev/pts/[0-9]+", device))
+    )
+
+
+def load(path):
+    data = tomllib.loads(path.read_text())
+    schema = {
+        "node": {"id"},
+        "receiver": {
+            "id",
+            "baudrate",
+            "device",
+            "read_only",
+            "auto_reconnect",
+            "serial",
+            "vid",
+            "pid",
+            "port",
+            "protocol",
+        },
+        "storage": {
+            "directory",
+            "min_free_mib",
+            "max_history_mib",
+            "retention_days",
+            "auto_delete",
+        },
+        "recording": {
+            "enabled",
+            "record_raw",
+            "record_parsed",
+            "segment_seconds",
+            "segment_max_mib",
+            "flush_interval_ms",
+            "commit_interval_ms",
+        },
+        "time": {
+            "record_chrony_status",
+            "pps_enabled",
+            "record_system_clock",
+            "record_monotonic_clock",
+            "record_gnss_clock",
+        },
+    }
+    if type(data.get("version")) is not int or data.pop("version") != 1:
+        raise ValueError("require GNSS config v1")
+    for key, table in data.items():
+        if key not in schema or not isinstance(table, dict) or table.keys() - schema[key]:
+            raise ValueError("unknown GNSS setting")
+    r = data["receiver"]
+    if (
+        not valid_path(r["device"])
+        or r["device"].endswith(("/.", "/.."))
+        or type(r["baudrate"]) is not int
+        or r["baudrate"] not in BAUD
+        or r.get("protocol", "auto") != "auto"
+    ):
+        raise ValueError("invalid tty, baudrate or protocol")
+    for key in ("node", "receiver"):
+        if not re.fullmatch("[a-zA-Z0-9_-]{1,63}", data[key]["id"]):
+            raise ValueError("invalid identity")
+    storage = data["storage"]
+    root = Path(storage["directory"]).expanduser()
+    if (
+        not root.is_absolute()
+        or root.resolve() != root
+        or root.name in ("openfieldnet-edge", "releases")
+        or root == Path.home()
+        or (root / "edge.db").exists()
+    ):
+        raise ValueError("use dedicated absolute GNSS state")
+    rec = data.get("recording", {})
+    clock = data.get("time", {})
+    if (
+        storage.get("auto_delete", False) is not False
+        or clock.get("pps_enabled", False) is not False
+        or r.get("read_only") is not True
+        or any(
+            table.get(k, True) is not True
+            for table in (rec, clock)
+            for k in (
+                "enabled",
+                "record_raw",
+                "record_parsed",
+                "record_system_clock",
+                "record_monotonic_clock",
+                "record_gnss_clock",
+            )
+        )
+    ):
+        raise ValueError("requires read-only dual recording, no auto delete or PPS")
+    cfg = {
+        "root": root,
+        "receiver": r,
+        "node_id": data["node"]["id"],
+        "chrony": clock.get("record_chrony_status", True),
+        "config_digest": config_digest(path),
+    }
+    if type(cfg["chrony"]) is not bool or type(r.get("auto_reconnect", True)) is not bool:
+        raise ValueError("boolean required")
+    for key, (default, low, high) in LIMITS.items():
+        value = rec.get(key, storage.get(key, default))
+        if type(value) is not int or not low <= value <= high:
+            raise ValueError(key)
+        cfg[key] = value
+    return cfg
+
+
+def identify(device, test=False):
+    path = Path(device)
+    if not valid_path(device, test):
+        raise ValueError("unsupported tty")
+    target = path.resolve(strict=True)
+    if (
+        not valid_path(str(target), test)
+        or target.parent != Path("/dev")
+        and not test
+        or (target != path and not re.fullmatch(STABLE, device))
+    ):
+        raise ValueError("unsafe tty link")
+    info = target.stat()
+    if not stat.S_ISCHR(info.st_mode):
+        raise ValueError("not a character device")
+    sysfs = (Path("/sys/class/tty") / target.name / "device").resolve()
+    result = {
+        "device": device,
+        "target": str(target),
+        "driver": None,
+        "vid": None,
+        "pid": None,
+        "serial": None,
+        "port": None,
+    }
+    for folder in (sysfs, *sysfs.parents):
+        if (folder / "driver").is_symlink() and result["driver"] is None:
+            result["driver"] = (folder / "driver").resolve().name
+        if (folder / "idVendor").is_file():
+            result["port"] = folder.name
+            for field, name in (("vid", "idVendor"), ("pid", "idProduct"), ("serial", "serial")):
+                if (folder / name).is_file():
+                    result[field] = (folder / name).read_text().strip()[:128]
+            break
+    if target.name.startswith(("ttyUSB", "ttyACM")) and not result["port"]:
+        raise ValueError("USB identity missing")
+    return result
+
+
+def devices():
+    for pattern in (
+        "ttyUSB*",
+        "ttyACM*",
+        "ttyAMA*",
+        "ttyS*",
+        "ttyTHS*",
+        "serial/by-id/*",
+        "serial/by-path/*",
+    ):
+        for path in Path("/dev").glob(pattern):
+            try:
+                yield identify(str(path)) | {"readable": os.access(path, os.R_OK)}
+            except (ValueError, OSError):
+                continue
+
+
+@contextmanager
+def opened(receiver, baud, test=False):
+    identity = identify(receiver["device"], test)
+    if any(k in receiver and receiver[k] != identity[k] for k in ("vid", "pid", "serial", "port")):
+        raise ValueError("receiver mismatch")
+    fd = os.open(identity["target"], os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if (
+            not os.path.samestat(os.fstat(fd), os.stat(receiver["device"]))
+            or identity != identify(receiver["device"], test)
+            or not os.isatty(fd)
+        ):
+            raise ValueError("device changed")
+        attrs = termios.tcgetattr(fd)
+        speed = getattr(termios, "B" + str(baud))
+        attrs[:6] = [0, 0, termios.CS8 | termios.CLOCAL | termios.CREAD, 0, speed, speed]
+        attrs[6][termios.VMIN] = 1
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        yield fd, identity
+    finally:
+        os.close(fd)
+
+
+def probe(r, scan=False):
+    for baud in BAUD if scan else (r["baudrate"],):
+        with opened(r, baud) as (fd, identity):
+            stream = Stream()
+            until = time.monotonic() + 4
+            count = 0
+            while time.monotonic() < until:
+                if select.select([fd], [], [], 0.2)[0]:
+                    data = os.read(fd, 16384)
+                    if not data:
+                        break
+                    for _, _, _, status, values in stream.feed(data):
+                        count = count + 1 if status == "OK" and not values.get("invalid") else 0
+                        if count >= 3:
+                            return {"device": identity, "baudrate": baud, "consecutive": count}
+    return {"baudrate": "UNKNOWN"}
+
+
+def capture(r, pipe, stats, stop, binding, test):
+    epoch = 0
+    while not stop.is_set():
+        try:
+            with opened(r, r["baudrate"], test) as (fd, ident):
+                signature = {k: ident[k] for k in ("vid", "pid", "driver", "serial", "port")}
+                if binding.exists() and read(binding) != signature:
+                    raise ValueError("identity changed")
+                if not binding.exists():
+                    save(binding, signature)
+                epoch += 1
+                stats.update(
+                    device=ident, connection="CONNECTED", connections=epoch, fix_valid=None
+                )
+                while not stop.is_set():
+                    if not select.select([fd], [], [], 0.2)[0]:
+                        continue
+                    data = os.read(fd, 16384)
+                    wall, mono = time.time_ns(), time.monotonic_ns()
+                    if not data:
+                        raise OSError("disconnected")
+                    stats["bytes_received"] += len(data)
+                    stats["last_read_ns"] = mono
+                    try:
+                        pipe.put_nowait((wall, mono, epoch, data))
+                    except queue.Full:
+                        stats["queue_overflows"] += 1
+                        stats["dropped_bytes"] += len(data)
+                        epoch += 1
+        except BlockingIOError:
+            stats["connection"] = "DEVICE_BUSY"
+        except PermissionError:
+            stats["connection"] = "PERMISSION_DENIED"
+        except (OSError, termios.error):
+            stats["connection"] = "DISCONNECTED" if epoch else "WAITING_DEVICE"
+        except ValueError:
+            stats["connection"] = "IDENTITY_MISMATCH"
+        if not r.get("auto_reconnect", True):
+            stop.set()
+        stop.wait(1)
+
+
+def clocks(stats, stop, chrony):
+    while not stop.is_set():
+        stats["clock"] = observe(stats["node_id"], BOOT, "chrony" if chrony else "system")
+        if chrony and stats["clock"]["state"] == "UNAVAILABLE":
+            stats["clock"] = observe(stats["node_id"], BOOT, "system")
+        stop.wait(60)
+
+
+def record(cfg, stop, duration=None, test=False):
+    root = cfg["root"]
+    r = cfg["receiver"]
+    with exclusive(root):
+        recovery = recover(root)
+        meta = {
+            "node_id": cfg["node_id"],
+            "receiver_id": r["id"],
+            "boot_id": BOOT,
+            "baudrate": r["baudrate"],
+            "source": "SYNTHETIC_PTY" if test else "LINUX_SERIAL",
+            "version": PROCESS.version,
+            "build": PROCESS.running,
+            "config_sha256": cfg["config_digest"],
+        }
+        w = Writer(root, meta, cfg)
+        s = w.stats
+        s["recovery"] = recovery
+        pipe: queue.Queue = queue.Queue(256)
+        reader = threading.Thread(
+            target=capture,
+            args=(r, pipe, s, stop, root / ("identity-" + r["id"] + ".json"), test),
+            daemon=True,
+        )
+        clock = threading.Thread(target=clocks, args=(s, stop, cfg["chrony"]), daemon=True)
+        reader.start()
+        clock.start()
+        prev = None
+        last_sample = 0.0
+        try:
+            while not stop.is_set() or not pipe.empty() or reader.is_alive():
+                if duration and time.monotonic() - w.start >= duration:
+                    stop.set()
+                if not reader.is_alive() and not stop.is_set():
+                    raise RuntimeError("reader stopped")
+                try:
+                    item = pipe.get(timeout=0.05)
+                    w.append(item)
+                except queue.Empty:
+                    pass
+                if time.monotonic() >= w.due:
+                    w.sync()
+                    s["queue"] = pipe.qsize()
+                    s["state"] = (
+                        "STORAGE_BLOCKED"
+                        if not w.space()
+                        else "RECORDING"
+                        if s.get("connection") == "CONNECTED"
+                        else s.get("connection", "WAITING_DEVICE")
+                    )
+                    current = (s["state"], s["dropped_bytes"], s["sqlite"], s.get("connections"))
+                    if current != prev:
+                        event(
+                            w.folder,
+                            s["state"],
+                            dropped_bytes=s["dropped_bytes"],
+                            sqlite=s["sqlite"],
+                            connection=s.get("connections"),
+                            device=s.get("device"),
+                        )
+                        prev = current
+                    if time.monotonic() - last_sample >= 30:
+                        last_sample = time.monotonic()
+                        usage = resource.getrusage(resource.RUSAGE_SELF)
+                        s.update(
+                            cpu_s=usage.ru_utime + usage.ru_stime, rss_peak_kib=usage.ru_maxrss
+                        )
+                        try:
+                            io = Path("/proc/self/io").read_text()
+                            s["process_write_bytes"] = int(
+                                io.split("\nwrite_bytes: ")[1].split()[0]
+                            )
+                            temp = (
+                                float(Path("/sys/class/thermal/thermal_zone0/temp").read_text())
+                                / 1000
+                            )
+                            s["peak_temperature_c"] = max(s.get("peak_temperature_c", temp), temp)
+                        except (ValueError, IndexError, OSError):
+                            pass
+                        event(
+                            w.folder,
+                            "RESOURCE",
+                            cpu_s=s["cpu_s"],
+                            rss_kib=s["rss_peak_kib"],
+                            temperature_max=s.get("peak_temperature_c"),
+                            write_bytes=s.get("process_write_bytes"),
+                            clock=s.get("clock"),
+                        )
+                    w.publish()
+            return w.close()
+        except OSError:
+            s.update(state="STORAGE_BLOCKED", error="WRITE_FAILED")
+            w.publish()
+            raise
+        finally:
+            stop.set()
+            reader.join(2)
+
+
+def snapshot(root=None):
+    try:
+        s = read((root or default_state()) / "status.json")
+        age = (time.monotonic_ns() - s["updated_ns"]) / 1e9
+        s["age_s"] = age
+        if s["boot_id"] != BOOT or not 0 <= age <= 3 or s["state"] in ("SEALED", "PARTIAL"):
+            s.update(connection="UNKNOWN", fresh=False, fix_valid=None)
+        else:
+            s["fresh"] = True
+        s["frame_age_s"] = (
+            (time.monotonic_ns() - s["last_frame_ns"]) / 1e9
+            if s.get("last_frame_ns") and s["boot_id"] == BOOT
+            else None
+        )
+        if s.get("connection") != "CONNECTED" or s["frame_age_s"] is None or s["frame_age_s"] > 3:
+            s["fix_valid"] = None
+        return s
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"state": "UNKNOWN", "fresh": False}

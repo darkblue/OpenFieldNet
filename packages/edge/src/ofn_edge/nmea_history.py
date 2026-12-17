@@ -8,6 +8,8 @@ from .gnss import coordinate, gga, sentence
 
 SYSTEMS = {
     "GP": "GPS",
+    "GQ": "QZSS",
+    "QZ": "QZSS",
     "GA": "Galileo",
     "GL": "GLONASS",
     "GB": "BeiDou",

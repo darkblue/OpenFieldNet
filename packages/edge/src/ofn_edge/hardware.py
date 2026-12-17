@@ -103,6 +103,7 @@ class SerialInput:
                 self.fd = os.open(
                     self.path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_NOFOLLOW
                 )
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 active = os.fstat(self.fd)
                 if identity != (active.st_dev, active.st_ino, active.st_rdev):
                     self.close()

@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from . import gnss, media, uvc
+from .acquisition import snapshot as gnss_snapshot
 from .clock import observe as clock_sample
 from .config import Config
 from .diagnostic_probe import DiagnosticProbe, utc_now
@@ -327,6 +328,7 @@ class Runtime:
         counters = Counter(self.archive.get("counters", {})) + self.unflushed
         history = self.history_probe.view() if self.history_probe else {"state": "NOT_CONFIGURED"}
         self.view = {
+            "gnss_acquisition": gnss_snapshot(),
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),
             "profile": self.config.profile,

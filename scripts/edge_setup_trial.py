@@ -155,7 +155,26 @@ def trial(root, work):
         and (old / "current").is_symlink()
         and not (legacy / "current" / tool.RECEIPT).exists()
     )
+    installed = launch("gnss", "install", "--approve", "ofn-gnss.service")
+    assert installed["running"] == "UNKNOWN"
+    test_env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("XDG_")},
+        "HOME": str(home),
+    }
     kit.rename(work / "removed-download")
+    for parameters in (
+        ["validate"],
+        ["--build-info"],
+        ["self-test", "--level", "2", "--seconds", "3"],
+        ["self-test", "--level", "4", "--seconds", "2"],
+    ):
+        output = subprocess.check_output(
+            [home / ".local/bin/ofn-gnss", *parameters], env=test_env, text=True, timeout=50
+        )
+        report = json.loads(output)
+        if parameters[0] == "self-test":
+            assert report["result"] == "PASS"
+
     cli = home / ".local/bin/ofn-edge"
     for args in (
         ["--version"],
