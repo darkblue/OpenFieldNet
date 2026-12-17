@@ -24,7 +24,7 @@ if __name__ == "__main__":
 import edge_install as installer
 from edge_channel import ARCH, BASE, BUDGET, MAX, catalogue, download, extract, require, version
 from edge_environment import inspect_state
-from edge_layout import defaults, unit_dir
+from edge_layout import bound_state, companion, defaults, unit_dir
 
 
 def utc():
@@ -78,6 +78,10 @@ def protected(prefix, allow_runtime=False):
         except OSError:
             continue
         names = {os.path.basename(x) for x in args[:3]}
+        if any(name.startswith(b"ofn-gnss") for name in names) and any(
+            op in args for op in (b"record", b"self-test", b"recover", b"benchmark")
+        ):
+            return True
         if names & {
             b"edge_pi_bench.py",
             b"ground_recorder.py",
@@ -288,6 +292,15 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
             "installation verification failed",
         )
         health(installer.linked(prefix, "current"), config)
+        layout = prefix / "maintenance/layout.json"
+        if layout.is_file() and "gnss" in json.loads(layout.read_text()):
+            recorder = prefix / "current/bin/ofn-gnss"
+            if recorder.is_file():
+                subprocess.run([recorder, "validate"], check=True, timeout=15, capture_output=True)
+            elif not rollback:
+                raise ValueError("candidate drops configured GNSS")
+            else:
+                log("HEALTH_CHECK", gnss="NOT_AVAILABLE")
         info = inspect_state(config, prefix, probe=True)
         marker = Path(info["path"]) / ".ofn-instance"
         if not marker.exists():
@@ -654,6 +667,53 @@ def main():
             if a.action not in ("history", "status"):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             db.execute("CREATE TABLE IF NOT EXISTS history(record TEXT NOT NULL)")
+            binding = path / "layout.json"
+            if binding.exists() and a.action not in ("history", "status"):
+                record = json.loads(binding.read_text())
+                config = Path(record["config"])
+                require(not a.config or a.config.absolute() == config, "conflicting config")
+                a.config = config
+                bound_state(config, record)
+                unit = Path(record["unit"])
+                require(not a.unit or a.unit == unit, "conflicting unit")
+                if unit.exists():
+                    a.unit = unit
+                if "gnss" in record:
+                    g = record["gnss"]
+                    if a.action in ("install", "rollback", "apply"):
+                        service = Path(g["unit"])
+                        require(companion(prefix, service), "unrecognized GNSS service")
+                        fields = subprocess.check_output(
+                            [
+                                "systemctl",
+                                "--user",
+                                "show",
+                                service.name,
+                                "-p",
+                                "ActiveState,DropInPaths,FragmentPath,NeedDaemonReload",
+                            ],
+                            text=True,
+                            timeout=6,
+                        ).splitlines()
+                        require(
+                            {
+                                "ActiveState=inactive",
+                                "DropInPaths=",
+                                "NeedDaemonReload=no",
+                                f"FragmentPath={service}",
+                            }
+                            <= set(fields),
+                            "verify GNSS unit and stop it in an approved window",
+                        )
+                    require(
+                        str(
+                            Path(
+                                tomllib.loads(Path(g["config"]).read_text())["storage"]["directory"]
+                            ).expanduser()
+                        )
+                        == g["state"],
+                        "GNSS state directory changed",
+                    )
             return run(a, prefix, db)
     except Exception as exc:  # noqa: BLE001 - fail closed at the CLI boundary
         print(

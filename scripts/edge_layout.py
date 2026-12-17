@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -73,12 +74,40 @@ def check_link(link, prefix):
         raise ValueError(f"will not overwrite existing CLI at {link}")
 
 
+def bound_state(config, binding):
+    state = config.absolute().parent / tomllib.loads(config.read_text())["storage"]["directory"]
+    if state.resolve() != state or binding.get("state", str(state)) != str(state):
+        raise ValueError("state directory changed; explicit migration required")
+    return state
+
+
+def companion(prefix, unit):
+    binding = prefix / "maintenance/layout.json"
+    if not binding.is_file():
+        return False
+    record = json.loads(binding.read_text())
+    name = Path(record["cli"]).name.replace("ofn-edge", "ofn-gnss") + ".service"
+    expected = unit_dir() / name
+    if unit != expected or unit.is_symlink():
+        return False
+    template = prefix / "current/verified-bundle/deployments/systemd/ofn-gnss.service"
+    return (
+        template.is_file()
+        and unit.read_text()
+        == template.read_text().replace("%h/.local/share/openfieldnet-edge", str(prefix))
+        and record.get("gnss", {}).get("unit", str(unit)) == str(unit)
+    )
+
+
 def bind(p, c, unit, link):
     check_link(link, p)
+    path = p / "maintenance/layout.json"
+    record = json.loads(path.read_text()) if path.exists() else {}
+    record.update(config=str(c), unit=str(unit), cli=str(link), state=str(bound_state(c, record)))
     link.parent.mkdir(parents=True, exist_ok=True)
     if not link.is_symlink():
         link.symlink_to(p / "current/bin/ofn-edge")
-    atomic(p / "maintenance/layout.json", {"config": str(c), "unit": str(unit), "cli": str(link)})
+    atomic(path, record)
 
 
 def paths(a):
@@ -92,6 +121,10 @@ def paths(a):
             raise ValueError("unsafe binding")
         binding = json.loads(file.read_text())
         c, unit, link = (Path(binding[k]) for k in ("config", "unit", "cli"))
+        if c.is_file():
+            state = bound_state(c, binding)
+            if a.state_dir and a.state_dir.absolute() != state:
+                raise ValueError("conflicting state directory binding")
         if (a.unit and a.unit != unit) or (a.config and a.config.absolute() != c):
             raise ValueError("conflicting instance binding")
         if link.parent != Path.home() / ".local/bin" or not re.fullmatch(

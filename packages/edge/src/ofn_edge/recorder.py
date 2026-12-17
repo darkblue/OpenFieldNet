@@ -24,6 +24,7 @@ FILES = {
     "camera.webm",
     "camera.mp4",
     "bench.json",
+    "gnss-reference.json",
     "segments.json",
     "events.jsonl",
     "experiment.json",

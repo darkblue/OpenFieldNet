@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+**Phase 8.0.1** integrates the passive GNSS recorder with verified Preview packaging. Version 0.8.0 alone does not identify GNSS builds. Check the [feature manifest](docs/architecture/version-management.md) and [deployment guide](docs/deployment/gnss-raspberry-pi.zh-CN.md). Preview.1 predates integration.
+
 ## Download OpenFieldNet Edge
 
 [All releases and previews](https://github.com/darkblue/OpenFieldNet/releases) · [Preview downloads](https://github.com/darkblue/OpenFieldNet/releases?q=preview) · [Latest stable, when available](https://github.com/darkblue/OpenFieldNet/releases/latest)
@@ -7,6 +9,9 @@
 Choose one **ofn-install** ZIP. [Raspberry Pi ARM64](docs/deployment/release-download.zh-CN.md#arm64) · [Linux AMD64](docs/deployment/release-download.zh-CN.md#amd64) · [Source archives](docs/deployment/release-download.zh-CN.md#source) · [History and rollback](docs/deployment/edge-update-recovery.zh-CN.md)
 
 Previews are unsigned test builds. Check the architecture and independent digest before installation. A missing Latest link means no stable release is available. [Temporary CI builds](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) · [Publisher guide](docs/deployment/automated-release.zh-CN.md)
+## Phase 8.0 · Passive GNSS
+
+Optional Linux recorder and offline GNSS Observation. [树莓派安装](docs/deployment/gnss-raspberry-pi.zh-CN.md) · [自测](docs/deployment/gnss-selftest.zh-CN.md) · [审计](docs/reviews/phase-08-review.md)
 
 ## Edge 0.8.0 · Phase 7.8.2
 

@@ -83,7 +83,40 @@ def create(root, out, platforms=(("arm64", "aarch64"), ("amd64", "x86_64"))):
     )
 
 
+def check_gnss(d, trial, arch, digest):
+    evidence = trial.get("gnss", {})
+    require(
+        bool(d.get("development_phase"))
+        and bool(d.get("feature_manifest"))
+        and evidence.get("manifest_sha256") == digest
+        and evidence.get("arch") == arch
+        and trial.get("build") == d["build_id"]
+        and trial.get("commit") == d["git_commit"]
+        and all(
+            evidence.get(k) == "PASS"
+            for k in (
+                "distribution",
+                "no_data",
+                "nmea_ubx",
+                "pty_raw",
+                "sigkill",
+                "upgrade_rollback",
+            )
+        ),
+        "missing or unrelated GNSS native trial",
+    )
+
+
 if __name__ == "__main__":
+    source = Path(sys.argv[1])
+    for platform in ("arm64", "amd64"):
+        folder = source / ("pi-" + platform)
+        check_gnss(
+            verify(folder),
+            json.loads((source / (platform + "-trial.json")).read_text()),
+            platform,
+            digest_file(folder / "release.json"),
+        )
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

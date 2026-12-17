@@ -39,3 +39,7 @@ bash install.sh inspect
 ## Source
 
 源码使用标签页面自动生成的 Source code (zip) 或 Source code (tar.gz)。它们不含离线 wheelhouse。无需将源码、双平台候选全集或调试包传给树莓派。历史版本从 Releases 按标签选择，不要只按基础软件版本判断新旧。
+
+## GNSS 候选识别
+
+不要按 0.8.0 单独判断。核对 release-manifest.json 的 development_phase、feature_manifest、commit、build_id、run_attempt 和两个架构的 trial.json。GNSS 软件试验需包含 distribution、no_data、nmea_ubx、pty_raw、sigkill、upgrade_rollback 六项 PASS。物理串口和断电独立验收。缺少字段视为 UNKNOWN。[安装与服务](edge-install-quickstart.zh-CN.md#6-可选-gnss--phase-801)

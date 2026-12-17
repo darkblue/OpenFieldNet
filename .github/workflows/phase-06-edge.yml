@@ -8,28 +8,24 @@ on:
         type: string
   push:
     paths:
-      - '.github/workflows/phase-06-edge.yml'
-      - 'packages/edge/**'
-      - 'packages/mavlink/**'
-      - 'packages/protocol/src/ofn_protocol/bench.py'
+      - '.github/workflows/**'
+      - 'packages/**'
+      - 'apps/*/pyproject.toml'
       - 'deployments/edge.Dockerfile'
       - 'configs/edge/**'
-      - 'scripts/edge_*'
-      - 'scripts/preview_release.py'
-      - '.github/workflows/preview-release.yml'
-      - 'scripts/phase75_bench.py'
-      - 'scripts/ground_*.py'
-      - 'packages/protocol/src/ofn_protocol/ground.py'
-      - 'packages/protocol/src/ofn_protocol/time_evidence.py'
-      - 'packages/protocol/src/ofn_protocol/lineage.py'
-      - 'scripts/check_phase75_bench.py'
-      - 'scripts/phase74_lan.py'
+      - 'scripts/**'
       - 'configs/bench/**'
-      - 'docs/deployment/phase-07-5-integrated-bench.zh-CN.md'
-      - 'deployments/systemd/ofn-edge*.service'
+      - 'docs/deployment/**'
+      - 'deployments/systemd/**'
       - 'tests/integration/test_edge*'
+      - 'tests/integration/test_preview_release.py'
       - 'VERSION'
+      - 'DEVELOPMENT_PHASE'
       - 'uv.lock'
+      - 'pyproject.toml'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'KNOWN_ISSUES.md'
 permissions: {contents: read}
 jobs:
   edge:
@@ -139,13 +135,30 @@ jobs:
           "$program" --build-info | jq -e '.running_package.version == env.RELEASE and .verification == "MATCH"'
           python3 -B "$installer" --prefix "$dest/offline" status --json | jq -e '.current.state=="VERIFIED"'
           python3 -B "$installer" --prefix "$dest/offline" compare --bundle "$bundle" | jq -e '.state=="SAME_BUILD"'
+          gnss_trial() (
+            cd "$dest"
+            unset PYTHONPATH
+            "$dest/offline/current/bin/ofn-gnss" --build-info | jq -e '.verification=="MATCH" and .feature_manifest.gnss_raw=="INCLUDED"'
+            "$dest/offline/current/bin/ofn-gnss" self-test --level 1 | jq -e '.result=="PASS"'
+            sha256sum -c "$dest/gnss-preserve"
+          )
+          mkdir "$dest/gnss-state"
+          cp "$bundle/configs/edge/gnss.toml" "$dest/gnss-state/"
+          "$dest/offline/current/bin/python" -I -c 'from ofn_edge.gnss_test import trial; import sys; r=trial(2,preserve=sys.argv[1]); assert r["result"]=="PASS" and r["byte_identical"],r' "$dest/gnss-state/history"
+          test -s "$dest/gnss-state/history/gnss.db"
+          find "$dest/gnss-state" -type f -exec sha256sum {} + >"$dest/gnss-preserve"
+          gnss_trial
           root_release=$(readlink "$dest/offline/current")
           cp -a "$bundle" "$dest/candidate-upgrade"
           python3 -B "$installer" manifest --stage "$STAGE" --bundle "$dest/candidate-upgrade" --commit "$GITHUB_SHA" --build-id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.rollback-test"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" install --bundle "$dest/candidate-upgrade" --features zenoh
+          gnss_trial
           test "$(readlink "$dest/offline/current")" != "$root_release"
           python3 -B "$installer" --prefix "$dest/offline" --config "$dest/edge.toml" rollback
+          gnss_trial
           test "$(readlink "$dest/offline/current")" = "$root_release"
+          jq '.gnss.upgrade_rollback="PASS"' "$dest/setup-trial.json" > "$dest/verified-setup.json"
+          mv "$dest/verified-setup.json" "$dest/setup-trial.json"
           "$program" --config "$dest/edge.toml" run >"$dest/candidate.log" &
           candidate_pid=$!
           trap 'kill -TERM "$candidate_pid" 2>/dev/null || true; wait "$candidate_pid" || true' EXIT
@@ -215,7 +228,7 @@ jobs:
         with: {fetch-depth: 12}
       - uses: actions/download-artifact@v7
         with:
-          pattern: ofn-edge-*
+          pattern: ofn-edge-*-${{ github.sha }}-gha-${{ github.run_id }}.${{ github.run_attempt }}
           path: native
       - name: Assemble reviewed candidate inputs
         run: |
@@ -223,7 +236,7 @@ jobs:
           mkdir inputs
           for arch in amd64 arm64; do
             mv native/*/pi-$arch inputs/
-            cp native/*-$arch-*/upgrade-trial.json inputs/$arch-trial.json
+            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
           done
           python3 scripts/edge_publish.py inputs candidate
           (cd candidate && sha256sum -c SHA256SUMS)
@@ -247,3 +260,35 @@ jobs:
         with:
           name: ofn-install-${{ env.RELEASE }}-amd64-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
           path: deploy/amd64/
+  distribution:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, actions: read}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {persist-credentials: false}
+      - name: Audit uploaded ZIP bytes without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import preview_release as preview
+
+          run = preview.api("actions/runs/" + os.environ["GITHUB_RUN_ID"])
+          preview.require(run["head_sha"] == os.environ["GITHUB_SHA"] and
+                          str(run["run_attempt"]) == os.environ["GITHUB_RUN_ATTEMPT"],
+                          "run changed during distribution audit")
+          with tempfile.TemporaryDirectory() as temp:
+              work = Path(temp)
+              out = work / "verified"
+              out.mkdir()
+              version = Path("VERSION").read_text().strip()
+              doc = preview.collect(work, out, run, "audit", version, preview.digest_file(Path("uv.lock")))
+              preview.require(doc["development_phase"] == Path("DEVELOPMENT_PHASE").read_text().strip(),
+                              "candidate phase mismatch")
+              print("ZIP audit PASS", doc["commit"], doc["build_id"], doc["feature_manifest"])
+              print("Index SHA256", preview.digest_file(out / "release-index.json"))
+          PY

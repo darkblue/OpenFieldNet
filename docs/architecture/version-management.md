@@ -1,3 +1,9 @@
+# 0.8.0 · Phase 8.0.1
+
+VERSION determines wheel versions and technical stage 8.0. DEVELOPMENT_PHASE identifies the integration milestone. Preview tags identify a publication of an existing native build. They never change its bytes. Neither string changes database or wire schemas.
+
+New schema 3 bundles include both files. edge_install checks internal wheel metadata, GNSS modules, console entry point and companion files to derive feature_manifest. INCLUDED records packaged capability. The paired native trial binds installed tests to release.json SHA-256, platform, commit and run.attempt. The publisher independently checks both. A missing phase or feature in older receipts means UNKNOWN. The launch receipt and the disk receipt may diverge. Service status uses a fresh same-boot writer snapshot with the manager PID and unit to identify a running build.
+
 # 0.7.9 · Phase 7.8.1
 
 The technical stage field stays 7.9, derived from VERSION. Phase 7.8.1 names the maintenance task. Schema and wire versions are unchanged. Dashboard reads release and installed versions from manifests and receipts.
@@ -14,7 +20,7 @@ At 6b5d97a Edge, Protocol, Transport and MAVLink all identified as 0.1.0. Schema
 
 VERSION is authoritative for the four edge wheel distributions. For this pre-1.0 line 0.M.P maps to project stage M.P. Update their project.version fields with VERSION and run uv lock. Native builds run uv lock --check, build each workspace package, verify internal distribution names and versions in the actual wheel metadata and reject drift before issuing a schema 3 candidate. Unrelated applications, configuration versions, evidence schemas, SQL migrations and wire protocols retain their own versions. CLI --version returns the installed distribution version. It cannot identify an installation by itself.
 
-release.json includes release_version, package_version, legacy version, stage, full git_commit, build_id, UTC build_timestamp, ci_run_id and ci_run_attempt (null for local builds), architecture, Python target and builder, feature presets, lock SHA-256 and files. SHA256SUMS covers files plus the manifest to avoid self-reference. The native artifact name includes release, platform, SHA and run.attempt. Each rerun may have a different digest. Compare the trusted Actions record and outer ZIP digest separately. No release is promoted automatically. All packages are UNSIGNED. OIDC attestation would require a reviewed protected tag workflow, id-token and attestations write permissions, a supported repository plan and a verifier pinned to this repository and workflow. GitHub Releases would additionally require authorized publication. Neither is enabled.
+release.json includes release_version, package_version, legacy version, stage, full git_commit, build_id, UTC build_timestamp, ci_run_id and ci_run_attempt (null for local builds), architecture, Python target and builder, feature presets, lock SHA-256 and files. SHA256SUMS covers files plus the manifest to avoid self-reference. The native artifact name includes release, platform, SHA and run.attempt. Each rerun may have a different digest. Compare the trusted Actions record and outer ZIP digest separately. No release is promoted automatically. All packages are UNSIGNED. OIDC attestation would require a reviewed protected tag workflow, id-token and attestations write permissions, a supported repository plan and a verifier pinned to this repository and workflow. GitHub Releases would additionally require authorized publication. The Preview workflow supports approved prereleases. Attestations remain unavailable.
 
 ## Installation and observation
 

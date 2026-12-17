@@ -128,3 +128,23 @@ ofn-edge service validate
 保持原签名策略，要求签名时需可信公钥及有效签名索引，不能用 PIN 绕过。若 previous 已验证且需要回滚，在停机后运行 `bash install.sh rollback --dry-run`，核对后执行 `bash install.sh rollback --approve '<previous清单摘要>'`。回滚软件不会回退数据库。若退回早期版本缺少维护命令，请使用套件和 systemctl。数据恢复必须停写、保留现状、在独立目录验证备份完整性与 Schema 后再按审批恢复，不混用不同快照的 WAL。
 
 MASKED 表示屏蔽。先核对 `systemctl --user show ofn-edge.service` 和链接来源，只有确实决定解除本用户的 /dev/null 屏蔽时执行 `ofn-edge service unmask --approve ofn-edge.service`。再查询状态。CONFLICT 或 BINDING_MISMATCH 时检查 FragmentPath、DropInPaths、ExecStartPre 和 ExecStart，勿覆盖其他服务。显式维护可用 `ofn-edge service disable --approve ofn-edge.service` 和 `ofn-edge service restart --approve ofn-edge.service`。RESTART_REQUIRED 先排除长测、确认维护窗口。若已有陌生同名 CLI，保留它并选择明确实例。
+
+## 6. 可选 GNSS · Phase 8.0.1
+
+历史 preview.1 不适用。先按第 2、3 节核对对应架构套件，安装或在停机备份后按第 5 节升级。若已装 GNSS，在执行第 5 节前必须结束长测，获批后运行 `ofn-gnss service stop --approve ofn-gnss.service`，确认 inactive，并备份整个记录目录和配置。服务管理器不可用、发现覆盖配置或目录漂移时先排查。不要清空状态或删除保护标记。
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+ofn-edge --build-info
+bash install.sh gnss install --approve ofn-gnss.service
+systemctl --user daemon-reload
+ofn-gnss --build-info
+ofn-gnss self-test --level 1
+ofn-gnss self-test --level 2
+ofn-gnss self-test --level 4
+ofn-gnss devices
+```
+
+核对 development_phase、build_id、git_commit、feature_manifest.gnss_passive。两个启动身份均应 MATCH。安装只写入模板和绑定，不自动开始采集。标准目录为 ~/.config/openfieldnet/gnss.toml 和 ~/.local/state/openfieldnet-gnss，数据库 gnss.db，原始分段在 sessions/session-*。Edge 保留原 edge.db。若需自定义 GNSS 路径，在首次执行 gnss install 前将套件 configs/edge/gnss.toml 复制到尚不存在的配置路径并设置独立绝对目录与正确节点名。已绑定目录不可隐式更换。显式 --instance lab 使用 ofn-gnss-lab、gnss-lab.toml、ofn-gnss-lab.service 与对应批准名。用户管理器和终端须采用相同 XDG 设置。
+
+按[接线和权限](gnss-raspberry-pi.zh-CN.md)设置实际设备，优先 by-id，其次 by-path，最后核对实际 tty、驱动、设备特征后固定端口。只在串口空闲时执行 `ofn-gnss validate`、`ofn-gnss probe`、[实机自检](gnss-selftest.zh-CN.md)。完成后按[开机记录](gnss-auto-recording.zh-CN.md)明确批准 enable 和 start。升级后分别检查 `ofn-edge service validate`（如已部署）、`ofn-gnss service status`、`ofn-gnss status`。核对 PID、构建、连接与持久化计数。失败则保持停止，按第 5 节回滚并[检查历史](gnss-recovery.zh-CN.md)。回退到不含记录器的版本前先停用 GNSS 开机服务，保留配置和记录。

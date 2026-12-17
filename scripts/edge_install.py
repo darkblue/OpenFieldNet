@@ -60,6 +60,64 @@ def wheel_versions(files: dict) -> dict[str, str]:
     return versions
 
 
+FEATURES = (
+    "standard_install",
+    "legacy_migration",
+    "preview_distribution",
+    "gnss_passive",
+    "gnss_raw",
+    "gnss_auto_record",
+    "gnss_recovery",
+    "gnss_selftest",
+)
+
+
+def capabilities(bundle: Path, files: dict, release: str) -> dict:
+    if "DEVELOPMENT_PHASE" not in files:
+        return {}
+    phase = (bundle / "DEVELOPMENT_PHASE").read_text().strip()
+    required = {
+        "install.sh",
+        "configs/edge/gnss.toml",
+        "deployments/systemd/ofn-gnss.service",
+        *(
+            "scripts/" + x + ".py"
+            for x in (
+                "edge_layout",
+                "edge_setup",
+                "edge_normalize",
+                "gnss_pi_test",
+                "gnss_selftest",
+                "gnss_recovery_test",
+                "gnss_benchmark",
+            )
+        ),
+        *(
+            "docs/" + x + ".zh-CN.md"
+            for x in (
+                "automated-release",
+                "release-download",
+                "gnss-auto-recording",
+                "gnss-selftest",
+                "gnss-raspberry-pi",
+                "gnss-recovery",
+            )
+        ),
+    }
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", phase) or required - files.keys():
+        raise ValueError(f"Invalid development phase or missing inputs: {required - files.keys()}")
+    with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
+        entries = wheel.read(f"ofn_edge-{release}.dist-info/entry_points.txt").decode()
+        if "ofn-gnss=ofn_edge.gnss_cli:main" not in entries.replace(
+            " ", ""
+        ).splitlines() or not all(
+            f"ofn_edge/{module}.py" in wheel.namelist()
+            for module in ("gnss_cli", "gnss_store", "gnss_stream", "gnss_test", "acquisition")
+        ):
+            raise ValueError("GNSS distribution incomplete")
+    return {"development_phase": phase, "feature_manifest": dict.fromkeys(FEATURES, "INCLUDED")}
+
+
 def release_fields(bundle: Path, files: dict) -> dict:
     release = (bundle / "VERSION").read_text().strip()
     if not re.fullmatch(r"0\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)", release):
@@ -79,6 +137,7 @@ def release_fields(bundle: Path, files: dict) -> dict:
         except (zipfile.BadZipFile, KeyError) as exc:
             raise ValueError("Invalid internal wheel") from exc
     return {
+        **capabilities(bundle, files, release),
         "release_version": release,
         "package_version": release,
         "stage": release[2:],
@@ -159,6 +218,10 @@ def verify(bundle: Path) -> dict:
     ):
         raise ValueError("Invalid bundle manifest")
     files = document["files"]
+    if (document["schema"] < 3 or "DEVELOPMENT_PHASE" not in files) and (
+        "feature_manifest" in document or "development_phase" in document
+    ):
+        raise ValueError("Unsupported feature claims")
     if document["schema"] >= 2:
         if (
             not re.fullmatch(r"[0-9]+\.[0-9]+", document.get("stage", ""))

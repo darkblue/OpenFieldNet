@@ -312,3 +312,51 @@ def test_budget_and_symlink(p, tmp_path, monkeypatch):
     monkeypatch.setattr(p, "BUDGET", 1)
     with pytest.raises(ValueError, match="budget"):
         p.unpack(f, tmp_path / "budget")
+
+
+@pytest.mark.parametrize(
+    "bad", ["arch", "manifest_sha256", "sigkill", "pty_raw", "upgrade_rollback"]
+)
+def test_gnss_native_gate(p, bad):
+    publish = importlib.import_module("edge_publish")
+    evidence = dict.fromkeys(
+        ("distribution", "no_data", "nmea_ubx", "pty_raw", "sigkill", "upgrade_rollback"), "PASS"
+    )
+    evidence.update(arch="arm64", manifest_sha256="digest")
+    doc = {
+        "development_phase": "8.0.1",
+        "feature_manifest": {"gnss_raw": "INCLUDED"},
+        "build_id": "gha-1.2",
+        "git_commit": "sha",
+    }
+    trial = {"build": "gha-1.2", "commit": "sha", "gnss": evidence}
+    publish.check_gnss(doc, trial, "arm64", "digest")
+    evidence[bad] = "UNKNOWN"
+    with pytest.raises(ValueError, match="native trial"):
+        publish.check_gnss(doc, trial, "arm64", "digest")
+
+
+def test_duplicate_or_concurrently_changed_draft(p, tmp_path, monkeypatch):
+    tag = "v0.8.0-preview.2"
+    row = {
+        "tag_name": tag,
+        "draft": True,
+        "name": f"OpenFieldNet {tag} – Developer Preview",
+        "body": "original",
+        "prerelease": True,
+        "target_commitish": "abc",
+        "assets": [],
+        "id": 11,
+    }
+    monkeypatch.setattr(p, "api", lambda *_: [row, row])
+    with pytest.raises(ValueError, match="duplicate"):
+        p.lookup(tag)
+    monkeypatch.setattr(p, "ref", lambda *_: True)
+    monkeypatch.setattr(p, "lookup", lambda _: row)
+    (tmp_path / "one").write_text("data")
+    monkeypatch.setattr(p, "api", lambda *_: row | {"body": "changed"})
+    monkeypatch.setattr(p, "upload", lambda *_: pytest.fail("unexpected upload"))
+    with pytest.raises(ValueError, match="draft mismatch"):
+        p.promote(tmp_path, tag, "abc", "original", "draft")
+    with pytest.raises(ValueError, match="draft mismatch"):
+        p.promote(tmp_path, tag, "moved", "original", "draft")

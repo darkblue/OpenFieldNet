@@ -1,8 +1,17 @@
 # Changelog
+
+## Phase 8.0.1 · 0.8.0 GNSS integration candidate
+
+Combine passive NMEA/UBX recording and historical review with Preview verification. Bind Edge and GNSS state separately. Check installed commands, PTY bytes, crash recovery and rollback on native runners. Physical serial, boot and power loss require separate evidence.
+
 ## 0.8.0 · Phase 7.8.3
 
 Preview distribution adds dual-architecture validation, draft recovery and bilingual notes. No wheel, protocol, stable signing or on-device maintenance policy changes.
 
+
+## Phase 8.0 · 0.8.0 candidate on top of #24
+
+Added optional ofn-gnss passive service, UBX/NMEA wire capture, clock evidence, recoverable segments, offline GNSS Observation and board test reports. See [operator guide](docs/deployment/gnss-raspberry-pi.zh-CN.md).
 ## 0.8.0 · Phase 7.8.2
 
 Stable per-user and instance deployments, approved normalization, user service mask handling, and offline Level 0–4 evidence review. See the [operator guide](docs/deployment/edge-install-quickstart.zh-CN.md).
