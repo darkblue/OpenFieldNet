@@ -19,6 +19,10 @@ async function enter(page: Page, operator = false) {
         : process.env.OFN_VIEWER_TOKEN)!,
     );
   await ready.click();
+  // API requests below share the browser cookie, which arrives after the click.
+  await expect(
+    page.getByRole("button", { name: "Flight Review", exact: true }),
+  ).toBeVisible();
 }
 
 test("shared timeline links real video, map readout and station events", async ({

@@ -25,18 +25,18 @@ install -Dm755 uv "$HOME/.local/bin/uv"
 
 ## 2. 只下载一个文件
 
-从 [原生构建](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) 选择已审核提交、所有任务通过的运行。三台 Pi 只取 **ofn-install-0.8.0-arm64-…**。x86_64 取 amd64。不要取 ofn-edge 调试包。记录该制品外层 SHA-256 和运行 Summary 里的 Candidate index SHA-256。二者用途不同。当前未签名，仅限隔离测试。无法独立核对来源或摘要则停止。
+优先从 [GitHub Releases](https://github.com/darkblue/OpenFieldNet/releases) 选择对应架构的 ofn-install ZIP，按[下载核验指南](release-download.zh-CN.md)核对摘要。若没有所需架构的发布包，临时测试才从 [原生构建](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) 选择已审核提交、所有任务通过的运行。三台 Pi 只取 **ofn-install-*arm64*.zip**。x86_64 取 amd64。不要取 ofn-edge 调试包。记录该制品外层 SHA-256 和运行 Summary 里的 Candidate index SHA-256。二者用途不同。当前未签名，仅限隔离测试。无法独立核对来源或摘要则停止。
 
 Windows PowerShell 在下载目录执行，目录中只保留本次一个匹配包。
 
 ```powershell
-$zip = @(Get-ChildItem ofn-install-0.8.0-arm64-*.zip)
+$zip = @(Get-ChildItem ofn-install-*arm64*.zip)
 if ($zip.Count -ne 1) { throw '请选择唯一制品' }
 Get-FileHash $zip[0].FullName -Algorithm SHA256
 scp $zip[0].FullName darkblue@ofn-pi4-2.local:ofn080-arm64.zip
 ```
 
-先比对 Windows 与 Actions 外层摘要。Pi 上再次比对，通过后在新目录解压。每次进入实际解压目录再运行安装入口，Download、Downloads 或其他目录均可。含空格的下载目录需加引号，安装前缀和用户服务路径使用无空格英文路径。
+先比对 Windows 与发布清单及 Actions 外层摘要。Pi 上再次比对，通过后在新目录解压。每次进入实际解压目录再运行安装入口，Download、Downloads 或其他目录均可。含空格的下载目录需加引号，安装前缀和用户服务路径使用无空格英文路径。
 
 ```bash
 umask 077

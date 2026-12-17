@@ -1,4 +1,8 @@
 # Changelog
+## 0.8.0 · Phase 7.8.3
+
+Preview distribution adds dual-architecture validation, draft recovery and bilingual notes. No wheel, protocol, stable signing or on-device maintenance policy changes.
+
 ## 0.8.0 · Phase 7.8.2
 
 Stable per-user and instance deployments, approved normalization, user service mask handling, and offline Level 0–4 evidence review. See the [operator guide](docs/deployment/edge-install-quickstart.zh-CN.md).
