@@ -736,3 +736,21 @@ test("maintenance plans and upgrade history stay local", async ({ page }) => {
   await page.getByLabel("筛选升级历史").fill("unrelated");
   await expect(page.getByText(/testPi · ROLLED_BACK/)).toHaveCount(0);
 });
+
+test("GNSS history separates unknown time and local playback", async ({ page }) => {
+  await enter(page);
+  await page.getByRole("button", { name: "GNSS Observation", exact: true }).click();
+  const file = page.getByLabel("导入 GNSS 历史");
+  const sample = { session_id: "session-test", receiver_id: "Synthetic",
+    summary: {}, segments: [], events: [],
+    records: [0, 1].map(i => ({ topic: "GSV", sequence_number: i,
+      checksum_status: "OK", satellites: [{ constellation: "GPS", satellite: 5 }]})) };
+  for (const source_mode of ["LIVE", "RECORDED"]) {
+    await file.setInputFiles({name:"test.json",mimeType:"application/json",
+      buffer: Buffer.from(JSON.stringify({...sample,source_mode}))});
+    if (source_mode === "LIVE") await expect(page.getByText(/文件错误、空记录/)).toBeVisible();
+  }
+  await expect(page.getByLabel("选择卫星")).toContainText("GPS/5/?");
+  await page.getByRole("button", { name: "播放帧" }).click();
+  await expect(page.getByLabel("GNSS 帧")).toHaveValue("1");
+});

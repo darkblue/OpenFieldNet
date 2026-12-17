@@ -3,6 +3,12 @@
 
 Preview distribution adds dual-architecture validation, draft recovery and bilingual notes. No wheel, protocol, stable signing or on-device maintenance policy changes.
 
+/^>>>>>>> b84bd6e/d
+
+## Phase 8.0 · 0.8.0 candidate on top of #24
+
+Added optional ofn-gnss passive service, UBX/NMEA wire capture, clock evidence, recoverable segments, offline GNSS Observation and board test reports. See [operator guide](docs/deployment/gnss-raspberry-pi.zh-CN.md).
+>>>>>>> b84bd6e (Review recorded GNSS sessions, distinguish stale fixes and verify interrupted journals and deadlines)
 ## 0.8.0 · Phase 7.8.2
 
 Stable per-user and instance deployments, approved normalization, user service mask handling, and offline Level 0–4 evidence review. See the [operator guide](docs/deployment/edge-install-quickstart.zh-CN.md).

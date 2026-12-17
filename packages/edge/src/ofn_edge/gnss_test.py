@@ -155,6 +155,15 @@ def trial(seconds, kill=False, baud=115200):
             "dropped": before.get("dropped_bytes"),
             "peak_fsync_ms": before.get("peak_fsync_ms"),
             "max_read_to_sync_ms": before.get("max_read_to_sync_ms"),
+            "max_read_to_commit_ms": before.get("max_read_to_commit_ms"),
+            "deadline_1s": "NOT_RUN"
+            if kill
+            else "PASS"
+            if all(
+                before.get(k, 1001) <= 1000
+                for k in ("max_read_to_sync_ms", "max_read_to_commit_ms")
+            )
+            else "FAIL",
             "child_max_rss_kib": child_usage.ru_maxrss,
             "child_cpu_s": child_usage.ru_utime + child_usage.ru_stime,
         }
@@ -183,14 +192,21 @@ def physical(a):
     folder = cfg["root"] / "sessions" / stats["session_id"]
     memory = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
     pct = 100 * (time.process_time() - cpu) / seconds
+    ended = time.monotonic()
     with closing(sqlite3.connect(cfg["root"] / "gnss.db")) as db:
         ok = db.execute("pragma integrity_check").fetchall() == [("ok",)]
-    signals = stats["indexed"] - stats["invalid"]
+    signals = stats.get("last_frame_ns")
     passed = (
         ok
         and stats["state"] == "SEALED"
         and stats["segments"] == store.verify(folder)
         and stats["bytes_received"] == stats["bytes_durable"]
+        and stats.get("max_read_to_sync_ms", 1001) <= 1000
+        and stats.get("max_read_to_commit_ms", 1001) <= 1000
+        and signals
+        and stats["first_frame_ns"] / 1e9 - start <= 10
+        and ended - signals / 1e9 <= 10
+        and stats.get("max_frame_gap_s", 11) <= 10
         and seconds >= duration
         and memory <= (100e6 if small else 150e6)
         and pct < (20 if small else 10)
@@ -210,6 +226,11 @@ def physical(a):
                 "segments",
                 "peak_fsync_ms",
                 "peak_temperature_c",
+                "max_frame_gap_s",
+                "recovery",
+                "queue_overflows",
+                "max_read_to_sync_ms",
+                "max_read_to_commit_ms",
                 "process_write_bytes",
             )
         },
@@ -287,10 +308,37 @@ def run(a):
     ):
         with (folder / (name + "-statistics.csv")).open("w") as f:
             csv.writer(f).writerows(items.items())
+    store.save(
+        folder / "logs" / "outcome.json",
+        {
+            k: result.get(k)
+            for k in ("started_at", "finished_at", "level", "result", "reason", "signal")
+        },
+    )
+    store.save(
+        folder / "evidence" / "persistence.json",
+        {
+            k: v
+            for k, v in result.items()
+            if k
+            in (
+                "byte_identical",
+                "sent",
+                "stored",
+                "segments",
+                "integrity",
+                "bytes_received",
+                "bytes_durable",
+                "missing_bytes",
+                "max_read_to_sync_ms",
+                "max_read_to_commit_ms",
+            )
+        },
+    )
     (folder / "SHA256SUMS").write_text(
         "".join(
-            f"{store.sha(path)}  {path.name}\n"
-            for path in sorted(folder.iterdir())
+            f"{store.sha(path)}  {path.relative_to(folder)}\n"
+            for path in sorted(folder.rglob("*"))
             if path.is_file()
         )
     )

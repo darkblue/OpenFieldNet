@@ -216,7 +216,7 @@ def devices():
 
 
 @contextmanager
-def opened(receiver, baud, test=False):
+def opened(receiver, baud, test=False, binding=None):
     identity = identify(receiver["device"], test)
     if any(k in receiver and receiver[k] != identity[k] for k in ("vid", "pid", "serial", "port")):
         raise ValueError("receiver mismatch")
@@ -229,6 +229,9 @@ def opened(receiver, baud, test=False):
             or not os.isatty(fd)
         ):
             raise ValueError("device changed")
+        signature = {k: identity[k] for k in ("vid", "pid", "driver", "serial", "port")}
+        if binding is not None and binding.exists() and read(binding) != signature:
+            raise ValueError("identity changed")
         attrs = termios.tcgetattr(fd)
         speed = getattr(termios, "B" + str(baud))
         attrs[:6] = [0, 0, termios.CS8 | termios.CLOCAL | termios.CREAD, 0, speed, speed]
@@ -262,7 +265,7 @@ def capture(r, pipe, stats, stop, binding, test):
     epoch = 0
     while not stop.is_set():
         try:
-            with opened(r, r["baudrate"], test) as (fd, ident):
+            with opened(r, r["baudrate"], test, binding) as (fd, ident):
                 signature = {k: ident[k] for k in ("vid", "pid", "driver", "serial", "port")}
                 if binding.exists() and read(binding) != signature:
                     raise ValueError("identity changed")
@@ -421,8 +424,11 @@ def snapshot(root=None):
             if s.get("last_frame_ns") and s["boot_id"] == BOOT
             else None
         )
-        if s.get("connection") != "CONNECTED" or s["frame_age_s"] is None or s["frame_age_s"] > 3:
+        last = s.get("fix_observed_ns")
+        age_fix = (time.monotonic_ns() - last) / 1e9 if last and s["boot_id"] == BOOT else None
+        s["fix_age_s"] = age_fix
+        if s.get("connection") != "CONNECTED" or age_fix is None or not 0 <= age_fix <= 3:
             s["fix_valid"] = None
         return s
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return {"state": "UNKNOWN", "fresh": False}

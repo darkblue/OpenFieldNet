@@ -16,7 +16,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from .gnss_stream import Stream
+from .gnss_stream import MON, NAV, Stream
 from .storage_guard import private_directory
 
 STAMP = struct.Struct("<QQQII")  # raw offset, wall ns, monotonic ns, size, connection epoch
@@ -142,6 +142,7 @@ class Projection:
         self.last = None
         self.rows: list = []
         self.counts: Counter = Counter()
+        self.observed: set[str] = set()
         self.stats.update(
             messages={}, checksum_failures=0, invalid=0, indexed=0, last_committed_sequence=None
         )
@@ -202,9 +203,18 @@ class Projection:
             self.stats["invalid"] += bool(values.get("invalid"))
             self.counts[topic if not values.get("unknown") else "UNKNOWN"] += 1
             if status == "OK" and not values.get("invalid"):
+                if not values.get("unknown"):
+                    self.observed.add(topic)
+                if mono and "boot_id" in self.stats:
+                    prev = self.stats.setdefault("first_frame_ns", mono)
+                    self.stats["max_frame_gap_s"] = max(
+                        self.stats.get("max_frame_gap_s", 0),
+                        (mono - self.stats.get("last_frame_ns", prev)) / 1e9,
+                    )
                 self.stats["last_frame_ns"] = mono
                 if "valid" in values:
                     self.stats["fix_valid"] = values["valid"]
+                    self.stats["fix_observed_ns"] = mono
                 if values.get("valid") and "lat" in values:
                     self.stats["last_fix"] = {
                         k: row.get(k)
@@ -224,12 +234,37 @@ class Projection:
 
     def flush(self):
         self.stats["messages"] = dict(self.counts)
+        supported = [
+            "GGA",
+            "GNS",
+            "GSA",
+            "GSV",
+            "RMC",
+            "VTG",
+            "GST",
+            "GLL",
+            "ZDA",
+            *("NAV-" + v for v in NAV.values() if v != "POSECEF"),
+            *("MON-" + v for v in MON.values()),
+        ]
+        self.stats["capabilities"] = {
+            "decoder": "SUPPORTED",
+            "receiver_support": "UNKNOWN",
+            "topics": {
+                name: "OBSERVED" if name in self.observed else "NOT_OBSERVED" for name in supported
+            },
+        }
         if not self.rows:
             return
         with self.db:
             self.db.executemany(
                 "INSERT INTO frames VALUES(?,?,?,?,?,?) ON CONFLICT(session,seq) DO UPDATE SET mono=excluded.mono,topic=excluded.topic,status=excluded.status,data=excluded.data",
                 self.rows,
+            )
+        if self.rows[0][2] and "boot_id" in self.stats:
+            self.stats["max_read_to_commit_ms"] = max(
+                self.stats.get("max_read_to_commit_ms", 0),
+                (time.monotonic_ns() - self.rows[0][2]) / 1e6,
             )
         self.stats["indexed"] += len(self.rows)
         self.stats["last_committed_sequence"] = self.rows[-1][1]
@@ -299,13 +334,17 @@ def recover(root, force=False):
                         not force
                         and summary.exists()
                         and read(summary).get("state") in ("SEALED", "RECOVERED")
+                        and db.execute(
+                            "SELECT COUNT(*) FROM frames WHERE session=?", (folder.name,)
+                        ).fetchone()[0]
+                        == read(summary).get("indexed")
                     ):
                         continue
                     meta = read(folder / "session.json")
                     if meta["session_id"] != folder.name:
                         raise ValueError("session mismatch")
                     for raw in parts(folder):
-                        if not raw.with_suffix(".json").exists():
+                        if not summary.exists() and not raw.with_suffix(".json").exists():
                             save(raw.with_suffix(".json"), manifest(raw, True))
                     verify(folder)
                     stats: dict = {}
@@ -318,6 +357,7 @@ def recover(root, force=False):
                     results[folder.name] = "RECOVERED"
                     stats.update(
                         state="RECOVERED",
+                        sealed_files={f.name: sha(f) for f in folder.glob("segment-*.json")},
                         bytes_recovered=sum(x.stat().st_size for x in parts(folder)),
                     )
                     event(folder, "REINDEXED" if summary.exists() else "INTERRUPTED", **stats)
@@ -325,7 +365,7 @@ def recover(root, force=False):
                         save(summary, stats)
                     else:
                         save(folder / "recovery.json", stats)
-                except (OSError, KeyError, ValueError):
+                except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError):
                     results[folder.name] = "CORRUPTED"
     except sqlite3.Error:
         results["sqlite"] = "DEGRADED"
@@ -496,6 +536,8 @@ class Writer:
             else "PARTIAL"
         )
         s["sealed_files"] = {f.name: sha(f) for f in self.folder.glob("segment-*.json")}
+        if s["projection_drops"]:
+            s["sqlite"] = "DEGRADED"
         self.publish()
         save(self.folder / "summary.json", s)
         return s

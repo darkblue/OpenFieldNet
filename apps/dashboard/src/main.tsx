@@ -1,3 +1,4 @@
+import { GnssObservation } from "./GnssObservation";
 import {GroundMonitor} from "./GroundMonitor";
 import { FormEvent, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -174,6 +175,7 @@ function App() {
               "Station Observation",
               "Log Review",
               "Flight Review",
+              "GNSS Observation",
               "Controller Inspector",
               "Scene Registration",
             ].map((name) => (
@@ -225,6 +227,7 @@ function App() {
           setPage("Flight Review");
         }} />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
+        {page === "GNSS Observation" && <GnssObservation />}
         {snapshot && page === "Flight Review" && (
           <FlightReview initialSource={replaySource} key={replaySource ?? "default"}
             operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />

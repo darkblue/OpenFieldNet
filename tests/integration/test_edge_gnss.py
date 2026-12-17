@@ -133,7 +133,12 @@ def test_config(tmp_path, monkeypatch):
     assert tomllib.loads(CONFIG.read_text())["receiver"]["baudrate"] == 115200
     for bad in ("baudrate = 12", 'device = "/dev/null"', "read_only = false", 'protocol = "send"'):
         path = tmp_path / "invalid.toml"
-        path.write_text(CONFIG.read_text().replace("[receiver]", "[receiver]\n" + bad))
+        path.write_text(
+            "\n".join(
+                bad if line.startswith(bad.split("=")[0]) else line
+                for line in CONFIG.read_text().splitlines()
+            )
+        )
         with pytest.raises(ValueError):
             ac.load(path)
     assert ac.valid_path("/dev/serial/by-id/u-blox_000-1")
@@ -205,3 +210,51 @@ def test_pty(baud, kill):
     assert result["result"] == "PASS"
     if not kill:
         assert result["byte_identical"] and result["dropped"] == 0
+
+
+def test_stale_fix_and_host_step(tmp_path):
+    with store.exclusive(tmp_path):
+        w = writer(tmp_path)
+        for wall, mono in ((5_000_000_000, 1), (2_000_000_000, 2)):
+            w.stats["bytes_received"] += len(fixture(1))
+            w.append((wall, mono, 1, fixture(1)))
+        assert w.close()["host_clock_steps"] == 1
+        ts = time.monotonic_ns()
+        store.save(
+            tmp_path / "status.json",
+            {
+                "updated_ns": ts,
+                "boot_id": ac.BOOT,
+                "state": "RECORDING",
+                "connection": "CONNECTED",
+                "fix_observed_ns": ts - 5_000_000_000,
+                "last_frame_ns": ts,
+                "fix_valid": True,
+            },
+        )
+        s = ac.snapshot(tmp_path)
+        assert s["fresh"] and s["fix_valid"] is None
+
+
+def test_missing_index_rebuilt_but_missing_seal_rejected(tmp_path):
+    with store.exclusive(tmp_path):
+        w = writer(tmp_path)
+        push(w, fixture(0))
+        w.close()
+        with closing(store.connect(tmp_path)) as db:
+            db.execute("DELETE FROM frames")
+            db.commit()
+        assert store.recover(tmp_path)[w.folder.name] == "RECOVERED"
+        assert len(list(rows(w.folder, 10, 0))) == 2
+        store.parts(w.folder)[0].with_suffix(".json").unlink()
+        assert store.recover(tmp_path, True)[w.folder.name] == "CORRUPTED"
+
+
+def test_capabilities_need_valid_evidence(tmp_path):
+    with store.exclusive(tmp_path):
+        w = writer(tmp_path)
+        push(w, fixture(1) + b"$GPGSV,1,1,01*00\r\n")
+        caps = w.close()["capabilities"]
+        assert caps["topics"]["GGA"] == "OBSERVED"
+        assert caps["topics"]["GSV"] == "NOT_OBSERVED"
+        assert caps["receiver_support"] == "UNKNOWN"

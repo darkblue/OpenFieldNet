@@ -149,7 +149,11 @@ def describe(records):
     positions = [
         r
         for r in records
-        if r.get("valid") and r.get("lat") is not None and r.get("lon") is not None
+        if r["checksum_status"] == "OK"
+        and not r.get("invalid")
+        and r.get("valid")
+        and r.get("lat") is not None
+        and r.get("lon") is not None
     ]
     out: dict = {
         "rows": len(records),
@@ -157,6 +161,45 @@ def describe(records):
         "absolute_accuracy": "UNKNOWN",
         "checksum_failed": sum(r["checksum_status"] != "OK" for r in records),
     }
+    out["checksum_failure_ratio"] = out["checksum_failed"] / len(records) if records else None
+    constellations: dict = {}
+    last: dict = {}
+    spans: dict = {}
+    for r in records:
+        if r["checksum_status"] != "OK" or r.get("invalid"):
+            last.clear()
+            continue
+        topic = r["topic"]
+        if "valid" in r and (ts := r.get("monotonic_timestamp_ns")):
+            prev = last.get(topic)
+            if (
+                prev
+                and prev[1] is False
+                and prev[2] == r.get("connection")
+                and 0 < ts - prev[0] <= 3e9
+            ):
+                spans[topic] = spans.get(topic, 0) + (ts - prev[0]) / 1e9
+            last[topic] = (ts, r["valid"], r.get("connection"))
+        for sat in r.get("satellites", []):
+            if sat.get("satellite") is None or topic == "NAV-SBAS":
+                continue
+            name = str(sat.get("constellation") or "UNKNOWN")
+            group = constellations.setdefault(
+                name, {"listed": set(), "used": set(), "reported": False}
+            )
+            group["listed"].add(str(sat["satellite"]))
+            if "used" in sat:
+                group["reported"] = True
+                if sat["used"]:
+                    group["used"].add(str(sat["satellite"]))
+    out["constellations"] = {
+        k: {
+            "distinct_listed": len(v["listed"]),
+            "distinct_used": len(v["used"]) if v["reported"] else None,
+        }
+        for k, v in constellations.items()
+    }
+    out["observed_no_fix_seconds_by_topic"] = spans
     if positions:
         x = statistics.median(r["lon"] for r in positions)
         y = statistics.median(r["lat"] for r in positions)
@@ -218,7 +261,15 @@ def export(folder, a):
                         for _, x in zip(range(1000), events, strict=False)
                         if x.endswith("\n")
                     ],
-                    records=data,
+                    records=[
+                        {
+                            k: str(v)
+                            if k in ("host_ns", "monotonic_timestamp_ns") and v is not None
+                            else v
+                            for k, v in row.items()
+                        }
+                        for row in data
+                    ],
                     statistics=describe(data),
                     source_mode="RECORDED",
                     next_start=data[-1]["sequence_number"] + 1 if len(data) == a.limit else None,
