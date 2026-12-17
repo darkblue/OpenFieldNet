@@ -1,5 +1,9 @@
 # OpenFieldNet
 
+## Phase 8.0 · Passive GNSS
+
+Optional Linux recorder and offline GNSS Observation. [树莓派安装](docs/deployment/gnss-raspberry-pi.zh-CN.md) · [自测](docs/deployment/gnss-selftest.zh-CN.md) · [审计](docs/reviews/phase-08-review.md)
+
 ## Edge 0.8.0 · Phase 7.8.2
 
 [Install](docs/deployment/edge-install-quickstart.zh-CN.md) · [Normalize historical installations](docs/deployment/edge-legacy-migration.zh-CN.md) · [Review](docs/reviews/phase-07-8-2-review.md)
