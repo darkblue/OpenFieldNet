@@ -17,6 +17,7 @@ ofn-protocol = {workspace = true}
 
 [project.scripts]
 ofn-edge = "ofn_edge.cli:main"
+ofn-gnss = "ofn_edge.gnss_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]
