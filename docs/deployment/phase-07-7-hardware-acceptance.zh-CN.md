@@ -1,5 +1,15 @@
+# 0.8.0 标准部署
+
+[安装及维护入口](edge-install-quickstart.zh-CN.md) · [旧版迁移](edge-legacy-migration.zh-CN.md)
+
+运行 `ofn-edge bench status`、`ofn-edge bench report` 和 `ofn-edge bench export`，在验收中心复核 dashboard.json。保留本地原件，核对设备、时间和构建。
+
+---
+
+以下仅供旧版历史复核，不适用于新安装。
+
 # Phase 7.7 三节点静态台架与验收
-> [0.7.9 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
+> [0.8.0 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
 
 > 0.7.8 请先使用[统一发布索引](edge-release-management.zh-CN.md)和[本地安装更新手册](edge-update-client.zh-CN.md)。以下旧版本和制品名称只用于历史复核。不要中断进行中的实验。
 

@@ -1,5 +1,15 @@
+# 0.8.0 标准部署
+
+[安装及维护入口](edge-install-quickstart.zh-CN.md) · [旧版迁移](edge-legacy-migration.zh-CN.md)
+
+日常查询使用 `ofn-edge update status` 和 `ofn-edge update history`。维护窗口内在已核验新套件中运行 `bash install.sh upgrade --dry-run --unsigned-index "$PIN"`，核对清单再追加审批。保留原节点、功能集和路径。
+
+---
+
+以下仅供旧版历史复核，不适用于新安装。
+
 # Edge 0.7.8 本地维护
-> [0.7.9 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
+> [0.8.0 单包入口](edge-install-quickstart.zh-CN.md)。下文保留旧版路径与操作记录。不要对长测设备执行维护。
 
 统一入口为[候选和正式索引](edge-release-management.zh-CN.md)。所有历史制品链接只用于溯源。普通用户、Linux 64 位、独立 Python 3.12、OpenSSL 3。不要重刷系统或更改系统 Python。仅在设备无采集、录像、长测、数据库写入时安排维护。操作者负责核实外部采集器和其他用户进程，工具只能检查部分本机活动。
 

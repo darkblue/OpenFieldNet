@@ -186,6 +186,24 @@ def trial(root, work):
     assert len(evidence) == 5 and all(
         json.loads(file.read_text())["status"] == "NOT_RUN" for file in evidence
     )
+    if os.environ.get("GITHUB_ACTIONS"):
+        subprocess.run(
+            [
+                ".venv/bin/python",
+                "-B",
+                "-c",
+                """import json,sys,uuid
+from pathlib import Path
+from ofn_center.acceptance import project
+for file in sys.argv[1:]:
+    data=json.loads(Path(file).read_text())
+    result=project(data,"pi4-fixed",uuid.uuid4())
+    assert result["status"]=="NOT_RUN" and result["kind"]=="endurance"
+""",
+                *evidence,
+            ],
+            check=True,
+        )
     print(
         json.dumps(
             {

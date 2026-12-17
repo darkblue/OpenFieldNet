@@ -26,10 +26,14 @@ def reasons(report, model):
         status = item["status"]
         if status == "PASS":
             continue
-        if status == "NOT_APPLICABLE":
-            code, action = "OUT_OF_SCOPE", "select the applicable level"
-        elif name == "peripheral" and not report.get("peripherals_start") and status == "NOT_RUN":
+        if (
+            name == "peripheral"
+            and report.get("level", 0) >= 2
+            and not report.get("peripherals_start")
+        ):
             code, action = "NOT_CONFIGURED", "review configured peripherals"
+        elif status == "NOT_APPLICABLE":
+            code, action = "OUT_OF_SCOPE", "select the applicable level"
         elif report.get("mode") in ("NON_REFERENCE", "CLOUD_SMOKE"):
             code, action = (
                 ("NON_REFERENCE" if model else "CLOUD_OR_UNKNOWN"),
@@ -68,7 +72,8 @@ def review(a, base, marker, p):
                 "approve interrupted run ID",
             )
             require(not (d / "acknowledged.json").exists(), "already acknowledged")
-            marker.rename(d / "acknowledged.json")
+            layout.atomic(d / "acknowledged.json", json.loads(marker.read_text()))
+            marker.unlink()
     if (d / "result.json").exists():
         record = json.loads((d / "result.json").read_text())
     else:
@@ -79,16 +84,19 @@ def review(a, base, marker, p):
         }
     if a.verb == "export":
         require("digests" in record, "no completed report")
+        for name in FILES[:-1]:
+            require(installer.digest_file(d / name) == record["digests"][name], "report changed")
         with zipfile.ZipFile(d / "evidence.zip", "x", zipfile.ZIP_DEFLATED) as z:
             for name in FILES:
-                if name != "result.json":
-                    require(
-                        installer.digest_file(d / name) == record["digests"][name], "report changed"
-                    )
                 z.write(d / name, name)
         record["archive"] = str(d / "evidence.zip")
     elif a.verb == "report":
-        require((d / "dashboard.json").is_file(), "missing import evidence")
+        require(
+            (d / "dashboard.json").is_file()
+            and installer.digest_file(d / "dashboard.json")
+            == record.get("digests", {}).get("dashboard.json"),
+            "missing or altered import evidence",
+        )
         record["dashboard"] = str(d / "dashboard.json")
     elif a.verb not in ("status", "ack-interruption"):
         raise ValueError("choose status, report, export or ack-interruption")
@@ -207,7 +215,7 @@ def run(a, p, c):
             "digests": {name: installer.digest_file(d / name) for name in FILES[:-1]},
         }
         layout.atomic(d / "result.json", meta)
-        if a.level == 4 and json.loads(marker.read_text())["id"] == run_id:
+        if a.level == 4 and json.loads(marker.read_text()) == {"id": run_id, "directory": str(d)}:
             marker.unlink()
         print(json.dumps(meta))
         return result.returncode or imported.returncode

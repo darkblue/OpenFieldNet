@@ -200,3 +200,80 @@ def test_conversion(kit, tmp_path):
     )
     with pytest.raises(ValueError):
         worker.converted(c, tmp_path / "new", [tmp_path])
+
+
+def test_non_reference_and_peripheral_reason(kit):
+    field = importlib.import_module("edge_field")
+    board = {
+        "model": "Raspberry Pi 4 Model B Rev 1.2",
+        "architecture": "aarch64",
+        "pi_image": True,
+        "os_release": {"ID": "debian"},
+        "memory_bytes_visible": 4000000000,
+    }
+    assert not field.bench.reference_check(board, "4B")[0]
+    results = field.reasons(
+        {
+            "level": 2,
+            "mode": "NON_REFERENCE",
+            "acceptance": {
+                "environment": {"status": "NOT_RUN"},
+                "peripheral": {"status": "NOT_APPLICABLE"},
+            },
+        },
+        "4B",
+    )
+    assert results["environment"]["reason_code"] == "NON_REFERENCE"
+    assert results["peripheral"]["reason_code"] == "NOT_CONFIGURED"
+
+
+def test_approval_binds_key_and_database(kit, tmp_path, monkeypatch):
+    worker = importlib.import_module("edge_normalize")
+    src = tmp_path / "independent"
+    src.mkdir()
+    c = tmp_path / "source.toml"
+    c.write_text('version=1\n[node]\nid="pi4-fixed"\n[storage]\ndirectory="data"')
+    (src / "update.toml").write_text("[update]\nrequire_signature=true\n")
+    (src / "publisher.pem").write_text("public-key-A")
+    monkeypatch.setattr(
+        kit,
+        "legacy",
+        lambda *args: {
+            "current": {"state": "VERIFIED"},
+            "protected": False,
+            "schema": "NOT_INITIALIZED",
+            "units": [],
+            "database": str(tmp_path / "data/edge.db"),
+        },
+    )
+    first = worker.details(kit, src, c)
+    (src / "publisher.pem").write_text("public-key-B")
+    assert worker.digest(first) != worker.digest(worker.details(kit, src, c))
+    (src / "publisher.pem").unlink()
+    (src / "publisher.pem").symlink_to(c)
+    with pytest.raises(ValueError, match="unsafe"):
+        worker.details(kit, src, c)
+
+
+def test_bench_export_allowlist(kit, tmp_path):
+    import zipfile
+
+    field = importlib.import_module("edge_field")
+    d = tmp_path / ("20260101T000000Z-" + "a" * 32)
+    d.mkdir()
+    (d / "unrelated-token").write_text("excluded")
+    for name in field.FILES[:-1]:
+        (d / name).write_text("sample")
+    (d / "result.json").write_text(
+        json.dumps({"digests": {k: kit.installer.digest_file(d / k) for k in field.FILES[:-1]}})
+    )
+    args = SimpleNamespace(verb="export", run_id=d.name)
+    field.review(args, tmp_path, tmp_path / "marker", tmp_path)
+    with zipfile.ZipFile(d / "evidence.zip") as z:
+        assert set(z.namelist()) == set(field.FILES)
+    with pytest.raises(FileExistsError):
+        field.review(args, tmp_path, tmp_path / "marker", tmp_path)
+    (d / "dashboard.json").write_text("changed")
+    args.verb = "report"
+    with pytest.raises(ValueError, match="altered"):
+        field.review(args, tmp_path, tmp_path / "marker", tmp_path)

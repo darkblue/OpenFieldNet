@@ -91,6 +91,7 @@ def units(prefix):
         f
         for f in (layout.unit_dir()).glob("*.service")
         if f.is_file()
+        and not f.is_symlink()
         and f.stat().st_size < 65536
         and str(prefix) + "/" in f.read_text(errors="replace").replace("%h", str(Path.home()))
     ]
