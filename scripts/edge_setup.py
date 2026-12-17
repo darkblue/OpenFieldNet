@@ -344,6 +344,7 @@ def parser():
             "status",
             "verify",
             "inspect-legacy",
+            "gnss",
             "migrate-legacy",
             "rollback",
             "repair",
@@ -539,6 +540,20 @@ def perform(a, interactive):
                     result["last_smoke"] = last
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
+    if op == "gnss":
+        require(
+            a.verb == "install" and not preview and a.approve == "ofn-gnss.service",
+            "use gnss install --approve ofn-gnss.service",
+        )
+        with layout.lock(p / ".install.lock"):
+            require(
+                not update.protected(p, allow_runtime=True)
+                and installer.describe(p, "current")["state"] == "VERIFIED",
+                "protected or unverified installation",
+            )
+            return subprocess.call(
+                [p / "current/bin/ofn-gnss", "service", "install", "--approve", a.approve, "--json"]
+            )
     if op == "bench":
         import edge_field
 

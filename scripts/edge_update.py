@@ -80,6 +80,7 @@ def protected(prefix, allow_runtime=False):
         names = {os.path.basename(x) for x in args[:3]}
         if names & {
             b"edge_pi_bench.py",
+            b"ofn-gnss",
             b"ground_recorder.py",
             b"ffmpeg",
             b"gst-launch-1.0",
