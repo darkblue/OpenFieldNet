@@ -40,7 +40,10 @@ jobs:
           sha=$(git rev-parse HEAD)
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             sha=$(git rev-parse origin/main)
-            TAG="v$(git show "$sha:VERSION")-preview.2"
+            base="v$(git show "$sha:VERSION")-preview."
+            previous=$(git tag --list "${base}*" --sort=-version:refname | grep -E '^v[0-9.]+-preview\.[1-9][0-9]{0,8}$' | sed -n '1p' || true)
+            n=${previous##*.}
+            TAG="${base}$((${n:-0}+1))"
           fi
           python3 scripts/preview_release.py --commit "$sha" --tag "$TAG" --run-id "$RUN_ID" --mode dry-run
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

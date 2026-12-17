@@ -1,5 +1,13 @@
 # OpenFieldNet
 
+## 下载 OpenFieldNet Edge
+
+[全部发布版本](https://github.com/darkblue/OpenFieldNet/releases) · [开发预览](https://github.com/darkblue/OpenFieldNet/releases?q=preview) · [最新正式版（发布后可用）](https://github.com/darkblue/OpenFieldNet/releases/latest)
+
+只需一个对应架构的 **ofn-install** ZIP。[树莓派 ARM64](docs/deployment/release-download.zh-CN.md#arm64) · [Linux AMD64](docs/deployment/release-download.zh-CN.md#amd64) · [源代码](docs/deployment/release-download.zh-CN.md#source) · [历史恢复和回滚](docs/deployment/edge-update-recovery.zh-CN.md)
+
+预览版未经正式签名，仅供测试。尚无正式版时 Latest 可能返回 404。[临时 CI 制品](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) · [维护者发布手册](docs/deployment/automated-release.zh-CN.md)
+
 ## Edge 0.7.9 · Phase 7.8.1
 
 [单包安装、迁移与验收](docs/deployment/edge-install-quickstart.zh-CN.md) · [维护报告](docs/reviews/phase-07-8-1-review.md)

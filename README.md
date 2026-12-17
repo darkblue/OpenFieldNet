@@ -1,5 +1,13 @@
 # OpenFieldNet
 
+## Download OpenFieldNet Edge
+
+[All releases and previews](https://github.com/darkblue/OpenFieldNet/releases) · [Preview downloads](https://github.com/darkblue/OpenFieldNet/releases?q=preview) · [Latest stable, when available](https://github.com/darkblue/OpenFieldNet/releases/latest)
+
+Choose one **ofn-install** ZIP. [Raspberry Pi ARM64](docs/deployment/release-download.zh-CN.md#arm64) · [Linux AMD64](docs/deployment/release-download.zh-CN.md#amd64) · [Source archives](docs/deployment/release-download.zh-CN.md#source) · [History and rollback](docs/deployment/edge-update-recovery.zh-CN.md)
+
+Previews are unsigned test builds. Check the architecture and independent digest before installation. A missing Latest link means no stable release is available. [Temporary CI builds](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml) · [Publisher guide](docs/deployment/automated-release.zh-CN.md)
+
 ## Edge 0.8.0 · Phase 7.8.2
 
 [Install](docs/deployment/edge-install-quickstart.zh-CN.md) · [Normalize historical installations](docs/deployment/edge-legacy-migration.zh-CN.md) · [Review](docs/reviews/phase-07-8-2-review.md)

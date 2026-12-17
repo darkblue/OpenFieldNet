@@ -1,0 +1,7 @@
+# 0023 · Promote verified native kits through GitHub prereleases
+
+Keep Development artifacts temporary, Preview public only on explicit publication or a maintainer preview tag, and Stable behind its existing protected environment and offline Ed25519 approval. VERSION describes the base software. The deployment ZIP remains byte-identical to the original CI artifact so its launcher, pinned candidate catalogue and payload retain the original trust relationship. Never change the internal tag to a preview tag. The separate release manifest identifies the preview and both architectures.
+
+Validate the exact main build with read permissions, pin the run and manifest between jobs, recheck both with the publisher, then stage and reconcile the draft. The publisher reads bounded ZIPs as data only. It never executes candidate scripts. Do not sign, move tags, replace assets or guess an unknown publication timestamp. GitHub supplies the final published_at field. Manual publication outside the workflow requires the same review by the maintainer.
+
+The PR check exercises the read path with real artifacts. Test the write path against a fake draft service including an interruption, an inconsistent draft and a repeat after publication. Keep actual release writes out of PR tests. Protect workflow changes, main and preview tags with repository rules. A workflow cannot defend against administrators editing the policy itself.

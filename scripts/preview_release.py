@@ -290,7 +290,8 @@ Candidate index SHA-256 / 候选索引摘要 `{pin}`
         "run_attempt": run["run_attempt"],
         "build_id": doc["build_id"],
         "built_at": doc["created"],
-        "prepared_at": run["updated_at"],
+        "native_run_updated_at": run["updated_at"],
+        "published_at": None,
         "publication_time_source": f"https://api.github.com/{API}releases/tags/{tag}#published_at",
         "architectures": list(ARCHES),
         "signature": "UNSIGNED",
@@ -406,9 +407,18 @@ def promote(out, tag, sha, notes, mode):
         if not ref(tag, sha):
             api("git/refs", {"ref": "refs/tags/" + tag, "sha": sha}, "POST")
         require(ref(tag, sha), "tag unavailable")
+        latest = api(route)
+        consistent(latest)
+        check_assets(out, latest, True)
         release = api(route, {"draft": False, "prerelease": True, "make_latest": "false"}, "PATCH")
         require(not release["draft"] and release["prerelease"], "unexpected release state")
     print(release["html_url"])
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
+            print(
+                f"Release {tag} · published_at = {release.get('published_at') or 'DRAFT'}", file=f
+            )
+            print(f"\n[Release]({release['html_url']})", file=f)
 
 
 def main():
@@ -441,7 +451,26 @@ def main():
         doc = collect(work, out, run, args.tag, v, lock)
         changes = git("show", sha + ":CHANGELOG.md").split("## ")[1][:1200]
         phase = re.search(r"Phase [0-9.]+", changes.splitlines()[0])
-        history = git("log", "-8", "--format=- %h %s", sha)
+        previous = git(
+            "tag", "--merged", sha, "--sort=-version:refname", "--list", f"v{v}-preview.*"
+        )
+        prior = next(
+            (
+                t
+                for t in previous.splitlines()
+                if re.fullmatch(r"v[0-9.]+-preview\.[1-9][0-9]{0,8}", t)
+                and int(t.rsplit(".", 1)[1]) < int(args.tag.rsplit(".", 1)[1])
+            ),
+            None,
+        )
+        if prior:
+            changes_since = git("log", "-24", "--format=- %h %s", prior + ".." + sha)
+            history = f"Since / 相对 {prior}\n\n" + (
+                changes_since or "Same source commit / 源码提交相同"
+            )
+        else:
+            history = git("log", "-12", "--format=- %h %s", sha)
+        history = history.replace("@", "＠")
         notes = describe(
             out, doc, run, args.tag, changes + "\n\n" + history, phase[0] if phase else "UNKNOWN"
         )
@@ -450,6 +479,13 @@ def main():
                 digest_file(out / "release-manifest.json") == os.environ["EXPECTED_MANIFEST"],
                 "build changed since validation",
             )
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+                print(
+                    f"## {args.tag} · {args.mode} · UNSIGNED\n\nCommit {sha} · {doc['build_id']} · Hardware NOT_RUN\n\n```",
+                    file=summary,
+                )
+                print((out / "SHA256SUMS").read_text() + "```", file=summary)
         promote(out, args.tag, sha, notes, args.mode)
         if args.mode == "dry-run" and os.environ.get("GITHUB_OUTPUT"):
             with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
