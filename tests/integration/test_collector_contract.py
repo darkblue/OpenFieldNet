@@ -10,7 +10,7 @@ from ofn_edge import acquisition
 from ofn_edge import gnss_store as store
 from ofn_edge.crsf_cli import CRSF
 from ofn_edge.crsf_test import sample as crsf_sample
-from ofn_edge.gnss_test import fixture, trial
+from ofn_edge.gnss_test import fixture, replayed_frames, trial
 from ofn_mavlink.journal import MAVLINK
 from ofn_mavlink.journal_test import sample as mavlink_sample
 
@@ -57,6 +57,15 @@ def test_crsf_offline_pty_contract(kill):
 
 def test_raw_survives_sqlite_contention_and_rebuild(tmp_path, collector, settings):
     fmt = collector.format
+    # An interrupted raw write may have a valid prefix and an unstamped tail.
+    # The tail remains available but cannot extend a prior connection generation.
+    wire = collector.frame(7)
+    interrupted = tmp_path / "interrupted.raw"
+    interrupted.write_bytes(wire)
+    interrupted.with_suffix(".idx").write_bytes(store.STAMP.pack(0, 1, 1, 5, 1))
+    assert replayed_frames([interrupted], fmt) == sum(
+        len(list(fmt.decoder().feed(fragment, 0, True))) for fragment in (wire[:5], wire[5:])
+    )
     root = tmp_path / "recorder"
     identity = {
         "node_id": "lab",
@@ -74,6 +83,9 @@ def test_raw_survives_sqlite_contention_and_rebuild(tmp_path, collector, setting
         assert result["sqlite"] == "DEGRADED"
         assert store.parts(writer.folder, fmt)[0].read_bytes() == raw
         assert store.verify(writer.folder, fmt) == 1
+        assert replayed_frames(store.parts(writer.folder, fmt), fmt) == len(
+            list(fmt.decoder().feed(raw, 0, True))
+        )
         expected = len(list(fmt.decoder().feed(raw, 0, True)))
         for _ in range(2):
             assert store.recover(root, True, fmt)[writer.folder.name] == "RECOVERED"
@@ -120,13 +132,27 @@ def test_parallel_sigkill_software_loss_target(monkeypatch):
         jobs = {
             entry.format.name: (
                 entry,
-                workers.submit(trial, 6, True, entry.baud, fmt=entry.format, sample=entry.frame),
+                workers.submit(trial, 6.5, True, entry.baud, fmt=entry.format, sample=entry.frame),
             )
             for entry in COLLECTORS
         }
         for entry, handle in jobs.values():
             result = handle.result()
             bytes_per_second = entry.baud // 10
-            assert result["sent"] > 5 * bytes_per_second and result["stored"] > 0
-            assert result["missing_bytes"] <= 5 * bytes_per_second, result
-            assert result["result"] == "PASS" and result["signal"] == "SIGKILL", result
+            evidence = {
+                key: result[key]
+                for key in (
+                    "sent",
+                    "stored",
+                    "raw_prefix",
+                    "frames",
+                    "expected_frames",
+                    "sqlite_integrity",
+                    "recovery_state",
+                    "dropped",
+                    "missing_bytes",
+                )
+            }
+            assert result["sent"] > 5 * bytes_per_second and result["stored"] > 0, evidence
+            assert result["missing_bytes"] <= 5 * bytes_per_second, evidence
+            assert result["result"] == "PASS" and result["signal"] == "SIGKILL", evidence
