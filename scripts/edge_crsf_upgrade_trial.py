@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from edge_install import digest_file
+from edge_install import digest_file, verify
 
 
 def trial(previous, candidate, root):
@@ -25,6 +25,7 @@ def trial(previous, candidate, root):
     def install(bundle):
         run(
             sys.executable,
+            "-B",
             candidate / "scripts/edge_install.py",
             "--prefix",
             prefix,
@@ -74,6 +75,7 @@ def trial(previous, candidate, root):
     before = identity()
     run(
         sys.executable,
+        "-B",
         candidate / "scripts/edge_install.py",
         "--prefix",
         prefix,
@@ -86,6 +88,9 @@ def trial(previous, candidate, root):
     assert identity() == before
     install(candidate)
     assert run(recorder("crsf"), "--version").strip() == "0.8.1" and identity() == before
+    # The candidate is reused for distribution. Do not leave bytecode or other test files in it.
+    verify(previous)
+    verify(candidate)
     print(
         json.dumps(
             {
