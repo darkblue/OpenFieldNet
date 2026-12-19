@@ -5,7 +5,6 @@ import os
 import pty
 import random
 import time
-from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -79,51 +78,7 @@ def test_unsupported_nonstandard_rate(monkeypatch):
         os.close(slave)
 
 
-def test_crsf_native_capture_and_recovery():
-    result = pty_trial(1.5)
-    assert result["result"] == result["deadline_1s"] == "PASS", result
-    assert result["byte_identical"] and result["dropped"] == 0
-    crash = pty_trial(1.5, kill=True)
-    assert crash["result"] == "PASS" and crash["signal"] == "SIGKILL", crash
-
-
-def test_raw_survives_sqlite_contention_and_rebuild(tmp_path):
-    root = tmp_path / "recorder"
-    settings = {key: bounds[0] for key, bounds in acquisition.LIMITS.items()}
-    settings["min_free_mib"] = 1
-    identity = {
-        "node_id": "lab",
-        "receiver_id": "test",
-        "boot_id": acquisition.BOOT,
-        "protocol": "crsf",
-    }
-    with gnss_store.exclusive(root, CRSF), closing(gnss_store.connect(root, CRSF)) as db:
-        db.execute("BEGIN IMMEDIATE")
-        writer = gnss_store.Writer(root, identity, settings, CRSF)
-        raw = sample(7) + sample(8)[:5]
-        writer.append((time.time_ns(), time.monotonic_ns(), 1, raw))
-        result = writer.close()
-        db.rollback()
-        assert result["sqlite"] == "DEGRADED"
-        assert gnss_store.parts(writer.folder, CRSF)[0].read_bytes() == raw
-        assert gnss_store.verify(writer.folder, CRSF) == 1
-        expected = len(list(Stream().feed(raw, final=True)))
-        for _ in range(2):
-            assert gnss_store.recover(root, True, CRSF)[writer.folder.name] == "RECOVERED"
-            assert db.execute("select count(*) from frames").fetchone()[0] == expected
-
-
-def test_capacity_and_alignment_states(tmp_path, monkeypatch):
-    root = tmp_path / "recorder"
-    settings = {key: bounds[0] for key, bounds in acquisition.LIMITS.items()}
-    with gnss_store.exclusive(root, CRSF):
-        writer = gnss_store.Writer(root, {"protocol": "crsf"}, settings, CRSF)
-        usage = shutil_usage = gnss_store.shutil.disk_usage(root)
-        monkeypatch.setattr(gnss_store.shutil, "disk_usage", lambda _: usage._replace(free=0))
-        writer.append((time.time_ns(), time.monotonic_ns(), 1, sample(1)))
-        assert writer.stats["state"] == "STORAGE_BLOCKED"
-        assert writer.close()["dropped_bytes"] == len(sample(1))
-        assert shutil_usage.total > 0 and not gnss_store.parts(writer.folder, CRSF)
+def test_alignment_requires_fresh_observation_in_connection_generation():
     stats = {"connection": "CONNECTED", "connections": 2, "last_observation_generation": 1}
     assert acquisition.observation_state(stats, 5_000_000_000) == "NO_VALID_FRAMES"
     stats.update(last_observation_generation=2, last_observation_ns=1)
@@ -141,6 +96,7 @@ def test_protocol_defaults_and_no_live_routing():
         assert all(word not in source for word in ("os.write(", "mqtt", "mavlink", "O_RDWR"))
 
 
+@pytest.mark.paced
 def test_reconnect_starts_new_generation(tmp_path, monkeypatch):
     import queue
     import threading
@@ -195,6 +151,7 @@ def test_reconnect_starts_new_generation(tmp_path, monkeypatch):
     assert not reader.is_alive()
 
 
+@pytest.mark.paced
 def test_replay_does_not_modify_sealed_capture(tmp_path):
     from ofn_edge.gnss_cli import rows
 

@@ -1,0 +1,67 @@
+name: Fast push CI
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+    inputs:
+      cold_cache:
+        description: Run without restoring or saving the uv dependency cache
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: fast-push-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref_name != 'main' }}
+jobs:
+  fast:
+    name: Fast Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Leave an exact open PR head to the PR workflow
+        id: routing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          run=true
+          if [[ "$EVENT" == push && "$BRANCH" != "$DEFAULT_BRANCH" ]]; then
+            if pull_requests=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$OWNER:$BRANCH"); then
+              if jq -e --arg sha "$CURRENT_SHA" --arg repo "$REPO" \
+                'any(.[]; .head.sha == $sha and .head.repo.full_name == $repo and .base.repo.full_name == $repo)' \
+                <<<"$pull_requests" >/dev/null; then
+                echo "The PR workflow owns this revision."
+                run=false
+              fi
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        if: steps.routing.outputs.run == 'true'
+      - uses: actions/setup-python@v6
+        if: steps.routing.outputs.run == 'true'
+        with: {python-version: '3.12'}
+      - uses: astral-sh/setup-uv@v7
+        if: steps.routing.outputs.run == 'true'
+        with:
+          version: '0.13.9'
+          enable-cache: ${{ !inputs.cold_cache }}
+          cache-dependency-glob: uv.lock
+      - name: Install locked Python dependencies
+        if: steps.routing.outputs.run == 'true'
+        run: uv sync --locked --all-packages
+      - name: Run fast Python regression once
+        if: steps.routing.outputs.run == 'true'
+        run: make test-fast PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/fast.xml --durations=15"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.routing.outputs.run == 'true' }}
+        with:
+          name: fast-python-junit
+          path: ${{ runner.temp }}/fast.xml

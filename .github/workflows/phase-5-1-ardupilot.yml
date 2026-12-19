@@ -1,25 +1,7 @@
 name: Phase 5.1 ArduCopter SITL
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/phase-5-1-ardupilot.yml'
-      - 'compose.ardupilot.yaml'
-      - 'deployments/ardupilot.Dockerfile'
-      - 'packages/mavlink/**'
-      - 'packages/edge/**'
-      - 'apps/center_api/**'
-      - 'scripts/check_sitl_stations.py'
-      - 'scripts/check_dynamic_stations.py'
-      - 'scripts/station_lab.py'
-      - 'packages/transport/**'
-      - 'configs/mosquitto-ardu.*'
-      - 'scripts/check_flight_logs.py'
-      - 'scripts/check_scene_registration.py'
-      - 'deployments/migrations/**'
-      - 'apps/dashboard/**'
-      - 'compose.review.yaml'
-      - 'configs/scenes/**'
+  workflow_call:
 permissions: {contents: read}
 jobs:
   arducopter:
@@ -30,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - name: Prepare pinned ArduCopter SITL executable
         run: |
           sudo apt-get update -qq
@@ -91,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v5
-        with: {node-version: '22'}
+        with: {node-version: '22', cache: npm, cache-dependency-path: apps/dashboard/package-lock.json}
       - run: make ardupilot
       - run: python3 scripts/check_sitl_compose.py --source arducopter
       - shell: bash
@@ -118,10 +100,10 @@ jobs:
         run: |
           docker compose -f compose.yaml -f compose.ardupilot.yaml -f compose.review.yaml --profile ardupilot build api
           docker compose -f compose.yaml -f compose.ardupilot.yaml -f compose.review.yaml --profile ardupilot up -d --no-build --wait --wait-timeout 90 api web
+      - uses: ./.github/actions/chromium
       - name: Verify offline analysis in Chromium
         working-directory: apps/dashboard
         run: |
-          npx playwright install --with-deps chromium
           npx playwright test --config playwright.review.config.ts
       - uses: actions/upload-artifact@v6
         if: always()

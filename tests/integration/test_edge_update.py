@@ -217,9 +217,14 @@ def test_failed_activation_is_bounded(api, tmp_path, monkeypatch, fault):
     assert stages.count("ROLLING_BACK") == 1 and (root / "current").resolve() == old
 
 
-@pytest.mark.parametrize("problem", ["approval", "downgrade", "python", "cache"])
+@pytest.mark.parametrize("problem", ["approval", "downgrade", "python", "cache", "disk"])
 def test_update_policy(api, tmp_path, monkeypatch, capsys, problem):
     u, _c = api
+    monkeypatch.setattr(
+        u.shutil,
+        "disk_usage",
+        lambda _: type("Disk", (), {"free": 0 if problem == "disk" else 2**30})(),
+    )
     entry = {"version": "0.7.8", "build_id": "test", "commit": "a" * 40, "tag": "v0.7.8"}
     asset = {"file": "example.zip", "manifest_sha256": "b" * 64, "bytes": 3, "sha256": "c" * 64}
     monkeypatch.setattr(u, "catalogue", lambda *_: (entry, asset, "VERIFIED"))
@@ -253,5 +258,6 @@ def test_update_policy(api, tmp_path, monkeypatch, capsys, problem):
         "downgrade": "downgrade denied",
         "python": "incompatible",
         "cache": "cache full",
+        "disk": "insufficient extraction space",
     }
     assert reason[problem] in final["reason"]

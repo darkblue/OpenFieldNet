@@ -38,6 +38,7 @@ def test_mavlink_v1_v2_unknown_crc_and_source():
     assert len(stream.buf) == 0
 
 
+@pytest.mark.paced
 def test_three_protocols_capture_offline_and_mavlink_crash():
     results = combined(1)
     assert all(r["result"] == "PASS" and r["byte_identical"] for r in results.values()), results
@@ -46,6 +47,7 @@ def test_three_protocols_capture_offline_and_mavlink_crash():
     assert ac.load(Path("configs/edge/mavlink.toml"), "mavlink")["receiver"]["enabled"] is False
 
 
+@pytest.mark.paced
 def test_compact_gnss_rebuild_and_lossless_pack(tmp_path):
     from ofn_edge.gnss_store import exclusive, recover
 

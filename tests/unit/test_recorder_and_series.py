@@ -10,6 +10,7 @@ import pytest
 from ofn_edge import capture, recorder
 
 
+@pytest.mark.paced
 def test_blocked_clock_rotates_without_blocking(monkeypatch, tmp_path):
     root = tmp_path / "session"
     recorder.create(root, uuid4(), "fixture")
@@ -35,6 +36,7 @@ def test_blocked_clock_rotates_without_blocking(monkeypatch, tmp_path):
     assert json.loads((root / "status.json").read_bytes())["clock"] is None
 
 
+@pytest.mark.paced
 def test_recorder_overruns_and_read_errors(monkeypatch, tmp_path):
     root = tmp_path / "session"
     recorder.create(root, uuid4(), "fixture")
@@ -197,6 +199,7 @@ def test_segmented_recordings_and_desktop_identity(tmp_path):
     assert media.MediaMTX("localhost", "").metadata().stream_id == "synthetic"
 
 
+@pytest.mark.paced
 def test_capture_receipt_and_clock_lineage(tmp_path, monkeypatch):
     import runpy
 

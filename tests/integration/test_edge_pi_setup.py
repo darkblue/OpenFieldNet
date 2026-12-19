@@ -176,6 +176,9 @@ def test_uv_only(tmp_path):
 
 
 def test_unit_and_protected(kit, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        kit.update.shutil, "disk_usage", lambda _: type("Disk", (), {"free": 2**30})()
+    )
     unit = tmp_path / ".config/systemd/user/ofn.service"
     unit.parent.mkdir(parents=True)
     c = config(tmp_path)

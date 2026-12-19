@@ -1,10 +1,7 @@
 name: Phase 05 QGroundControl RTSP
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/phase-05-qgc-video.yml"
-      - "scripts/check_qgc_rtsp.py"
+  workflow_call:
 permissions: {contents: read}
 jobs:
   qgc-video:
@@ -13,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v5
-        with: {node-version: '22'}
+        with: {node-version: '22', cache: npm, cache-dependency-path: apps/dashboard/package-lock.json}
       - run: make media
       - run: python3 scripts/check_media_rtsp.py
       - name: Prepare a pinned QGroundControl release
