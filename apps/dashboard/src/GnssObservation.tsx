@@ -26,6 +26,7 @@ type Frame = {
 };
 type Run = {
   source_mode: string;
+  protocol?: string;
   session_id: string;
   receiver_id: string;
   node_id: string;
@@ -424,7 +425,7 @@ export function GnssObservation() {
     [error, fail] = useState("");
   return (
     <section className="ground-review">
-      <h2>GNSS Observation · RECORDED</h2>
+      <h2>GNSS Observation</h2>
       <p>
         仅本地历史 · 实时状态 UNKNOWN · 选择 ofn-gnss export 的 JSON 文件，最多
         4 份，每份 16 MiB。按会话比较，不自动同步。
@@ -443,7 +444,8 @@ export function GnssObservation() {
               if (f.size > 16 * 1024 ** 2) throw Error();
               const r: Run = JSON.parse(await f.text());
               if (
-                r.source_mode !== "RECORDED" ||
+                !["RECORDED", "SYNTHETIC"].includes(r.source_mode) ||
+                (r.protocol != null && r.protocol !== "gnss") ||
                 typeof r.session_id !== "string" ||
                 !r.summary ||
                 !Array.isArray(r.segments) ||
@@ -490,7 +492,8 @@ export function GnssObservation() {
           <button onClick={() => select(i)}>
             {display(r.receiver_id)} · {r.session_id}
           </button>{" "}
-          {r.records.length} 帧 · 有效位置 {r.records.filter(position).length} ·
+          {r.source_mode} · {r.records.length} 帧 · 有效位置{" "}
+          {r.records.filter(position).length} ·
           <br />
           统计 · 相对重复性 {display(r.statistics)}
           <br />

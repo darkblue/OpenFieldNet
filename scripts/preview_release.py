@@ -16,7 +16,7 @@ from pathlib import Path
 
 from edge_channel import BUDGET, MAX, REPO, WORKFLOW, require, version
 from edge_install import digest_file, verify
-from edge_publish import check_crsf, check_gnss
+from edge_publish import check_crsf, check_gnss, check_mavlink
 
 ARCHES = {"arm64": "aarch64", "amd64": "x86_64"}
 API = f"repos/{REPO}/"
@@ -232,6 +232,7 @@ def collect(work, out, run, tag, v, lock):
         if "development_phase" in d:
             check_gnss(d, trial, arch, row["manifest_sha256"])
             check_crsf(d, trial, arch, row["manifest_sha256"])
+            check_mavlink(d, trial, arch, row["manifest_sha256"])
         for key in ("development_phase", "feature_manifest"):
             value = d.get(key, "UNKNOWN")
             require(doc.setdefault(key, value) == value, "inconsistent native capabilities")
@@ -272,10 +273,15 @@ def describe(out, doc, run, tag, changes, phase):
         if isinstance(features, dict) and features.get("crsf_passive") == "INCLUDED"
         else "UNKNOWN"
     )
+    mavlink = (
+        "INCLUDED"
+        if isinstance(features, dict) and features.get("mavlink_passive") == "INCLUDED"
+        else "UNKNOWN"
+    )
     notes = f"""# OpenFieldNet {tag} · Developer Preview / 开发预览
 Base / 基础版本 {doc["version"]} · {phase} · {doc["build_id"]}
 Technical stage {doc["version"][2:]} · Built {doc["created"]} · GNSS {("INCLUDED · NMEA/UBX, PTY raw, SIGKILL, upgrade/rollback PASS" if doc.get("feature_manifest", "UNKNOWN") != "UNKNOWN" else "UNKNOWN")} · Physical serial and power loss NOT_RUN
-CRSF {crsf}
+CRSF {crsf} · standalone MAVLink {mavlink}
 [Commit]({WEB}/commit/{sha}) · [Native CI / 原生测试]({url})
 ARM64 + AMD64 Linux offline installation and rollback / 离线安装及回滚 PASS
 Raspberry Pi hardware / 树莓派实机 NOT_RUN · UNSIGNED · Pre-release only / 仅限预览

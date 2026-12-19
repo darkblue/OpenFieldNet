@@ -3,6 +3,7 @@
 import argparse
 import csv
 import fcntl
+import gzip
 import json
 import math
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 
 from . import acquisition as ac
 from . import gnss_store as store
+from .protocols import PROTOCOLS
 from .provenance import PROCESS
 
 
@@ -112,7 +114,7 @@ def service(verb, approve, fmt=store.GNSS):
         if target.exists() and target.read_text() != text:
             raise ValueError("existing unit differs")
         if not bindings.get("config"):
-            raise ValueError("use the standard Edge installer before GNSS service installation")
+            raise ValueError("use the standard Edge installer before recorder service installation")
         for path in (target, cfg, link):
             path.parent.mkdir(parents=True, exist_ok=True)
         if not cfg.exists():
@@ -132,9 +134,10 @@ def service(verb, approve, fmt=store.GNSS):
         edge = Path(bindings["config"])
 
         state = edge.parent / tomllib.loads(edge.read_text())["storage"]["directory"]
-        sibling = "crsf" if protocol == "gnss" else "gnss"
-        other = ac.default_state(sibling)
-        if any(root.is_relative_to(x) or x.is_relative_to(root) for x in (prefix, state, other)):
+        siblings = (ac.default_state(other) for other in PROTOCOLS if other != protocol)
+        if any(
+            root.is_relative_to(x) or x.is_relative_to(root) for x in (prefix, state, *siblings)
+        ):
             raise ValueError("GNSS state overlaps installation or Edge state")
         binding = {"state": str(root), "cli": str(link), "unit": str(target), "config": str(cfg)}
         if bindings.get(protocol, binding) != binding or bindings.get("state", str(state)) != str(
@@ -179,8 +182,8 @@ def service(verb, approve, fmt=store.GNSS):
         or "NeedDaemonReload=no" not in info
     ):
         raise ValueError("review service bindings and reload")
-    if verb in ("enable", "start", "restart"):
-        ac.load(cfg, protocol)
+    if verb in ("enable", "start", "restart") and not ac.load(cfg, protocol)["receiver"]["enabled"]:
+        raise ValueError("recorder configuration is disabled")
     if (
         verb == "enable"
         and subprocess.check_output(
@@ -196,7 +199,8 @@ def service(verb, approve, fmt=store.GNSS):
 
 
 def rows(folder, limit, start, fmt=store.GNSS):
-    meta = store.read(folder / "session.json") if fmt.name == "crsf" else {}
+    meta_path = folder / "session.json"
+    meta = store.read(meta_path) if fmt.name != "gnss" or meta_path.exists() else {}
     with closing(
         sqlite3.connect((folder.parent.parent / (fmt.name + ".db")).as_uri() + "?mode=ro", uri=True)
     ) as db:
@@ -205,7 +209,7 @@ def rows(folder, limit, start, fmt=store.GNSS):
             (folder.name, start, limit),
         ):
             row = json.loads(text)
-            if fmt.name == "crsf":
+            if fmt.name != "gnss":
                 # The session carries the immutable build once, outside the hot SQLite path.
                 wall = row["host_ns"]
                 row.update(
@@ -222,6 +226,14 @@ def rows(folder, limit, start, fmt=store.GNSS):
                     timestamp_uncertainty=None,
                     frame_type=row.get("frame_type"),
                     host_utc=datetime.fromtimestamp(wall / 1e9, UTC).isoformat() if wall else None,
+                )
+            if fmt.name == "gnss" and meta.get("compact_index"):
+                wall = row["host_ns"]
+                row.update(
+                    sequence_number=seq,
+                    host_utc=datetime.fromtimestamp(wall / 1e9, UTC).isoformat() if wall else None,
+                    timestamp_source="LINUX_READ" if wall else "UNKNOWN",
+                    timestamp_uncertainty=None,
                 )
             yield row
 
@@ -305,11 +317,16 @@ def export(folder, a, fmt=store.GNSS):
     meta = store.read(folder / "session.json")
     meta["segments"] = [store.read(p.with_suffix(".json")) for p in store.parts(folder, fmt)]
     meta["summary"] = store.read(folder / "summary.json")
-    if a.format == "raw":
-        with a.output.open("xb") as f:
+    if a.format in ("raw", "raw-gzip"):
+        with a.output.open("xb") as file, ExitStack() as stack:
+            stream = (
+                stack.enter_context(gzip.GzipFile(fileobj=file, mode="wb", mtime=0))
+                if a.format == "raw-gzip"
+                else file
+            )
             for raw in store.parts(folder, fmt):
                 with raw.open("rb") as src:
-                    shutil.copyfileobj(src, f)
+                    shutil.copyfileobj(src, stream)
     elif a.format == "reference":
         with a.output.open("x") as f:
             json.dump(
@@ -354,7 +371,7 @@ def export(folder, a, fmt=store.GNSS):
                     ],
                     statistics=describe(data) if fmt.name == "gnss" else {"page_rows": len(data)},
                     source_mode="SYNTHETIC"
-                    if fmt.name == "crsf" and meta.get("source") == "SYNTHETIC_PTY"
+                    if meta.get("source") == "SYNTHETIC_PTY"
                     else "RECORDED",
                     next_start=data[-1]["sequence_number"] + 1 if len(data) == a.limit else None,
                 )
@@ -463,7 +480,9 @@ def main():
     parser.add_argument("--session")
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--limit", type=int, default=5000)
-    parser.add_argument("--format", choices=["json", "raw", "csv", "reference"], default="json")
+    parser.add_argument(
+        "--format", choices=["json", "raw", "raw-gzip", "csv", "reference"], default="json"
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--approve")
     parser.add_argument("--profile", choices=["pi3", "pi4"], default="pi4")

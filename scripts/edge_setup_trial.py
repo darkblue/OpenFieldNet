@@ -185,7 +185,32 @@ def trial(root, work):
     crsf_installed = launch("crsf", "install", "--approve", "ofn-crsf.service")
     assert crsf_installed["running"] == "UNKNOWN"
     assert (home / ".local/bin/ofn-crsf").resolve() == (old / "current/bin/ofn-crsf").resolve()
+    managed = launch("mavlink", "install", "--approve", "ofn-mavlink.service")
+    assert managed["running"] == "UNKNOWN"
     kit.rename(work / "removed-download")
+
+    def mavlink(*options):
+        return json.loads(
+            subprocess.check_output(
+                [home / ".local/bin/ofn-mavlink", *options],
+                cwd=home,
+                env=test_env,
+                text=True,
+                timeout=60,
+            )
+        )
+
+    assert mavlink("--build-info")["feature_manifest"]["mavlink_passive"] == "INCLUDED"
+    assert mavlink("status")["state"] == "DISABLED"
+    for level in (1, 2, 4):
+        result = mavlink("self-test", "--level", str(level), "--seconds", "2")
+        assert result["result"] == "PASS", result
+        if level == 2:
+            assert result["byte_identical"]
+    together = mavlink("self-test", "--level", "2", "--seconds", "2", "--parallel-gnss")
+    assert together["result"] == "PASS" and all(
+        r["byte_identical"] for r in together["collectors"].values()
+    ), together
 
     def crsf(*options):
         return json.loads(
@@ -296,6 +321,15 @@ for file in sys.argv[1:]:
             {
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
+                "mavlink": {
+                    "arch": ARCH,
+                    "manifest_sha256": target,
+                    "distribution": "PASS",
+                    "pty_raw": "PASS",
+                    "sigkill": "PASS",
+                    "parallel": "PASS",
+                    "hardware": "NOT_RUN",
+                },
                 "crsf": {
                     "arch": ARCH,
                     "manifest_sha256": target,

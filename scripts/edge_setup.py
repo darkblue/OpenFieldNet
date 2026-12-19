@@ -347,6 +347,7 @@ def parser():
             "inspect-legacy",
             "gnss",
             "crsf",
+            "mavlink",
             "migrate-legacy",
             "rollback",
             "repair",
@@ -542,7 +543,7 @@ def perform(a, interactive):
                     result["last_smoke"] = last
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
-    if op in ("gnss", "crsf"):
+    if op in ("gnss", "crsf", "mavlink"):
         name = link.name.replace("ofn-edge", f"ofn-{op}") + ".service"
         require(
             a.verb == "install" and not preview and a.approve == name,

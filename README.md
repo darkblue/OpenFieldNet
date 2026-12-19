@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+Phase 8.2 adds a passive MAVLink recorder and shared telemetry observation pages. [Architecture](docs/architecture/telemetry-observation.md) · [Raspberry Pi bench](docs/deployment/multi-protocol-bench.zh-CN.md)
+
 Phase 8.1 adds optional passive CRSF recording and local history. [Architecture](docs/architecture/crsf-acquisition.md) · [Raspberry Pi guide](docs/deployment/crsf-raspberry-pi.zh-CN.md).
 
 **Phase 8.0.1** integrates the passive GNSS recorder with verified Preview packaging. Version 0.8.0 alone does not identify GNSS builds. Check the [feature manifest](docs/architecture/version-management.md) and [deployment guide](docs/deployment/gnss-raspberry-pi.zh-CN.md). Preview.1 predates integration.

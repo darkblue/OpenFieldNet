@@ -125,6 +125,24 @@ def check_crsf(document, trial, arch, digest):
     )
 
 
+def check_mavlink(document, trial, arch, digest):
+    if document.get("feature_manifest", {}).get("mavlink_passive") != "INCLUDED":
+        require(document["release_version"] != "0.8.2", "MAVLink missing from 0.8.2")
+        return
+    evidence = trial.get("mavlink", {})
+    require(
+        evidence.get("arch") == arch
+        and evidence.get("manifest_sha256") == digest
+        and trial.get("build") == document["build_id"]
+        and trial.get("commit") == document["git_commit"]
+        and all(
+            evidence.get(check) == "PASS"
+            for check in ("distribution", "pty_raw", "sigkill", "upgrade_rollback", "parallel")
+        ),
+        "missing or unrelated MAVLink native trial",
+    )
+
+
 if __name__ == "__main__":
     source = Path(sys.argv[1])
     for platform in ("arm64", "amd64"):
@@ -134,6 +152,7 @@ if __name__ == "__main__":
         digest = digest_file(folder / "release.json")
         check_gnss(manifest, result, platform, digest)
         check_crsf(manifest, result, platform, digest)
+        check_mavlink(manifest, result, platform, digest)
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

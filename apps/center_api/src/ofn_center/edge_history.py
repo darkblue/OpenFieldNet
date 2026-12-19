@@ -2,20 +2,21 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from queue import Empty, Full, Queue
 from threading import Event, Thread
 from uuid import UUID
 
 from ofn_edge.history import MAX_WIRE_BYTES, PREFIX, topic
 from ofn_transport import Frame, Transport
-from sqlalchemy import JSON, Column, String, Table, select
+from sqlalchemy import JSON, Column, Index, String, Table, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .op_tables import metadata
+from .telemetry_observation import KINDS, observation_columns, utc_key
 
 LOG = logging.getLogger(__name__)
 records = Table(
@@ -25,6 +26,26 @@ records = Table(
     Column("node_id", String(63), nullable=False, index=True),
     Column("observed_at", String(40), nullable=False),
     Column("payload", JSON, nullable=False),
+    Column("protocol", String(12)),
+    Column("collector_session", String(63)),
+    Column("message_type", String(63)),
+    Column("record_kind", String(24)),
+)
+Index(
+    "ix_edge_history_observation_time",
+    records.c.node_id,
+    records.c.record_kind,
+    records.c.protocol,
+    records.c.observed_at,
+    records.c.id,
+)
+Index(
+    "ix_edge_history_observation_session",
+    records.c.node_id,
+    records.c.collector_session,
+    records.c.message_type,
+    records.c.observed_at,
+    records.c.id,
 )
 
 
@@ -74,8 +95,18 @@ class EdgeArchive:
             "session_stopped",
             "backhaul_state",
             "hardware_or_network_change",
+            *KINDS,
         ) or not isinstance(payload["data"], dict):
             raise ValueError("Unsupported edge event")
+        columns = (
+            observation_columns(payload["kind"], payload["data"])
+            if payload["kind"] in KINDS
+            else {}
+        )
+        if payload["kind"] == "protocol_observation":
+            at = datetime.fromisoformat(payload["data"]["host_utc"])
+            if at.tzinfo is None:
+                raise ValueError("Observation needs an explicit UTC offset")
         # Reject non-standard values before they reach PostgreSQL JSON.
         json.dumps(payload, allow_nan=False)
         with self.db.begin() as db:
@@ -84,8 +115,9 @@ class EdgeArchive:
                 .values(
                     id=key,
                     node_id=node,
-                    observed_at=at.astimezone(UTC).isoformat(),
+                    observed_at=utc_key(at),
                     payload=payload,
+                    **columns,
                 )
                 .on_conflict_do_nothing()
             )

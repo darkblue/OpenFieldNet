@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+Phase 8.2 提供独立 MAVLink 记录、统一观测和本地历史回放。[树莓派台架](docs/deployment/multi-protocol-bench.zh-CN.md)
+
 Phase 8.1 提供可选 CRSF 被动记录和本地历史查看。[树莓派实机验收](docs/deployment/crsf-raspberry-pi.zh-CN.md)。
 
 **Phase 8.0.1** 将被动 GNSS 记录器纳入原生离线包。历史 preview.1 不含完整功能。用构建 ID 和功能清单区分同为 0.8.0 的软件。[安装](docs/deployment/edge-install-quickstart.zh-CN.md) · [自检](docs/deployment/gnss-selftest.zh-CN.md) · [无人值守记录](docs/deployment/gnss-auto-recording.zh-CN.md) · [恢复](docs/deployment/gnss-recovery.zh-CN.md)

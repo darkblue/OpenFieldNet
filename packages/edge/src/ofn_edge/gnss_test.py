@@ -1,6 +1,7 @@
 """Passive board checks and deterministic isolated pseudo-terminal experiments."""
 
 import csv
+import gzip
 import json
 import os
 import platform
@@ -69,20 +70,35 @@ def child(root, device, baud, fmt=store.GNSS):
         segment_seconds=2,
         chrony=False,
         measure_latency=True,
+        compact_index=os.environ.get("OFN_BENCH_COMPACT") == "1",
     )
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     ac.record(cfg, stop, test=True, fmt=fmt)
 
 
-def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sample=fixture):
-    module = "gnss_test" if fmt.name == "gnss" else "crsf_test"
+def trial(
+    seconds,
+    kill=False,
+    baud=115200,
+    *,
+    preserve=None,
+    fmt=store.GNSS,
+    sample=fixture,
+    compact=False,
+):
+    module = {
+        "gnss": "ofn_edge.gnss_test",
+        "crsf": "ofn_edge.crsf_test",
+        "mavlink": "ofn_mavlink.journal_test",
+    }[fmt.name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         m, s = pty.openpty()
         expected = bytearray()
         with subprocess.Popen(
-            [sys.executable, "-m", "ofn_edge." + module, tmp, os.ttyname(s), str(baud)]
+            [sys.executable, "-m", module, tmp, os.ttyname(s), str(baud)],
+            env=os.environ | {"OFN_BENCH_COMPACT": "1" if compact else "0"},
         ) as proc:
             try:
                 until = time.monotonic() + 10
@@ -103,7 +119,11 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sa
                 if kill:
                     proc.kill()
                 else:
-                    time.sleep(0.1)
+                    deadline = time.monotonic() + 2
+                    while time.monotonic() < deadline and proc.poll() is None:
+                        if ac.snapshot(root, fmt.name).get("bytes_received", 0) >= len(expected):
+                            break
+                        time.sleep(0.02)
                     proc.terminate()
                 proc.wait(timeout=10)
                 elapsed = time.monotonic() - start
@@ -155,6 +175,7 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sa
             "duration_s": elapsed,
             "sent": len(expected),
             "stored": len(raw),
+            "lossless_gzip_bytes": len(gzip.compress(raw, mtime=0)),
             "byte_identical": match,
             "missing_bytes": len(expected) - len(raw),
             "missing_frames": len(expected) // len(sample(0)) * 2 - count,

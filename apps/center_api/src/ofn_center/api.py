@@ -30,6 +30,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .communications import network_view
 from .edge_history import EdgeArchive
+from .edge_history import records as edge_records
 from .grants import Grant, load_grants, token_grant
 from .ingest import Ingest, log
 from .integrity import assess
@@ -42,6 +43,7 @@ from .review import routes as review_routes
 from .risk_events import history as risk_history
 from .sitl_stations import StationArchive
 from .store import Store
+from .telemetry_observation import Protocol, current, query_history
 from .terrain import DEMO_ROUTES, SyntheticTerrain
 from .terrain_constraints import DEMO_AREAS, Candidate, Candidates, compare
 from .video import correlate
@@ -307,6 +309,51 @@ def create_app() -> FastAPI:
         if not app.state.edge_archive:
             raise HTTPException(404, "edge_history_disabled")
         return {"mode": "REPLAY", "records": app.state.edge_archive.summary(node_id, limit)}
+
+    @app.get("/api/v1/telemetry-observation/live")
+    def telemetry_overview(
+        request: Request,
+        node_id: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")],
+    ):
+        require(request)
+        archive = app.state.edge_archive
+        if archive is None:
+            raise HTTPException(404, "edge_history_disabled")
+        return current(archive.db, edge_records, node_id, datetime.now(UTC))
+
+    @app.get("/api/v1/telemetry-observation/history")
+    def telemetry_history(
+        request: Request,
+        node_id: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")],
+        protocol: Protocol | None = None,
+        session: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_-]{1,63}$")] = None,
+        message: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_-]{1,63}$")] = None,
+        start: AwareDatetime | None = None,
+        end: AwareDatetime | None = None,
+        before: UUID | None = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        require(request)
+        archive = app.state.edge_archive
+        if archive is None:
+            raise HTTPException(404, "edge_history_disabled")
+        if start is not None and end is not None and start > end:
+            raise HTTPException(422, "invalid_time_range")
+        try:
+            return query_history(
+                archive.db,
+                edge_records,
+                node_id,
+                protocol,
+                session,
+                message,
+                start,
+                end,
+                str(before) if before else None,
+                limit,
+            )
+        except ValueError:
+            raise HTTPException(400, "invalid_observation_cursor") from None
 
     @app.get("/api/v1/sitl-stations")
     def station_receptions(

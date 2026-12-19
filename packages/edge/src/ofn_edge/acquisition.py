@@ -11,6 +11,7 @@ import termios
 import threading
 import time
 import tomllib
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from .clock import observe
 from .gnss_store import GNSS, Writer, event, exclusive, read, recover, save
 from .gnss_stream import Stream
 from .linux_baud import UnsupportedBaudrate, set_speed
+from .protocols import PROTOCOLS
 from .provenance import PROCESS, config_digest
 
 BAUD = (4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
@@ -94,6 +96,7 @@ def load(path, protocol="gnss"):
             "pid",
             "port",
             "protocol",
+            "enabled",
         },
         "storage": {
             "directory",
@@ -110,6 +113,7 @@ def load(path, protocol="gnss"):
             "segment_max_mib",
             "flush_interval_ms",
             "commit_interval_ms",
+            "compact_index",
         },
         "time": {
             "record_chrony_status",
@@ -125,7 +129,13 @@ def load(path, protocol="gnss"):
         if key not in schema or not isinstance(table, dict) or table.keys() - schema[key]:
             raise ValueError("unknown GNSS setting")
     r = data["receiver"]
-    rates, wire = (BAUD, "auto") if protocol == "gnss" else (CRSF_BAUD, "crsf")
+    if protocol not in PROTOCOLS:
+        raise ValueError("unknown recorder")
+    rates = CRSF_BAUD if protocol == "crsf" else BAUD
+    wire = "auto" if protocol == "gnss" else protocol
+    if type(r.get("enabled", protocol != "mavlink")) is not bool:
+        raise ValueError("enabled must be boolean")
+    r.setdefault("enabled", protocol != "mavlink")
     if (
         not valid_path(r["device"])
         or r["device"].endswith(("/.", "/.."))
@@ -150,7 +160,7 @@ def load(path, protocol="gnss"):
         or root.name in ("openfieldnet-edge", "releases")
         or root == Path.home()
         or (root / "edge.db").exists()
-        or (root / ("gnss.db" if protocol == "crsf" else "crsf.db")).exists()
+        or any((root / f"{other}.db").exists() for other in PROTOCOLS if other != protocol)
     ):
         raise ValueError("use dedicated absolute recorder state")
     rec = data.get("recording", {})
@@ -173,8 +183,11 @@ def load(path, protocol="gnss"):
         )
     ):
         raise ValueError("requires read-only dual recording, no auto delete or PPS")
+    if type(rec.get("compact_index", False)) is not bool:
+        raise ValueError("compact_index must be boolean")
     cfg = {
         "root": root,
+        "compact_index": rec.get("compact_index", False),
         "receiver": r,
         "node_id": data["node"]["id"],
         "chrony": clock.get("record_chrony_status", True),
@@ -372,6 +385,8 @@ def observation_state(stats, now_ns):
 def record(cfg, stop, duration=None, test=False, fmt=GNSS):
     root = cfg["root"]
     r = cfg["receiver"]
+    if not r.get("enabled", fmt.name != "mavlink" or test):
+        return {"state": "DISABLED", "protocol": fmt.name}
     with exclusive(root, fmt):
         recovery = recover(root, fmt=fmt)
         meta = {
@@ -385,7 +400,7 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
             "pid": os.getpid(),
             "config_sha256": cfg["config_digest"],
         }
-        passive_crsf = fmt.name == "crsf"
+        passive_crsf = fmt.name != "gnss"
         if passive_crsf:
             meta["protocol"] = fmt.name
         w = Writer(root, meta, cfg, fmt)
@@ -393,6 +408,7 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
         s = w.stats
         if passive_crsf:
             s.update(crc_ok_frames=0, crc_error_frames=0, valid_frames=0)
+        s["recovery_counts"] = dict(Counter(recovery.values()))
         s["recovery"] = recovery
         pipe: queue.Queue = queue.Queue(256)
         reader = threading.Thread(

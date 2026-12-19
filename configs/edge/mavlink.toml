@@ -1,0 +1,28 @@
+version = 1
+[node]
+id = "pi4-fixed"
+[receiver]
+id = "mavlink-rx"
+device = "/dev/ttyUSB0"
+baudrate = 115200
+read_only = true
+enabled = false
+auto_reconnect = true
+protocol = "mavlink"
+[recording]
+enabled = true
+record_raw = true
+record_parsed = true
+segment_seconds = 900
+segment_max_mib = 64
+flush_interval_ms = 1000
+commit_interval_ms = 1000
+[storage]
+directory = "~/.local/state/openfieldnet-mavlink"
+min_free_mib = 1024
+max_history_mib = 0
+retention_days = 30
+auto_delete = false
+[time]
+record_chrony_status = true
+pps_enabled = false

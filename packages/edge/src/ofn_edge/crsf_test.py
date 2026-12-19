@@ -37,16 +37,25 @@ def pty_trial(seconds, kill=False, baud=420000, *, preserve=None):
     return trial(seconds, kill, baud, preserve=preserve, fmt=CRSF, sample=sample)
 
 
-def physical(args) -> dict:
+def physical(args, fmt=CRSF) -> dict:
     expected = "Raspberry Pi 3 Model B " if args.profile == "pi3" else "Raspberry Pi 4 Model B "
-    if expected not in PROCESS.model:
+    if os.uname().machine != "aarch64" or expected not in PROCESS.model:
         return {"result": "NOT_RUN", "reason": "matching Raspberry Pi required"}
-    cfg = ac.load(args.config, "crsf")
+    cfg = ac.load(args.config, fmt.name)
+    if not cfg["receiver"]["enabled"]:
+        return {"result": "NOT_RUN", "reason": "configured receiver disabled"}
+    if (fmt.name != "crsf" or args.level != 0) and (
+        args.approve != cfg["receiver"]["id"] or (args.level == 5 and not args.confirm_long)
+    ):
+        return {
+            "result": "NOT_RUN",
+            "reason": "approve the configured receiver ID and confirm endurance",
+        }
     info = ac.identify(cfg["receiver"]["device"])
     safe_device = {key: info[key] for key in ("driver", "vid", "pid")}
     if args.level == 0:
         free = shutil.disk_usage(cfg["root"] if cfg["root"].exists() else cfg["root"].parent).free
-        status = probe(cfg["receiver"], 1)
+        status = probe(cfg["receiver"], 1, fmt)
         return {
             "result": "PASS"
             if status["state"] in ("CONNECTED", "NO_VALID_FRAMES")
@@ -55,11 +64,6 @@ def physical(args) -> dict:
             "device": safe_device,
             "serial_state": status["state"],
             "free_bytes": free,
-        }
-    if args.approve != cfg["receiver"]["id"] or (args.level == 5 and not args.confirm_long):
-        return {
-            "result": "NOT_RUN",
-            "reason": "approve the configured receiver ID and confirm endurance",
         }
     stop = threading.Event()
     handlers = {
@@ -70,14 +74,16 @@ def physical(args) -> dict:
         (86400 if args.profile == "pi3" else 259200) if args.level == 5 else (args.seconds or 300)
     )
     try:
-        result = ac.record(cfg, stop, seconds, fmt=CRSF)
+        result = ac.record(cfg, stop, seconds, fmt=fmt)
     finally:
         for sig, handler in handlers.items():
             signal.signal(sig, handler)
     duration = time.monotonic() - start
-    with closing(sqlite3.connect((cfg["root"] / "crsf.db").as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(
+        sqlite3.connect((cfg["root"] / (fmt.name + ".db")).as_uri() + "?mode=ro", uri=True)
+    ) as db:
         integrity = db.execute("PRAGMA quick_check").fetchone()[0]
-    segments = store.verify(cfg["root"] / "sessions" / result["session_id"], CRSF)
+    segments = store.verify(cfg["root"] / "sessions" / result["session_id"], fmt)
     passed = (
         duration >= seconds
         and result["state"] == "SEALED"
@@ -137,19 +143,19 @@ def software(args) -> dict:
     return pty_trial(seconds, args.level == 4)
 
 
-def report(args) -> dict:
+def report(args, fmt=CRSF, software_trial=software) -> dict:
     if args.action == "benchmark":
         args.level = 2
     started = store.now()
     try:
-        result = physical(args) if args.level in (0, 3, 5) else software(args)
+        result = physical(args, fmt) if args.level in (0, 3, 5) else software_trial(args)
     except FileNotFoundError:
         result = {"result": "NOT_AVAILABLE", "reason": "device or configuration missing"}
     except (OSError, ValueError, KeyError, sqlite3.Error, RuntimeError) as exc:
         result = {"result": "FAIL", "reason": type(exc).__name__}
     result.update(
         schema_version=1,
-        kind="crsf_acceptance",
+        kind=fmt.name + "_acceptance",
         level=args.level,
         scope="SOFTWARE" if args.level in (1, 2, 4) else "PHYSICAL",
         software=PROCESS.version,
@@ -162,14 +168,16 @@ def report(args) -> dict:
         finished_at=store.now(),
         power_loss="NOT_RUN",
     )
-    folder = (args.output or Path.home() / "ofn-results") / f"crsf-level-{args.level}-{uuid4().hex}"
+    folder = (
+        args.output or Path.home() / "ofn-results"
+    ) / f"{fmt.name}-level-{args.level}-{uuid4().hex}"
     folder.mkdir(mode=0o700, parents=True)
     store.save(folder / "report.json", result)
     (folder / "summary.md").write_text(
-        f"# CRSF Level {args.level}\n\n{result['result']} · {result['scope']}\n"
+        f"# {fmt.name.upper()} Level {args.level}\n\n{result['result']} · {result['scope']}\n"
     )
     suite = ElementTree.Element("testsuite", tests="1")
-    case = ElementTree.SubElement(suite, "testcase", name=f"CRSF Level {args.level}")
+    case = ElementTree.SubElement(suite, "testcase", name=f"{fmt.name.upper()} Level {args.level}")
     if result["result"] != "PASS":
         ElementTree.SubElement(case, "failure" if result["result"] == "FAIL" else "skipped")
     ElementTree.ElementTree(suite).write(folder / "junit.xml", encoding="utf-8")

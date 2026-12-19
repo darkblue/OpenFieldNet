@@ -78,9 +78,9 @@ def protected(prefix, allow_runtime=False):
         except OSError:
             continue
         names = {os.path.basename(x) for x in args[:3]}
-        if any(name.startswith((b"ofn-gnss", b"ofn-crsf")) for name in names) and any(
-            op in args for op in (b"record", b"self-test", b"recover", b"benchmark")
-        ):
+        if any(
+            name.startswith((b"ofn-gnss", b"ofn-crsf", b"ofn-mavlink")) for name in names
+        ) and any(op in args for op in (b"record", b"self-test", b"recover", b"benchmark")):
             return True
         if names & {
             b"edge_pi_bench.py",
@@ -294,7 +294,7 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
         health(installer.linked(prefix, "current"), config)
         layout = prefix / "maintenance/layout.json"
         bindings = json.loads(layout.read_text()) if layout.is_file() else {}
-        for protocol in ("gnss", "crsf"):
+        for protocol in ("gnss", "crsf", "mavlink"):
             if protocol not in bindings:
                 continue
             recorder = prefix / f"current/bin/ofn-{protocol}"
@@ -681,7 +681,7 @@ def main():
                 require(not a.unit or a.unit == unit, "conflicting unit")
                 if unit.exists():
                     a.unit = unit
-                for protocol in ("gnss", "crsf"):
+                for protocol in ("gnss", "crsf", "mavlink"):
                     if protocol not in record:
                         continue
                     g = record[protocol]

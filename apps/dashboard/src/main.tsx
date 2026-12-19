@@ -1,3 +1,4 @@
+import { LocalObservationReview, TelemetryObservation } from "./TelemetryObservation";
 import { CrsfObservation } from "./CrsfObservation";
 import { GnssObservation } from "./GnssObservation";
 import {GroundMonitor} from "./GroundMonitor";
@@ -176,6 +177,7 @@ function App() {
               "Station Observation",
               "Log Review",
               "Flight Review",
+              "Telemetry Observation",
               "GNSS Observation",
               "CRSF Observation",
               "Controller Inspector",
@@ -229,8 +231,13 @@ function App() {
           setPage("Flight Review");
         }} />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
+        {!snapshot && <button onClick={() => setPage(page === "Telemetry Observation" ? "Operations" : "Telemetry Observation")}>
+          {page === "Telemetry Observation" ? "返回登录" : "打开离线观测"}
+        </button>}
+        {page === "Telemetry Observation" && <TelemetryObservation connected={!!snapshot} />}
         {page === "GNSS Observation" && <GnssObservation />}
         {page === "CRSF Observation" && <CrsfObservation />}
+        {snapshot && page === "Flight Review" && <details><summary>载入多协议观测</summary><LocalObservationReview /></details>}
         {snapshot && page === "Flight Review" && (
           <FlightReview initialSource={replaySource} key={replaySource ?? "default"}
             operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />

@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8.2 · 0.8.2
+
+Add independent MAVLink journal, three-protocol diagnostics, authenticated sampled search and local multi-source review.
+
 ## Phase 8.1 · 0.8.1
 
 Add optional passive CRSF receive and local journal, exact Linux host-rate readback, local history, recovery and native installation gates.
