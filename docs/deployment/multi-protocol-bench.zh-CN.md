@@ -54,3 +54,5 @@ ofn-mavlink recover --rebuild-index
 ~~~
 
 停止记录后先备份，在副本上重建索引。独立 GNSS 可在 recording 下设置 compact_index = true，减少派生索引重复字段。原始分卷保持原状。用 next_start 分页导出。在 Telemetry Observation → Raw Inspector 导入同一台架试验的三类 JSON 页，原始分卷按摘要校验后再查看。Flight Review 也有同一回放入口。跨主机或启动证据不足时显示 UNKNOWN。真实断电和拔插需独立记录，不使用 PTY 成功报告作硬件结论。
+
+旧 GNSS Observation 页面也可打开新的 SYNTHETIC 历史导出，同时保留旧版 RECORDED 文件兼容。统一回放只接受本地历史页，不接收实时输入。

@@ -773,11 +773,12 @@ test("GNSS history separates unknown time and local playback", async ({ page }) 
     summary: {}, segments: [], events: [],
     records: [0, 1].map(i => ({ topic: "GSV", sequence_number: i,
       checksum_status: "OK", satellites: [{ constellation: "GPS", satellite: 5 }]})) };
-  for (const source_mode of ["LIVE", "RECORDED"]) {
+  for (const source_mode of ["LIVE", "RECORDED", "SYNTHETIC"]) {
     await file.setInputFiles({name:"test.json",mimeType:"application/json",
       buffer: Buffer.from(JSON.stringify({...sample,source_mode}))});
     if (source_mode === "LIVE") await expect(page.getByText(/文件错误、空记录/)).toBeVisible();
   }
+  await expect(page.getByText(/SYNTHETIC · 2 帧/)).toBeVisible();
   await expect(page.getByLabel("选择卫星")).toContainText("GPS/5/?");
   await page.getByRole("button", { name: "播放帧" }).click();
   await expect(page.getByLabel("GNSS 帧")).toHaveValue("1");
