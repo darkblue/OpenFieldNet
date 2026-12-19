@@ -149,3 +149,86 @@ def test_archive_auth_pagination_and_out_of_order_isolation(tmp_path, monkeypatc
             == 400
         )
         assert all(d["device_id"] != node for d in client.get("/api/v1/state").json()["devices"])
+
+
+def test_mavlink_board_acceptance_needs_explicit_opt_in(tmp_path, monkeypatch):
+    from ofn_edge import crsf_test
+    from ofn_mavlink.journal import MAVLINK
+    from ofn_mavlink.journal_test import report
+
+    args = SimpleNamespace(
+        level=3,
+        action="self-test",
+        profile="pi4",
+        approve=None,
+        output=tmp_path / "results",
+        seconds=1,
+        confirm_long=False,
+        config=Path("configs/edge/mavlink.toml"),
+    )
+    assert report(args)["result"] == "NOT_RUN"
+    cfg = ac.load(args.config, "mavlink")
+    cfg["receiver"]["enabled"] = True
+    monkeypatch.setattr(crsf_test.PROCESS, "model", "Raspberry Pi 4 Model B lab stub")
+    monkeypatch.setattr(crsf_test.os, "uname", lambda: SimpleNamespace(machine="aarch64"))
+    monkeypatch.setattr(crsf_test.ac, "load", lambda *args: cfg)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("an unapproved receiver was opened")
+
+    monkeypatch.setattr(crsf_test.ac, "identify", forbidden)
+    assert crsf_test.physical(args, MAVLINK)["result"] == "NOT_RUN"
+
+
+def test_edge_queues_observation_envelopes_without_center(tmp_path, monkeypatch):
+    from sqlite3 import connect
+    from threading import Event
+
+    from ofn_edge.config import load
+    from ofn_edge.runtime import Runtime
+
+    now = datetime.now(UTC)
+    cfg = tmp_path / "edge.toml"
+    cfg.write_text(
+        'version=1\n[node]\nid="bench-82"\nprofile="robot-edge"\n'
+        '[runtime]\nsample_interval=0.1\n[storage]\ndirectory="state"\nmin_free_bytes=0\n'
+    )
+    config = load(cfg)
+    config.state.mkdir(mode=0o700)
+    monkeypatch.setattr(
+        "ofn_edge.runtime.registry",
+        lambda: {
+            "mavlink": {
+                "node_id": "bench-82",
+                "configured": True,
+                "collector_session": "session-" + "a" * 32,
+                "boot_id": "boot-local",
+                "source_mode": "SYNTHETIC",
+                "state": "CONNECTED",
+                "fresh": True,
+                "sample": {
+                    "message_type": "ATTITUDE",
+                    "host_utc": now.isoformat(),
+                    "host_monotonic_ns": "1234",
+                    "sequence": 2,
+                    "timestamp_source": "LINUX_READ",
+                    "timestamp_uncertainty": None,
+                    "quality": "OBSERVED",
+                    "measurements": {"roll_deg": 12},
+                    "raw_ref": {"segment": "segment-0000001", "offset": 0, "length": 12},
+                },
+            }
+        },
+    )
+    runtime = Runtime(config, Event())
+    runtime.run(1)
+    with connect(config.state / "edge.db") as db:
+        events = [json.loads(row[0]) for row in db.execute("SELECT payload FROM events")]
+    observed = next(e for e in events if e["kind"] == "protocol_observation")
+    assert observed["data"]["measurements"] == {"roll_deg": 12}
+    assert observed["data"]["source_mode"] == "SYNTHETIC"
+    store = Store("sqlite:///" + str(tmp_path / "center.db"))
+    metadata.create_all(store.engine)
+    archive = EdgeArchive(store.engine, MockTransport())
+    incoming = Frame(topic("bench-82", "record"), json.dumps(observed).encode(), now)
+    assert archive.persist(incoming) == ("bench-82", observed["id"])

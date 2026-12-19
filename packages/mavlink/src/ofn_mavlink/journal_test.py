@@ -1,15 +1,12 @@
 """Software-only acceptance for the MAVLink recorder over isolated PTYs."""
 
-import platform
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from uuid import uuid4
 
-from ofn_edge import gnss_store as store
 from ofn_edge.crsf_test import pty_trial as crsf_trial
+from ofn_edge.crsf_test import report as acceptance
 from ofn_edge.gnss_test import child, trial
-from ofn_edge.provenance import PROCESS
 from pymavlink.dialects.v20 import ardupilotmega  # type: ignore[import-untyped]
 
 from .journal import MAVLINK, Stream
@@ -38,7 +35,7 @@ def combined(seconds, *, compact=False):
         return {name: job.result() for name, job in jobs.items()}
 
 
-def report(args):
+def software(args):
     level = args.level
     seconds = min(args.seconds or 3, 45)
     if level == 1:
@@ -56,28 +53,12 @@ def report(args):
         else:
             data = pty_trial(seconds, kill=level == 4)
     else:
-        data = {
-            "result": "NOT_RUN",
-            "reason": "use the physical bench procedure and record evidence",
-        }
-    data.update(
-        level=level,
-        source="SYNTHETIC_PTY" if level in (2, 4) else "SOFTWARE",
-        software=PROCESS.version,
-        build=PROCESS.running,
-        architecture=platform.machine(),
-        created_at=store.now(),
-        physical="NOT_RUN",
-        power_loss="NOT_RUN",
-    )
-    folder = (args.output or Path.home() / "ofn-results") / f"mavlink-{uuid4().hex}"
-    folder.mkdir(mode=0o700, parents=True)
-    store.save(folder / "report.json", data)
-    (folder / "summary.md").write_text(f"# MAVLink Level {level}\n\n{data['result']}\n")
-    (folder / "SHA256SUMS").write_text(
-        "".join(f"{store.sha(path)}  {path.name}\n" for path in sorted(folder.iterdir()))
-    )
-    return data | {"report_directory": str(folder)}
+        raise ValueError("not a software level")
+    return data
+
+
+def report(args):
+    return acceptance(args, MAVLINK, software)
 
 
 if __name__ == "__main__":

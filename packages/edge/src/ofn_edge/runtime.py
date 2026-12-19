@@ -232,6 +232,16 @@ class Runtime:
             self.unflushed[f"dropped_{reason}"] += 1
             return
         identifier = key or str(uuid4())
+        if kind == "observation" and self.history_probe and isinstance(data.get("hardware"), dict):
+            hardware = data["hardware"]
+            serial = hardware.get("serial_input")
+            if isinstance(serial, dict):
+                # Legacy one-port diagnostics can include raw bytes. Only the local
+                # provider and the explicit passive recorder retain those bytes.
+                health = {
+                    key: serial[key] for key in ("state", "bytes", "observed_at") if key in serial
+                }
+                data = data | {"hardware": hardware | {"serial_input": health}}
         record: dict[str, Any] = {
             "id": identifier,
             "node_id": self.id.node_id,
@@ -393,7 +403,8 @@ class Runtime:
         acquisition = gnss_snapshot()
         self.view = {
             "gnss_acquisition": acquisition,
-            "crsf_acquisition": self.collectors.get("crsf", {}),
+            "crsf_acquisition": self.collectors.get("crsf", {})
+            | {"session_id": self.collectors.get("crsf", {}).get("collector_session")},
             "collectors": self.collectors,
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),

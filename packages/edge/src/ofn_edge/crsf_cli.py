@@ -23,76 +23,13 @@ from .linux_baud import UnsupportedBaudrate
 from .provenance import PROCESS
 
 CRSF = store.JournalFormat("crsf", ".crsf", Stream, tuple(TOPICS.values()))
-STATES = frozenset(
-    (
-        "WAITING_DEVICE",
-        "CONNECTED",
-        "NO_VALID_FRAMES",
-        "STALE",
-        "DISCONNECTED",
-        "DEVICE_BUSY",
-        "IDENTITY_MISMATCH",
-        "PERMISSION_DENIED",
-        "STORAGE_BLOCKED",
-        "UNSUPPORTED_BAUDRATE",
-        "SEALED",
-        "PARTIAL",
-        "UNKNOWN",
-    )
-)
 
 
 def aggregate_status(protocol="crsf") -> dict:
-    """Only summary fields are exposed through ordinary Edge diagnostics."""
-    installed = (PROCESS.root / f"bin/ofn-{protocol}").is_file()
-    try:
-        path = ac.config_path(protocol)
-        if not path.exists():
-            return {
-                "installed": installed,
-                "configured": False,
-                "running": None,
-                "state": "UNKNOWN",
-            }
-        cfg = ac.load(path, protocol)
-        if not cfg["receiver"]["enabled"]:
-            return {
-                "installed": installed,
-                "configured": True,
-                "running": False,
-                "state": "DISABLED",
-            }
-        store.private_directory(cfg["root"])
-        snapshot = ac.snapshot(cfg["root"], protocol)
-        fresh = (
-            snapshot.get("fresh") is True and snapshot.get("config_sha256") == cfg["config_digest"]
-        )
-        state = snapshot.get("state")
-        if not isinstance(state, str) or state not in STATES:
-            fresh = False
-        return {
-            "installed": installed,
-            "configured": True,
-            "running": True if fresh else None,
-            "state": state if fresh else "UNKNOWN",
-            "stale": not fresh or state == "STALE",
-            **{
-                key: snapshot.get(key) if fresh else None
-                for key in (
-                    "session_id",
-                    "build",
-                    "last_observation_ns",
-                    "bytes_received",
-                    "valid_frames",
-                    "crc_ok_frames",
-                    "crc_error_frames",
-                    "sqlite",
-                    "last_anomaly",
-                )
-            },
-        }
-    except (ValueError, OSError, KeyError, TypeError):
-        return {"installed": installed, "configured": None, "running": None, "state": "UNKNOWN"}
+    from .observatory import collector
+
+    view = collector(protocol)
+    return view | {"session_id": view.get("collector_session"), "stale": not view["fresh"]}
 
 
 @contextmanager

@@ -25,12 +25,13 @@ ofn-mavlink self-test --level 4 --seconds 2
 ofn-mavlink self-test --level 2 --parallel-gnss --seconds 15
 ofn-mavlink validate
 ofn-mavlink probe
-ofn-mavlink record --seconds 300
+ofn-mavlink self-test --level 0 --profile pi4 --approve mavlink-rx
+ofn-mavlink self-test --level 3 --profile pi4 --approve mavlink-rx
 ofn-mavlink check-store
 ofn-mavlink sessions
 ~~~
 
-Level 1/2/4 是软件验证。实际前台 300 秒记录时保存设备型号、授权记录、串口诊断和状态。检查帧、摘要、丢弃字节、存储增量及实际延迟。按测量结果为 Pi 3B 的 24 小时或 Pi 4B 的 72 小时试验配盘。其余两种协议按[GNSS 自检](gnss-selftest.zh-CN.md)和[CRSF 自检](crsf-selftest.zh-CN.md)执行。
+Level 1/2/4 是软件验证。实体科目需输入实际 receiver.id。Pi 3B 改用 pi3。Level 5 须另加 --confirm-long，并在监测短测盘耗后单独执行。实际前台 300 秒记录时保存设备型号、授权记录、串口诊断和状态。检查帧、摘要、丢弃字节、存储增量及实际延迟。按测量结果为 Pi 3B 的 24 小时或 Pi 4B 的 72 小时试验配盘。其余两种协议按[GNSS 自检](gnss-selftest.zh-CN.md)和[CRSF 自检](crsf-selftest.zh-CN.md)执行。
 
 ## 服务、离线记录和回放
 
