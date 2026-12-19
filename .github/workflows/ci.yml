@@ -148,6 +148,7 @@ jobs:
           path: ${{ runner.temp }}/postgres-*.json
   native:
     needs: plan
+    permissions: {contents: read, actions: read}
     if: needs.plan.outputs.native == 'true'
     uses: ./.github/workflows/phase-06-edge.yml
     with:
