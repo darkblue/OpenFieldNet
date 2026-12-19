@@ -420,7 +420,7 @@ provides-extras = ["review"]
 
 [[package]]
 name = "ofn-edge"
-version = "0.8.0"
+version = "0.8.1"
 source = { editable = "packages/edge" }
 
 [package.optional-dependencies]
@@ -440,7 +440,7 @@ provides-extras = ["network", "integrity"]
 
 [[package]]
 name = "ofn-mavlink"
-version = "0.8.0"
+version = "0.8.1"
 source = { editable = "packages/mavlink" }
 dependencies = [
     { name = "ofn-edge" },
@@ -459,7 +459,7 @@ requires-dist = [
 
 [[package]]
 name = "ofn-protocol"
-version = "0.8.0"
+version = "0.8.1"
 source = { editable = "packages/protocol" }
 dependencies = [
     { name = "pydantic" },
@@ -494,7 +494,7 @@ requires-dist = [
 
 [[package]]
 name = "ofn-transport"
-version = "0.8.0"
+version = "0.8.1"
 source = { editable = "packages/transport" }
 dependencies = [
     { name = "paho-mqtt" },

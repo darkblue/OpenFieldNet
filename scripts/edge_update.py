@@ -78,7 +78,7 @@ def protected(prefix, allow_runtime=False):
         except OSError:
             continue
         names = {os.path.basename(x) for x in args[:3]}
-        if any(name.startswith(b"ofn-gnss") for name in names) and any(
+        if any(name.startswith((b"ofn-gnss", b"ofn-crsf")) for name in names) and any(
             op in args for op in (b"record", b"self-test", b"recover", b"benchmark")
         ):
             return True
@@ -293,14 +293,17 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
         )
         health(installer.linked(prefix, "current"), config)
         layout = prefix / "maintenance/layout.json"
-        if layout.is_file() and "gnss" in json.loads(layout.read_text()):
-            recorder = prefix / "current/bin/ofn-gnss"
+        bindings = json.loads(layout.read_text()) if layout.is_file() else {}
+        for protocol in ("gnss", "crsf"):
+            if protocol not in bindings:
+                continue
+            recorder = prefix / f"current/bin/ofn-{protocol}"
             if recorder.is_file():
                 subprocess.run([recorder, "validate"], check=True, timeout=15, capture_output=True)
             elif not rollback:
-                raise ValueError("candidate drops configured GNSS")
+                raise ValueError(f"candidate drops configured {protocol.upper()}")
             else:
-                log("HEALTH_CHECK", gnss="NOT_AVAILABLE")
+                log("HEALTH_CHECK", **{protocol: "NOT_AVAILABLE"})
         info = inspect_state(config, prefix, probe=True)
         marker = Path(info["path"]) / ".ofn-instance"
         if not marker.exists():
@@ -678,11 +681,15 @@ def main():
                 require(not a.unit or a.unit == unit, "conflicting unit")
                 if unit.exists():
                     a.unit = unit
-                if "gnss" in record:
-                    g = record["gnss"]
+                for protocol in ("gnss", "crsf"):
+                    if protocol not in record:
+                        continue
+                    g = record[protocol]
                     if a.action in ("install", "rollback", "apply"):
                         service = Path(g["unit"])
-                        require(companion(prefix, service), "unrecognized GNSS service")
+                        require(
+                            companion(prefix, service), f"unrecognized {protocol.upper()} service"
+                        )
                         fields = subprocess.check_output(
                             [
                                 "systemctl",
@@ -712,7 +719,7 @@ def main():
                             ).expanduser()
                         )
                         == g["state"],
-                        "GNSS state directory changed",
+                        f"{protocol.upper()} state directory changed",
                     )
             return run(a, prefix, db)
     except Exception as exc:  # noqa: BLE001 - fail closed at the CLI boundary

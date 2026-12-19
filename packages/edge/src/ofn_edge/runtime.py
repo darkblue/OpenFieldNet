@@ -21,6 +21,7 @@ from . import gnss, media, uvc
 from .acquisition import snapshot as gnss_snapshot
 from .clock import observe as clock_sample
 from .config import Config
+from .crsf_cli import aggregate_status
 from .diagnostic_probe import DiagnosticProbe, utc_now
 from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
@@ -330,6 +331,7 @@ class Runtime:
         acquisition = gnss_snapshot()
         self.view = {
             "gnss_acquisition": acquisition,
+            "crsf_acquisition": aggregate_status(),
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),
             "profile": self.config.profile,

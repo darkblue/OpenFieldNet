@@ -107,16 +107,33 @@ def check_gnss(d, trial, arch, digest):
     )
 
 
+def check_crsf(document, trial, arch, digest):
+    if document.get("feature_manifest", {}).get("crsf_passive") != "INCLUDED":
+        require(document["release_version"] != "0.8.1", "CRSF missing from 0.8.1")
+        return
+    evidence = trial.get("crsf", {})
+    require(
+        evidence.get("arch") == arch
+        and evidence.get("manifest_sha256") == digest
+        and trial.get("build") == document["build_id"]
+        and trial.get("commit") == document["git_commit"]
+        and all(
+            evidence.get(check) == "PASS"
+            for check in ("distribution", "pty_raw", "sigkill", "upgrade_rollback")
+        ),
+        "missing or unrelated CRSF native trial",
+    )
+
+
 if __name__ == "__main__":
     source = Path(sys.argv[1])
     for platform in ("arm64", "amd64"):
         folder = source / ("pi-" + platform)
-        check_gnss(
-            verify(folder),
-            json.loads((source / (platform + "-trial.json")).read_text()),
-            platform,
-            digest_file(folder / "release.json"),
-        )
+        manifest = verify(folder)
+        result = json.loads((source / (platform + "-trial.json")).read_text())
+        digest = digest_file(folder / "release.json")
+        check_gnss(manifest, result, platform, digest)
+        check_crsf(manifest, result, platform, digest)
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

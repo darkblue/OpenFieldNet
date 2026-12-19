@@ -12,8 +12,11 @@ import tempfile
 import threading
 import time
 from collections import Counter, deque
+from collections.abc import Callable
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 from uuid import uuid4
 
 from .gnss_stream import MON, NAV, Stream
@@ -21,6 +24,61 @@ from .storage_guard import private_directory
 
 STAMP = struct.Struct("<QQQII")  # raw offset, wall ns, monotonic ns, size, connection epoch
 MIB = 1024**2
+
+
+class Decoder(Protocol):
+    @property
+    def buf(self) -> bytes | bytearray: ...
+
+    offset: int
+
+    def feed(self, data: bytes, mono: int, final: bool): ...
+
+
+@dataclass(frozen=True)
+class JournalFormat:
+    name: str
+    extension: str
+    decoder: Callable[[], Decoder]
+    topics: tuple[str, ...]
+
+
+GNSS = JournalFormat(
+    "gnss",
+    ".ubx",
+    Stream,
+    (
+        "GGA",
+        "GNS",
+        "GSA",
+        "GSV",
+        "RMC",
+        "VTG",
+        "GST",
+        "GLL",
+        "ZDA",
+        *("NAV-" + v for v in NAV.values() if v != "POSECEF"),
+        *("MON-" + v for v in MON.values()),
+    ),
+)
+
+
+def observe_latency(samples, field, age_ms):
+    samples.setdefault(field, deque(maxlen=4096)).append(age_ms)
+
+
+def percentiles(samples):
+    result = {}
+    for field, values in samples.items():
+        sorted_values = sorted(values)
+        result[field] = {
+            "samples": len(values),
+            **{
+                label: sorted_values[round(q * (len(values) - 1))]
+                for label, q in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99), ("max", 1.0))
+            },
+        }
+    return result
 
 
 def now():
@@ -58,19 +116,22 @@ def sha(path):
 
 
 @contextmanager
-def exclusive(root):
+def exclusive(root, fmt=GNSS):
     private_directory(root, create=True)
     with (root / "writer.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_NB | fcntl.LOCK_EX)
         private_directory(root / "sessions", create=True)
-        for child in root.glob("gnss.db*"):
+        other = "crsf" if fmt.name == "gnss" else "gnss"
+        if (root / (other + ".db")).exists():
+            raise ValueError("recording root belongs to a different protocol")
+        for child in root.glob(fmt.name + ".db*"):
             if child.is_symlink():
                 raise ValueError("unsafe database")
         yield
 
 
-def connect(root):
-    db = sqlite3.connect(root / "gnss.db", timeout=0.25)
+def connect(root, fmt=GNSS):
+    db = sqlite3.connect(root / (fmt.name + ".db"), timeout=0.25)
     try:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA synchronous=FULL")
@@ -112,29 +173,33 @@ def manifest(raw, interrupted=False):
     return record
 
 
-def parts(folder):
-    return sorted([*folder.glob("*.ubx"), *folder.glob("*.partial")])
+def parts(folder, fmt=GNSS):
+    return sorted([*folder.glob("*" + fmt.extension), *folder.glob("*.partial")])
 
 
-def verify(folder):
+def verify(folder, fmt=GNSS):
     if (folder / "summary.json").exists():
         seals = read(folder / "summary.json").get("sealed_files")
         if seals is not None and seals != {
-            raw.with_suffix(".json").name: sha(raw.with_suffix(".json")) for raw in parts(folder)
+            raw.with_suffix(".json").name: sha(raw.with_suffix(".json"))
+            for raw in parts(folder, fmt)
         }:
             raise ValueError("missing or changed manifest")
-    for raw in parts(folder):
+    for raw in parts(folder, fmt):
         meta = read(raw.with_suffix(".json"))
         if meta != manifest(raw, meta["state"] == "INTERRUPTED"):
             raise ValueError("segment digest mismatch")
-    return len(parts(folder))
+    return len(parts(folder, fmt))
 
 
 class Projection:
-    def __init__(self, folder, stats):
+    def __init__(self, folder, stats, fmt=GNSS, meta=None, samples=None):
         self.folder = folder
         self.stats = stats
-        self.stream = Stream()
+        self.fmt = fmt
+        self.meta = meta or {}
+        self.samples = samples
+        self.stream = fmt.decoder()
         self.base = 0
         self.epoch = -1
         self.segments: deque = deque()
@@ -153,7 +218,7 @@ class Projection:
             if self.epoch != -1:
                 self.finish()
             self.epoch = epoch
-            self.stream = Stream()
+            self.stream = self.fmt.decoder()
             self.base = 0 if self.last is None else self.last[0] + self.last[1]
             self.segments.clear()
         total = self.base + self.stream.offset + len(self.stream.buf)
@@ -196,6 +261,32 @@ class Projection:
             }
             if self.stats.get("last_clock_step_ns") == mono:
                 row["host_clock_event"] = "CLOCK_STEP"
+            if self.fmt.name == "crsf":
+                row.update(
+                    schema_version=1,
+                    node_id=self.meta["node_id"],
+                    receiver_id=self.meta["receiver_id"],
+                    session_id=self.folder.name,
+                    boot_id=self.meta["boot_id"],
+                    connection_generation=self.epoch,
+                    host_monotonic_ns=mono or None,
+                    frame_type=values.get("frame_type"),
+                    data_quality=(
+                        "INVALID"
+                        if status != "OK" or values.get("invalid")
+                        else "UNKNOWN_FRAME"
+                        if values.get("unknown")
+                        else "OBSERVED"
+                    ),
+                )
+                if status == "OK":
+                    self.stats["crc_ok_frames"] = self.stats.get("crc_ok_frames", 0) + 1
+                elif status == "BAD_CRC":
+                    self.stats["crc_error_frames"] = self.stats.get("crc_error_frames", 0) + 1
+                if status == "OK" and not values.get("invalid") and not values.get("unknown"):
+                    self.stats["valid_frames"] = self.stats.get("valid_frames", 0) + 1
+                    self.stats["last_observation_ns"] = mono
+                    self.stats["last_observation_generation"] = self.epoch
             self.rows.append(
                 (self.folder.name, seq, mono, topic, status, json.dumps(row, allow_nan=False))
             )
@@ -234,19 +325,7 @@ class Projection:
 
     def flush(self):
         self.stats["messages"] = dict(self.counts)
-        supported = [
-            "GGA",
-            "GNS",
-            "GSA",
-            "GSV",
-            "RMC",
-            "VTG",
-            "GST",
-            "GLL",
-            "ZDA",
-            *("NAV-" + v for v in NAV.values() if v != "POSECEF"),
-            *("MON-" + v for v in MON.values()),
-        ]
+        supported = self.fmt.topics
         self.stats["capabilities"] = {
             "decoder": "SUPPORTED",
             "receiver_support": "UNKNOWN",
@@ -266,6 +345,10 @@ class Projection:
                 self.stats.get("max_read_to_commit_ms", 0),
                 (time.monotonic_ns() - self.rows[0][2]) / 1e6,
             )
+        if self.samples is not None and self.rows[0][2]:
+            observe_latency(
+                self.samples, "read_to_commit_ms", (time.monotonic_ns() - self.rows[0][2]) / 1e6
+            )
         self.stats["indexed"] += len(self.rows)
         self.stats["last_committed_sequence"] = self.rows[-1][1]
         self.rows.clear()
@@ -273,14 +356,15 @@ class Projection:
     def finish(self):
         if self.stream.buf:
             self.stats["partial_tail_bytes"] = len(self.stream.buf)
-        self.stats["incomplete_gsv"] = len(self.stream.cycles)
+        if isinstance(self.stream, Stream):
+            self.stats["incomplete_gsv"] = len(self.stream.cycles)
         if self.previous:
             self.parse(b"", self.previous[0], self.previous[1], True)
         self.flush()
 
     def worker(self, inbox, interval):
         try:
-            with closing(connect(self.folder.parent.parent)) as self.db:
+            with closing(connect(self.folder.parent.parent, self.fmt)) as self.db:
                 deadline = time.monotonic() + interval
                 self.stats["sqlite"] = "AVAILABLE"
                 while True:
@@ -319,10 +403,10 @@ def chunks(raw):
             pos += len(data)
 
 
-def recover(root, force=False):
+def recover(root, force=False, fmt=GNSS):
     results = {}
     try:
-        with closing(connect(root)) as db:
+        with closing(connect(root, fmt)) as db:
             if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise sqlite3.DatabaseError("integrity")
             for folder in sorted((root / "sessions").glob("session-*")):
@@ -341,16 +425,19 @@ def recover(root, force=False):
                     ):
                         continue
                     meta = read(folder / "session.json")
-                    if meta["session_id"] != folder.name:
+                    if (
+                        meta["session_id"] != folder.name
+                        or meta.get("protocol", "gnss") != fmt.name
+                    ):
                         raise ValueError("session mismatch")
-                    for raw in parts(folder):
+                    for raw in parts(folder, fmt):
                         if not summary.exists() and not raw.with_suffix(".json").exists():
                             save(raw.with_suffix(".json"), manifest(raw, True))
-                    verify(folder)
+                    verify(folder, fmt)
                     stats: dict = {}
-                    parser = Projection(folder, stats)
+                    parser = Projection(folder, stats, fmt, meta)
                     parser.db = db
-                    for raw in parts(folder):
+                    for raw in parts(folder, fmt):
                         for item in chunks(raw):
                             parser.push(item)
                     parser.finish()
@@ -358,7 +445,7 @@ def recover(root, force=False):
                     stats.update(
                         state="RECOVERED",
                         sealed_files={f.name: sha(f) for f in folder.glob("segment-*.json")},
-                        bytes_recovered=sum(x.stat().st_size for x in parts(folder)),
+                        bytes_recovered=sum(x.stat().st_size for x in parts(folder, fmt)),
                     )
                     event(folder, "REINDEXED" if summary.exists() else "INTERRUPTED", **stats)
                     if not summary.exists():
@@ -373,8 +460,10 @@ def recover(root, force=False):
 
 
 class Writer:
-    def __init__(self, root, meta, settings):
+    def __init__(self, root, meta, settings, fmt=GNSS):
         self.root = root
+        self.fmt = fmt
+        self.samples: dict = {}
         self.folder = root / "sessions" / ("session-" + uuid4().hex)
         self.folder.mkdir(mode=0o700)
         syncdir(self.folder.parent)
@@ -396,7 +485,13 @@ class Writer:
         )
         self.q: queue.Queue = queue.Queue(512)
         self.worker = threading.Thread(
-            target=Projection(self.folder, self.stats).worker,
+            target=Projection(
+                self.folder,
+                self.stats,
+                fmt,
+                self.meta,
+                self.samples if fmt.name == "crsf" else None,
+            ).worker,
             args=(self.q, min(450, settings["commit_interval_ms"]) / 1000),
             daemon=True,
         )
@@ -455,11 +550,14 @@ class Writer:
             self.pos = 0
             self.opened = time.monotonic()
             syncdir(self.folder)
+        write_start = time.monotonic_ns()
         if self.fp.write(data) != len(data):
             raise OSError("short write")
         self.stats["bytes_written"] += len(data)
         if self.idx.write(STAMP.pack(self.pos, wall, mono, len(data), epoch)) != STAMP.size:
             raise OSError("short index write")
+        if self.fmt.name == "crsf":
+            observe_latency(self.samples, "write_ms", (time.monotonic_ns() - write_start) / 1e6)
         self.pending.append((self.raw.stem, self.pos, wall, mono, epoch, data))
         if len(self.pending) >= 256:
             self.due = 0
@@ -473,6 +571,13 @@ class Writer:
             os.fdatasync(self.idx.fileno())
             latency = 1000 * (time.monotonic() - start)
             self.peak = max(self.peak, latency)
+            if self.fmt.name == "crsf":
+                observe_latency(self.samples, "sync_ms", latency)
+                observe_latency(
+                    self.samples,
+                    "read_to_sync_ms",
+                    (time.monotonic_ns() - self.pending[0][3]) / 1e6,
+                )
             self.stats["max_read_to_sync_ms"] = max(
                 self.stats.get("max_read_to_sync_ms", 0),
                 (time.monotonic_ns() - self.pending[0][3]) / 1e6,
@@ -502,7 +607,7 @@ class Writer:
             self.fp.close()
             self.idx.close()
             self.fp = None
-            target = self.raw.with_suffix(".ubx")
+            target = self.raw.with_suffix(self.fmt.extension)
             self.raw.rename(target)
             syncdir(self.folder)
             save(target.with_suffix(".json"), manifest(target))
@@ -538,6 +643,8 @@ class Writer:
         s["sealed_files"] = {f.name: sha(f) for f in self.folder.glob("segment-*.json")}
         if s["projection_drops"]:
             s["sqlite"] = "DEGRADED"
+        if self.fmt.name == "crsf":
+            s["latency_ms"] = percentiles(self.samples)
         self.publish()
         save(self.folder / "summary.json", s)
         return s

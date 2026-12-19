@@ -15,11 +15,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .clock import observe
-from .gnss_store import Writer, event, exclusive, read, recover, save
+from .gnss_store import GNSS, Writer, event, exclusive, read, recover, save
 from .gnss_stream import Stream
+from .linux_baud import UnsupportedBaudrate, set_speed
 from .provenance import PROCESS, config_digest
 
 BAUD = (4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
+CRSF_BAUD = (115200, 400000, 416666, 420000)
 TTY = r"/dev/tty(?:USB|ACM|AMA|S|THS)[0-9]{1,4}"
 STABLE = r"/dev/serial/by-(?:id|path)/[A-Za-z0-9_.:+-]+"
 BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
@@ -53,19 +55,19 @@ def suffix():
     return name.removeprefix("ofn-edge")
 
 
-def default_state():
+def default_state(protocol="gnss"):
     return Path(
         layout()
-        .get("gnss", {})
-        .get("state", home("STATE", ".local/state") / ("openfieldnet-gnss" + suffix()))
+        .get(protocol, {})
+        .get("state", home("STATE", ".local/state") / (f"openfieldnet-{protocol}" + suffix()))
     )
 
 
-def config_path():
+def config_path(protocol="gnss"):
     return Path(
         layout()
-        .get("gnss", {})
-        .get("config", home("CONFIG", ".config") / "openfieldnet" / ("gnss" + suffix() + ".toml"))
+        .get(protocol, {})
+        .get("config", home("CONFIG", ".config") / "openfieldnet" / (protocol + suffix() + ".toml"))
     )
 
 
@@ -77,7 +79,7 @@ def valid_path(device, test=False):
     )
 
 
-def load(path):
+def load(path, protocol="gnss"):
     data = tomllib.loads(path.read_text())
     schema = {
         "node": {"id"},
@@ -123,12 +125,13 @@ def load(path):
         if key not in schema or not isinstance(table, dict) or table.keys() - schema[key]:
             raise ValueError("unknown GNSS setting")
     r = data["receiver"]
+    rates, wire = (BAUD, "auto") if protocol == "gnss" else (CRSF_BAUD, "crsf")
     if (
         not valid_path(r["device"])
         or r["device"].endswith(("/.", "/.."))
         or type(r["baudrate"]) is not int
-        or r["baudrate"] not in BAUD
-        or r.get("protocol", "auto") != "auto"
+        or r["baudrate"] not in rates
+        or r.get("protocol", wire) != wire
     ):
         raise ValueError("invalid tty, baudrate or protocol")
     for key in ("node", "receiver"):
@@ -137,14 +140,19 @@ def load(path):
     storage = data["storage"]
     root = Path(storage["directory"]).expanduser()
     if (
-        (path == config_path() and layout().get("gnss") and root != default_state())
+        (
+            path == config_path(protocol)
+            and layout().get(protocol)
+            and root != default_state(protocol)
+        )
         or not root.is_absolute()
         or root.resolve() != root
         or root.name in ("openfieldnet-edge", "releases")
         or root == Path.home()
         or (root / "edge.db").exists()
+        or (root / ("gnss.db" if protocol == "crsf" else "crsf.db")).exists()
     ):
-        raise ValueError("use dedicated absolute GNSS state")
+        raise ValueError("use dedicated absolute recorder state")
     rec = data.get("recording", {})
     clock = data.get("time", {})
     if (
@@ -216,6 +224,12 @@ def identify(device, test=False):
                 if (folder / name).is_file():
                     result[field] = (folder / name).read_text().strip()[:128]
             break
+    if not result["port"] and target.parent == Path("/dev"):
+        result["port"] = (
+            target.name
+            if result["driver"] and not target.name.startswith(("ttyUSB", "ttyACM"))
+            else None
+        )
     if target.name.startswith(("ttyUSB", "ttyACM")) and not result["port"]:
         raise ValueError("USB identity missing")
     return result
@@ -255,12 +269,7 @@ def opened(receiver, baud, test=False, binding=None):
         signature = {k: identity[k] for k in ("vid", "pid", "driver", "serial", "port")}
         if binding is not None and binding.exists() and read(binding) != signature:
             raise ValueError("identity changed")
-        attrs = termios.tcgetattr(fd)
-        speed = getattr(termios, "B" + str(baud))
-        attrs[:6] = [0, 0, termios.CS8 | termios.CLOCAL | termios.CREAD, 0, speed, speed]
-        attrs[6][termios.VMIN] = 1
-        attrs[6][termios.VTIME] = 0
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        set_speed(fd, baud)
         yield fd, identity
     finally:
         os.close(fd)
@@ -284,7 +293,7 @@ def probe(r, scan=False):
     return {"baudrate": "UNKNOWN"}
 
 
-def capture(r, pipe, stats, stop, binding, test):
+def capture(r, pipe, stats, stop, binding, test, paused=None):
     epoch = 0
     while not stop.is_set():
         try:
@@ -299,6 +308,9 @@ def capture(r, pipe, stats, stop, binding, test):
                     device=ident, connection="CONNECTED", connections=epoch, fix_valid=None
                 )
                 while not stop.is_set():
+                    if paused is not None and paused.is_set():
+                        stop.wait(0.2)
+                        continue
                     if not select.select([fd], [], [], 0.2)[0]:
                         continue
                     data = os.read(fd, 16384)
@@ -313,6 +325,8 @@ def capture(r, pipe, stats, stop, binding, test):
                         stats["queue_overflows"] += 1
                         stats["dropped_bytes"] += len(data)
                         epoch += 1
+        except UnsupportedBaudrate:
+            stats["connection"] = "UNSUPPORTED_BAUDRATE"
         except BlockingIOError:
             stats["connection"] = "DEVICE_BUSY"
         except PermissionError:
@@ -334,11 +348,20 @@ def clocks(stats, stop, chrony):
         stop.wait(60)
 
 
-def record(cfg, stop, duration=None, test=False):
+def observation_state(stats, now_ns):
+    if stats.get("connection") != "CONNECTED":
+        return stats.get("connection", "WAITING_DEVICE")
+    last = stats.get("last_observation_ns")
+    if last is None or stats.get("connections") != stats.get("last_observation_generation"):
+        return "NO_VALID_FRAMES"
+    return "STALE" if now_ns - last > 3_000_000_000 else "CONNECTED"
+
+
+def record(cfg, stop, duration=None, test=False, fmt=GNSS):
     root = cfg["root"]
     r = cfg["receiver"]
-    with exclusive(root):
-        recovery = recover(root)
+    with exclusive(root, fmt):
+        recovery = recover(root, fmt=fmt)
         meta = {
             "node_id": cfg["node_id"],
             "receiver_id": r["id"],
@@ -350,13 +373,17 @@ def record(cfg, stop, duration=None, test=False):
             "pid": os.getpid(),
             "config_sha256": cfg["config_digest"],
         }
-        w = Writer(root, meta, cfg)
+        passive_crsf = fmt.name == "crsf"
+        if passive_crsf:
+            meta["protocol"] = fmt.name
+        w = Writer(root, meta, cfg, fmt)
+        paused = threading.Event() if passive_crsf else None
         s = w.stats
         s["recovery"] = recovery
         pipe: queue.Queue = queue.Queue(256)
         reader = threading.Thread(
             target=capture,
-            args=(r, pipe, s, stop, root / ("identity-" + r["id"] + ".json"), test),
+            args=(r, pipe, s, stop, root / ("identity-" + r["id"] + ".json"), test, paused),
             daemon=True,
         )
         clock = threading.Thread(target=clocks, args=(s, stop, cfg["chrony"]), daemon=True)
@@ -385,8 +412,16 @@ def record(cfg, stop, duration=None, test=False):
                         if s.get("connection") == "CONNECTED"
                         else s.get("connection", "WAITING_DEVICE")
                     )
+                    if paused is not None:
+                        if s["state"] == "STORAGE_BLOCKED":
+                            paused.set()
+                        else:
+                            paused.clear()
+                            s["state"] = observation_state(s, time.monotonic_ns())
                     current = (s["state"], s["dropped_bytes"], s["sqlite"], s.get("connections"))
                     if current != prev:
+                        if passive_crsf and s["state"] != "CONNECTED":
+                            s["last_anomaly"] = s["state"]
                         event(
                             w.folder,
                             s["state"],
@@ -427,6 +462,9 @@ def record(cfg, stop, duration=None, test=False):
             return w.close()
         except OSError:
             s.update(state="STORAGE_BLOCKED", error="WRITE_FAILED")
+            if passive_crsf and w.fp is not None:
+                w.fp.close()
+                w.idx.close()
             w.publish()
             raise
         finally:
@@ -434,9 +472,11 @@ def record(cfg, stop, duration=None, test=False):
             reader.join(2)
 
 
-def snapshot(root=None):
+def snapshot(root=None, protocol="gnss"):
     try:
-        s = read((root or default_state()) / "status.json")
+        s = read((root or default_state(protocol)) / "status.json")
+        if s.get("protocol", "gnss") != protocol:
+            raise ValueError("snapshot protocol mismatch")
         age = (time.monotonic_ns() - s["updated_ns"]) / 1e9
         s["age_s"] = age
         if s["boot_id"] != BOOT or not 0 <= age <= 3 or s["state"] in ("SEALED", "PARTIAL"):

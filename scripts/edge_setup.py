@@ -346,6 +346,7 @@ def parser():
             "verify",
             "inspect-legacy",
             "gnss",
+            "crsf",
             "migrate-legacy",
             "rollback",
             "repair",
@@ -541,11 +542,11 @@ def perform(a, interactive):
                     result["last_smoke"] = last
         print(json.dumps(result, indent=None if a.json else 2))
         return 0
-    if op == "gnss":
-        name = link.name.replace("ofn-edge", "ofn-gnss") + ".service"
+    if op in ("gnss", "crsf"):
+        name = link.name.replace("ofn-edge", f"ofn-{op}") + ".service"
         require(
             a.verb == "install" and not preview and a.approve == name,
-            f"use gnss install --approve {name}",
+            f"use {op} install --approve {name}",
         )
         with layout.lock(p / ".install.lock"):
             require(
@@ -554,7 +555,14 @@ def perform(a, interactive):
                 "protected or unverified installation",
             )
             return subprocess.call(
-                [p / "current/bin/ofn-gnss", "service", "install", "--approve", a.approve, "--json"]
+                [
+                    p / f"current/bin/ofn-{op}",
+                    "service",
+                    "install",
+                    "--approve",
+                    a.approve,
+                    "--json",
+                ]
             )
     if op == "bench":
         import edge_field
