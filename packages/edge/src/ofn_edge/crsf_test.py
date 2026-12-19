@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 from xml.etree import ElementTree
@@ -74,7 +75,7 @@ def physical(args) -> dict:
         for sig, handler in handlers.items():
             signal.signal(sig, handler)
     duration = time.monotonic() - start
-    with sqlite3.connect((cfg["root"] / "crsf.db").as_uri() + "?mode=ro", uri=True) as db:
+    with closing(sqlite3.connect((cfg["root"] / "crsf.db").as_uri() + "?mode=ro", uri=True)) as db:
         integrity = db.execute("PRAGMA quick_check").fetchone()[0]
     segments = store.verify(cfg["root"] / "sessions" / result["session_id"], CRSF)
     passed = (

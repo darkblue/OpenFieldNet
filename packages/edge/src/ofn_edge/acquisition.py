@@ -305,7 +305,11 @@ def capture(r, pipe, stats, stop, binding, test, paused=None):
                     save(binding, signature)
                 epoch += 1
                 stats.update(
-                    device=ident, connection="CONNECTED", connections=epoch, fix_valid=None
+                    device=ident,
+                    connection="CONNECTED",
+                    connections=epoch,
+                    fix_valid=None,
+                    connected_since_ns=time.monotonic_ns(),
                 )
                 while not stop.is_set():
                     if paused is not None and paused.is_set():
@@ -352,7 +356,15 @@ def observation_state(stats, now_ns):
     if stats.get("connection") != "CONNECTED":
         return stats.get("connection", "WAITING_DEVICE")
     last = stats.get("last_observation_ns")
-    if last is None or stats.get("connections") != stats.get("last_observation_generation"):
+    generation = stats.get("connected_since_ns")
+    if (
+        last is None
+        or (generation is not None and last < generation)
+        or (
+            generation is None
+            and stats.get("connections") != stats.get("last_observation_generation")
+        )
+    ):
         return "NO_VALID_FRAMES"
     return "STALE" if now_ns - last > 3_000_000_000 else "CONNECTED"
 
@@ -379,6 +391,8 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
         w = Writer(root, meta, cfg, fmt)
         paused = threading.Event() if passive_crsf else None
         s = w.stats
+        if passive_crsf:
+            s.update(crc_ok_frames=0, crc_error_frames=0, valid_frames=0)
         s["recovery"] = recovery
         pipe: queue.Queue = queue.Queue(256)
         reader = threading.Thread(

@@ -79,7 +79,7 @@ test("align two imported logs independently and hide out-of-window pose readings
   }
 
   await page.getByRole("button", { name: "Flight Review" }).click();
-  const additional = page.getByLabel("附加日志");
+  const additional = page.getByRole("combobox", { name: /^附加日志/ });
   await additional.selectOption(imports[0]);
   await additional.selectOption(imports[1]);
   const form = page.locator("details").filter({ has: page.getByText("为附加日志设置时间锚点", { exact: true }) });

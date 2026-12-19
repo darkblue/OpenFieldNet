@@ -16,6 +16,7 @@ import sys
 import threading
 import tomllib
 from contextlib import ExitStack, closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import acquisition as ac
@@ -199,14 +200,29 @@ def rows(folder, limit, start, fmt=store.GNSS):
     with closing(
         sqlite3.connect((folder.parent.parent / (fmt.name + ".db")).as_uri() + "?mode=ro", uri=True)
     ) as db:
-        for (text,) in db.execute(
-            "SELECT data FROM frames WHERE session=? AND seq>=? ORDER BY seq LIMIT ?",
+        for seq, text in db.execute(
+            "SELECT seq,data FROM frames WHERE session=? AND seq>=? ORDER BY seq LIMIT ?",
             (folder.name, start, limit),
         ):
             row = json.loads(text)
             if fmt.name == "crsf":
                 # The session carries the immutable build once, outside the hot SQLite path.
-                row["build_identity"] = meta.get("build", {})
+                wall = row["host_ns"]
+                row.update(
+                    schema_version=1,
+                    node_id=meta["node_id"],
+                    receiver_id=meta["receiver_id"],
+                    boot_id=meta["boot_id"],
+                    build_identity=meta.get("build", {}),
+                    session_id=folder.name,
+                    sequence_number=seq,
+                    connection_generation=row["connection"],
+                    host_monotonic_ns=row["monotonic_timestamp_ns"],
+                    timestamp_source="LINUX_READ" if wall else "UNKNOWN",
+                    timestamp_uncertainty=None,
+                    frame_type=row.get("frame_type"),
+                    host_utc=datetime.fromtimestamp(wall / 1e9, UTC).isoformat() if wall else None,
+                )
             yield row
 
 

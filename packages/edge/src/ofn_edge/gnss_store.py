@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import queue
+import resource
 import shutil
 import sqlite3
 import struct
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
@@ -70,7 +72,7 @@ def observe_latency(samples, field, age_ms):
 def percentiles(samples):
     result = {}
     for field, values in samples.items():
-        sorted_values = sorted(values)
+        sorted_values = sorted(values.copy())
         result[field] = {
             "samples": len(values),
             **{
@@ -118,7 +120,8 @@ def sha(path):
 @contextmanager
 def exclusive(root, fmt=GNSS):
     private_directory(root, create=True)
-    with (root / "writer.lock").open("a") as lock:
+    lock_fd = os.open(root / "writer.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(lock_fd, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_NB | fcntl.LOCK_EX)
         private_directory(root / "sessions", create=True)
         other = "crsf" if fmt.name == "gnss" else "gnss"
@@ -236,6 +239,35 @@ class Projection:
         self.last = (total, len(data))
         self.parse(data, wall, mono, False)
 
+    def crsf_row(self, row, status, values):
+        # Capture identity and clock constants are exported from session metadata.
+        compact = {
+            key: row[key]
+            for key in (
+                "raw_segment_id",
+                "raw_offset",
+                "raw_length",
+                "host_ns",
+                "monotonic_timestamp_ns",
+                "connection",
+                "topic",
+                "checksum_status",
+            )
+        }
+        if "host_clock_event" in row:
+            compact["host_clock_event"] = row["host_clock_event"]
+        compact.update(
+            data_quality=(
+                "INVALID"
+                if status != "OK" or values.get("invalid")
+                else "UNKNOWN_FRAME"
+                if values.get("unknown")
+                else "OBSERVED"
+            ),
+            **values,
+        )
+        return compact
+
     def parse(self, data, wall, mono, final):
         for pos, size, topic, status, values in self.stream.feed(data, mono, final):
             seq = self.base + pos
@@ -262,23 +294,7 @@ class Projection:
             if self.stats.get("last_clock_step_ns") == mono:
                 row["host_clock_event"] = "CLOCK_STEP"
             if self.fmt.name == "crsf":
-                row.update(
-                    schema_version=1,
-                    node_id=self.meta["node_id"],
-                    receiver_id=self.meta["receiver_id"],
-                    session_id=self.folder.name,
-                    boot_id=self.meta["boot_id"],
-                    connection_generation=self.epoch,
-                    host_monotonic_ns=mono or None,
-                    frame_type=values.get("frame_type"),
-                    data_quality=(
-                        "INVALID"
-                        if status != "OK" or values.get("invalid")
-                        else "UNKNOWN_FRAME"
-                        if values.get("unknown")
-                        else "OBSERVED"
-                    ),
-                )
+                row = self.crsf_row(row, status, values)
                 if status == "OK":
                     self.stats["crc_ok_frames"] = self.stats.get("crc_ok_frames", 0) + 1
                 elif status == "BAD_CRC":
@@ -288,7 +304,14 @@ class Projection:
                     self.stats["last_observation_ns"] = mono
                     self.stats["last_observation_generation"] = self.epoch
             self.rows.append(
-                (self.folder.name, seq, mono, topic, status, json.dumps(row, allow_nan=False))
+                (
+                    self.folder.name,
+                    seq,
+                    mono,
+                    topic,
+                    status,
+                    json.dumps(row, allow_nan=False, separators=(",", ":")),
+                )
             )
             self.stats["checksum_failures"] += status != "OK"
             self.stats["invalid"] += bool(values.get("invalid"))
@@ -464,6 +487,7 @@ class Writer:
         self.root = root
         self.fmt = fmt
         self.samples: dict = {}
+        self.measure = fmt.name == "crsf" or bool(settings.get("measure_latency"))
         self.folder = root / "sessions" / ("session-" + uuid4().hex)
         self.folder.mkdir(mode=0o700)
         syncdir(self.folder.parent)
@@ -490,7 +514,7 @@ class Writer:
                 self.stats,
                 fmt,
                 self.meta,
-                self.samples if fmt.name == "crsf" else None,
+                self.samples if self.measure else None,
             ).worker,
             args=(self.q, min(450, settings["commit_interval_ms"]) / 1000),
             daemon=True,
@@ -556,7 +580,7 @@ class Writer:
         self.stats["bytes_written"] += len(data)
         if self.idx.write(STAMP.pack(self.pos, wall, mono, len(data), epoch)) != STAMP.size:
             raise OSError("short index write")
-        if self.fmt.name == "crsf":
+        if self.measure:
             observe_latency(self.samples, "write_ms", (time.monotonic_ns() - write_start) / 1e6)
         self.pending.append((self.raw.stem, self.pos, wall, mono, epoch, data))
         if len(self.pending) >= 256:
@@ -571,7 +595,7 @@ class Writer:
             os.fdatasync(self.idx.fileno())
             latency = 1000 * (time.monotonic() - start)
             self.peak = max(self.peak, latency)
-            if self.fmt.name == "crsf":
+            if self.measure:
                 observe_latency(self.samples, "sync_ms", latency)
                 observe_latency(
                     self.samples,
@@ -620,6 +644,15 @@ class Writer:
             updated_ns=time.monotonic_ns(),
             observed_at=now(),
         )
+        if self.measure:
+            wal = self.root / (self.fmt.name + ".db-wal")
+            try:
+                s["wal_peak_bytes"] = max(s.get("wal_peak_bytes", 0), wal.stat().st_size)
+            except FileNotFoundError:
+                pass
+            s["input_queue_peak_sampled"] = max(
+                s.get("input_queue_peak_sampled", 0), s.get("queue", 0)
+            )
         save(self.root / "status.json", s)
 
     def close(self):
@@ -643,8 +676,15 @@ class Writer:
         s["sealed_files"] = {f.name: sha(f) for f in self.folder.glob("segment-*.json")}
         if s["projection_drops"]:
             s["sqlite"] = "DEGRADED"
-        if self.fmt.name == "crsf":
-            s["latency_ms"] = percentiles(self.samples)
+        if self.measure:
+            s["latency_ms"] = percentiles(self.samples.copy())
+            s["cpu_s"] = time.process_time()
+            s["rss_peak_kib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            try:
+                io = Path("/proc/self/io").read_text()
+                s["process_write_bytes"] = int(io.split("\nwrite_bytes: ")[1].split()[0])
+            except (ValueError, IndexError, OSError):
+                pass
         self.publish()
         save(self.folder / "summary.json", s)
         return s

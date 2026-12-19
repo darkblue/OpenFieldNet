@@ -12,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from . import acquisition as ac
@@ -180,7 +180,7 @@ def execute(args: argparse.Namespace):
             return store.recover(root, True, CRSF)
     store.private_directory(root)
     if action == "check-store":
-        with sqlite3.connect((root / "crsf.db").as_uri() + "?mode=ro", uri=True) as db:
+        with closing(sqlite3.connect((root / "crsf.db").as_uri() + "?mode=ro", uri=True)) as db:
             return {
                 "integrity": [row[0] for row in db.execute("PRAGMA quick_check").fetchmany(10)],
                 "indexed": db.execute("SELECT count(*) FROM frames").fetchone()[0],
@@ -206,7 +206,9 @@ def execute(args: argparse.Namespace):
 
 def main() -> int:
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
     parser.add_argument("--version", action="version", version=PROCESS.version)
     parser.add_argument(
         "--build-info", action="version", version=json.dumps(PROCESS.observe("CRSF", None))

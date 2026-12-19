@@ -139,3 +139,85 @@ def test_protocol_defaults_and_no_live_routing():
     for module in ("crsf_cli.py", "crsf_stream.py", "linux_baud.py"):
         source = (scope / module).read_text()
         assert all(word not in source for word in ("os.write(", "mqtt", "mavlink", "O_RDWR"))
+
+
+def test_reconnect_starts_new_generation(tmp_path, monkeypatch):
+    import queue
+    import threading
+    from contextlib import contextmanager
+
+    first = pty.openpty()
+    second = pty.openpty()
+    devices = iter((first, second))
+    real_open = acquisition.opened
+    stop = threading.Event()
+    stream: queue.Queue = queue.Queue(16)
+    status = {"bytes_received": 0, "queue_overflows": 0, "dropped_bytes": 0}
+
+    @contextmanager
+    def simulated_open(receiver, baud, test, binding):
+        try:
+            _master, slave = next(devices)
+        except StopIteration:
+            raise FileNotFoundError from None
+        with real_open({"device": os.ttyname(slave)}, baud, True, binding) as port:
+            yield port
+
+    def read_ready(number):
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            if status.get("connections") == number:
+                return
+            time.sleep(0.02)
+        pytest.fail(f"generation {number} not connected")
+
+    monkeypatch.setattr(acquisition, "opened", simulated_open)
+    reader = threading.Thread(
+        target=acquisition.capture,
+        args=({"baudrate": 420000}, stream, status, stop, tmp_path / "identity.json", True),
+    )
+    reader.start()
+    master_closed = False
+    try:
+        read_ready(1)
+        os.write(first[0], sample(4))
+        assert stream.get(timeout=3)[2] == 1
+        os.close(first[0])
+        master_closed = True
+        read_ready(2)
+        os.write(second[0], sample(5))
+        assert stream.get(timeout=3)[2] == 2
+    finally:
+        stop.set()
+        reader.join(3)
+        for descriptor in (*first[1:], *second) if master_closed else (*first, *second):
+            os.close(descriptor)
+    assert not reader.is_alive()
+
+
+def test_replay_does_not_modify_sealed_capture(tmp_path):
+    from ofn_edge.gnss_cli import rows
+
+    target = tmp_path / "preserved"
+    assert pty_trial(1, preserve=target)["result"] == "PASS"
+    folder = next((target / "sessions").glob("session-*"))
+    before = {p.name: gnss_store.sha(p) for p in gnss_store.parts(folder, CRSF)}
+    page = list(rows(folder, 1, 0, CRSF))
+    assert page[0]["data_quality"] == "OBSERVED" and "build_identity" in page[0]
+    with gnss_store.exclusive(target, CRSF):
+        (target / "crsf.db").rename(target / "saved.db")
+        assert gnss_store.recover(target, True, CRSF)[folder.name] == "RECOVERED"
+    assert page == list(rows(folder, 1, 0, CRSF))
+    assert before == {p.name: gnss_store.sha(p) for p in gnss_store.parts(folder, CRSF)}
+
+
+def test_build_info_keeps_json_unwrapped(monkeypatch, capsys):
+    import json
+    import sys
+
+    from ofn_edge.crsf_cli import main
+
+    monkeypatch.setattr(sys, "argv", ["ofn-crsf", "--build-info"])
+    with pytest.raises(SystemExit, match="0"):
+        main()
+    assert json.loads(capsys.readouterr().out)["device"] == "CRSF"

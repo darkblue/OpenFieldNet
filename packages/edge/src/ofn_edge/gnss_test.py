@@ -68,6 +68,7 @@ def child(root, device, baud, fmt=store.GNSS):
         min_free_mib=1,
         segment_seconds=2,
         chrony=False,
+        measure_latency=True,
     )
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
@@ -117,10 +118,13 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sa
             # Native upgrade trial only. Copy the sealed PTY journal after child exit.
             shutil.copytree(root, preserve)
         before = ac.snapshot(root, fmt.name)
+        recovery_s = None
         if kill:
+            recovery_start = time.monotonic()
             with store.exclusive(root, fmt):
                 store.recover(root, fmt=fmt)
                 store.recover(root, True, fmt)
+            recovery_s = time.monotonic() - recovery_start
         stats = store.read(folder / ("recovery.json" if kill else "summary.json"))
         with closing(sqlite3.connect(root / (fmt.name + ".db"))) as db:
             count = db.execute("select count(*) from frames").fetchone()[0]
@@ -169,26 +173,24 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sa
                 for k in ("max_read_to_sync_ms", "max_read_to_commit_ms")
             )
             else "FAIL",
-            **(
-                {
-                    "journal_bytes": {
-                        name: sum(p.stat().st_size for p in root.rglob(pattern))
-                        for name, pattern in (
-                            ("database", "*.db"),
-                            ("wal", "*-wal"),
-                            ("raw", "*" + fmt.extension),
-                            ("time_index", "*.idx"),
-                            ("metadata", "*.json"),
-                        )
-                    },
-                    "latency_ms": stats.get("latency_ms"),
-                    "projection_drops": before.get("projection_drops"),
-                    "queue": before.get("queue"),
-                    "write_bytes": before.get("process_write_bytes"),
-                }
-                if fmt.name == "crsf"
-                else {}
+            "journal_bytes": {
+                "database": (root / (fmt.name + ".db")).stat().st_size,
+                "wal_peak_sampled": max(
+                    stats.get("wal_peak_bytes", 0), before.get("wal_peak_bytes", 0)
+                ),
+                "raw": len(raw),
+                "time_index": sum(p.stat().st_size for p in root.rglob("*.idx")),
+                "metadata": sum(p.stat().st_size for p in root.rglob("*.json")),
+            },
+            "latency_ms": stats.get("latency_ms"),
+            "projection_drops": before.get("projection_drops"),
+            "input_queue_peak_sampled": max(
+                stats.get("input_queue_peak_sampled", 0), before.get("input_queue_peak_sampled", 0)
             ),
+            "write_bytes": stats.get("process_write_bytes", before.get("process_write_bytes")),
+            "process_rss_peak_kib": stats.get("rss_peak_kib"),
+            "process_cpu_s": stats.get("cpu_s"),
+            "recovery_s": recovery_s,
             "child_max_rss_kib": child_usage.ru_maxrss,
             "child_cpu_s": child_usage.ru_utime + child_usage.ru_stime,
         }
