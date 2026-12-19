@@ -1,5 +1,8 @@
 name: Standalone Linux edge runtime
 on:
+  workflow_call:
+    inputs:
+      mode: {type: string, default: smoke}
   workflow_dispatch:
     inputs:
       release_version:
@@ -7,6 +10,7 @@ on:
         required: false
         type: string
   push:
+    branches: [main]
     paths:
       - '.github/workflows/**'
       - 'packages/**'
@@ -44,18 +48,28 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - name: Read candidate version
         run: |
           grep -Ex '0\.[1-9][0-9]*\.[0-9]+' VERSION
           echo "RELEASE=$(cat VERSION)" >> "$GITHUB_ENV"
           echo "STAGE=$(cut -d. -f2- VERSION)" >> "$GITHUB_ENV"
-      - name: Test edge and existing station behavior
+      - name: Install locked native dependencies
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
           uv sync --locked --all-packages
-          uv run --locked --all-packages pytest -q
-      - name: Install, run offline, reject a damaged upgrade and uninstall
+      - name: Run the complete Python baseline on each release architecture
+        if: inputs.mode != 'smoke' && inputs.mode != 'full'
+        run: make test PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/native.xml --durations=20"
+      - name: Exercise native edge and station behavior
+        if: inputs.mode == 'smoke' || inputs.mode == 'full'
+        run: make test-edge PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/native.xml --durations=20"
+      - uses: actions/upload-artifact@v6
+        if: '${{ !cancelled() }}'
+        with:
+          name: native-python-${{ matrix.platform }}
+          path: ${{ runner.temp }}/native.xml
+      - name: Install and run the standalone core wheel
         env:
           OFN_RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
@@ -72,6 +86,12 @@ jobs:
           "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" run --samples 3 > "$dest/robot.json"
           test "$(jq -r .source "$dest/robot.json")" = MOCK
           test "$(jq -r .resources.architecture "$dest/robot.json")" = "${{ matrix.cpu }}"
+          "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" check-store
+      - name: Verify corrupted install rejection, upgrade and rollback
+        if: inputs.mode != 'smoke'
+        run: |
+          dest="$RUNNER_TEMP/ofn-edge"
+          wheel=$(find "$dest/wheels" -name 'ofn_edge-*.whl' -type f -print -quit)
           if python3 scripts/edge_install.py --prefix "$dest/install" install --wheel "$wheel" --sha256 "$(printf '%064d' 0)"; then
             exit 1
           fi
@@ -92,7 +112,7 @@ jobs:
           test ! -e "$dest/install/current"
           test -s "$dest/state/robot/edge.db"
       - name: Verify offline MQTT recovery and application confirmation
-        if: matrix.platform == 'amd64'
+        if: matrix.platform == 'amd64' && inputs.mode != 'smoke'
         shell: bash
         run: |
           sudo apt-get update -qq
@@ -116,6 +136,7 @@ jobs:
             --program "$(uv run --no-sync which ofn-edge)"
           jq -e '.checks.configuration.status == "PASS" and .status == "NOT_RUN"' "$dest/preflight.jsonl"
       - name: Verify and run the native offline candidate
+        if: inputs.mode != 'smoke'
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
           bundle="$dest/pi-${{ matrix.platform }}"
@@ -176,6 +197,7 @@ jobs:
           python3 -B "$bundle/scripts/edge_pi_bench.py" --reference 3B --bundle "$bundle" --config "$dest/edge.toml"             --import-report "$dest/candidate-cloud.jsonl" --attachment markdown="$dest/candidate-cloud.md"             --output "$dest/candidate-import.json"
           jq -e '.status == "NOT_RUN" and .package.stage == env.STAGE' "$dest/candidate-import.json"
       - name: Verify offline evidence recording on both architectures
+        if: inputs.mode != 'smoke'
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
           bundle="$dest/pi-${{ matrix.platform }}"
@@ -189,13 +211,14 @@ jobs:
           "$py" -B "$rec" "$dest/check.zip" verify
           "$py" -B "$bundle/scripts/ground_import.py" --help
       - name: Verify three bundled bench roles and application evidence on isolated loopback
-        if: matrix.platform == 'amd64'
+        if: matrix.platform == 'amd64' && inputs.mode != 'smoke'
         run: |
           dest="$RUNNER_TEMP/ofn-edge"
           uv run --locked --all-packages python scripts/check_phase75_bench.py \
             --python "$dest/offline/current/bin/python" --bundle "$dest/pi-amd64" \
             --output "$dest/phase75-loopback.json"
       - name: Build and run both thin deployment images
+        if: inputs.mode != 'smoke'
         run: |
           docker build --platform linux/${{ matrix.platform }} -f deployments/edge.Dockerfile -t openfieldnet-edge:dev .
           docker build --platform linux/${{ matrix.platform }} --build-arg EDGE_PACKAGE=ofn-mavlink -f deployments/edge.Dockerfile -t openfieldnet-edge-station:dev .
@@ -206,6 +229,7 @@ jobs:
             docker image inspect --format '{{.RepoTags}} {{.Architecture}} {{.Size}}' "$image"
           done | tee "$RUNNER_TEMP/ofn-edge/images.txt"
       - uses: actions/upload-artifact@v6
+        if: inputs.mode != 'smoke'
         with:
           name: ofn-edge-${{ env.RELEASE }}-${{ matrix.platform }}-${{ github.sha }}-gha-${{ github.run_id }}.${{ github.run_attempt }}
           path: |
@@ -228,6 +252,7 @@ jobs:
             ${{ runner.temp }}/ofn-edge/pi-${{ matrix.platform }}/
   candidate:
     needs: edge
+    if: inputs.mode != 'smoke' && inputs.mode != 'full'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1

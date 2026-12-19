@@ -7,17 +7,16 @@ on:
         type: choice
         default: '60'
         options: ['60', '600']
-  push:
-    paths:
-      - '.github/workflows/phase-07-4-scale.yml'
-      - 'scripts/check_load_acceptance.py'
+  workflow_call:
+    inputs:
+      extended: {type: boolean, default: false}
 permissions: {contents: read}
 jobs:
   scale:
     strategy:
       fail-fast: false
       matrix:
-        seconds: ${{ fromJSON(github.event_name == 'push' && '[60,600]' || '[60]') }}
+        seconds: ${{ fromJSON(inputs.extended && '[60,600]' || '[60]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -25,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - run: uv sync --locked --all-packages
       - name: Measure 100 synthetic sources on an isolated TLS broker
         env:

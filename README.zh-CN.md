@@ -159,3 +159,5 @@ Xbox Wireless Controller 1708 是首个物理参考设备。Controller Inspector
 ## Phase 8.3 历史数据与无人值守记录
 
 参阅[树莓派操作手册](docs/deployment/edge-history-lifecycle.zh-CN.md)，了解多协议只读开机记录、可验证归档、清理预演及授权循环保留。
+
+[测试、CI 和发布门槛](docs/development-ci.zh-CN.md)

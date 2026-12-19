@@ -14,6 +14,10 @@ check_untyped_defs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "edge: native edge, installation and station compatibility",
+    "paced: duration-dependent PTY, recorder or subprocess trial",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 

@@ -1,7 +1,8 @@
 UV ?= uv
 COMPOSE ?= docker compose
+PYTEST_ARGS ?=
 export OFN_GIT_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
-.PHONY: bootstrap dev demo test lint build viewer prepare
+.PHONY: bootstrap dev demo test test-fast test-edge test-integration test-full lint build viewer prepare
 prepare:
 	python3 scripts/bootstrap.py
 bootstrap: prepare
@@ -16,7 +17,18 @@ demo: build
 dev: demo
 	npm --prefix apps/dashboard run dev
 test:
-	$(UV) run --locked --all-packages pytest
+	$(UV) run --locked --all-packages pytest $(PYTEST_ARGS)
+test-fast:
+	$(UV) run --locked --all-packages pytest -m "not paced" $(PYTEST_ARGS)
+test-edge:
+	$(UV) run --locked --all-packages pytest -m edge $(PYTEST_ARGS)
+test-integration:
+	$(UV) run --locked --all-packages pytest tests/integration $(PYTEST_ARGS)
+test-full: test review
+	$(MAKE) lint
+	cd apps/dashboard && npx playwright install chromium
+	$(MAKE) e2e
+	npm --prefix apps/dashboard run test:e2e -- --config playwright.flight.config.ts
 lint:
 	$(UV) run --locked --all-packages ruff check apps packages tests scripts deployments/migrations
 	$(UV) run --locked --all-packages ruff format --check apps packages tests scripts deployments/migrations

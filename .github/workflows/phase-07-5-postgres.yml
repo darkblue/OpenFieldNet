@@ -1,10 +1,9 @@
 name: Phase 7.5 sustained PostgreSQL history
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/phase-07-5-postgres.yml'
-      - 'scripts/check_postgres_batches.py'
+  workflow_call:
+    inputs:
+      seconds: {type: string, default: '600'}
 permissions: {contents: read}
 jobs:
   sustained:
@@ -26,11 +25,11 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
-      - name: Test ten minutes of synthetic observations, then restart the database
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
+      - name: Test sustained synthetic observations, then restart the database
         env:
-          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab
-          OFN_POSTGRES_SECONDS: '600'
+          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/lab
+          OFN_POSTGRES_SECONDS: ${{ inputs.seconds || '600' }}
         run: |
           uv sync --locked --all-packages
           OFN_POSTGRES_TRIAL=sustain uv run --no-sync python scripts/check_postgres_batches.py | tee "$RUNNER_TEMP/phase75-postgres.json"

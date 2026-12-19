@@ -182,6 +182,7 @@ def test_topic_projection_keeps_clocks_and_no_guessed_fix(kind, topic, fields, e
     assert from_log(report, uuid4(), extra, 1).observations[0].event == "CLOCK_CHANGE"
 
 
+@pytest.mark.paced
 def test_recorder_seal_and_provenance(tmp_path):
     root = tmp_path / "archive"
     settings = config()
@@ -270,6 +271,7 @@ def test_distinct_signals_and_dop_sampling(tmp_path):
     assert runs[0].observations[0].signal_id != runs[1].observations[0].signal_id
 
 
+@pytest.mark.paced
 def test_shutdown_recovery_preserves_partial_recording(tmp_path):
     import time
 

@@ -1,21 +1,6 @@
 name: PX4 SIH integration
 on:
-  push:
-    paths:
-      - .github/workflows/phase-04-sitl.yml
-      - 'apps/sitl/**'
-      - 'packages/mavlink/**'
-      - 'scripts/*sitl*'
-      - 'scripts/benchmark_mavlink.py'
-      - 'scripts/check_flight_logs.py'
-      - 'compose.sitl.yaml'
-      - 'Makefile'
-      - 'configs/mosquitto-sitl.*'
-      - 'deployments/sitl.Dockerfile'
-      - 'apps/center_api/src/ofn_center/mavlink.py'
-      - 'apps/dashboard/src/MavlinkInspector.tsx'
-      - 'apps/dashboard/tests/sitl.live.ts'
-      - 'apps/dashboard/playwright.sitl.config.ts'
+  workflow_call:
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -44,7 +29,7 @@ jobs:
           make -j4 px4_sitl_default
           test -x build/px4_sitl_default/bin/px4
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - name: Install independent read-only GCS client and broker
         run: |
           sudo apt-get install -y --no-install-recommends mosquitto
@@ -114,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v5
-        with: {node-version: '22'}
+        with: {node-version: '22', cache: npm, cache-dependency-path: apps/dashboard/package-lock.json}
       - name: Build and start the optional profile
         run: make sitl
       - name: Check browser API entry point and SIM network isolation
@@ -125,14 +110,15 @@ jobs:
             test -n "$id"
             test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" -eq 0
           done
+      - uses: ./.github/actions/chromium
       - name: Verify received telemetry in Chromium
         working-directory: apps/dashboard
         run: |
-          npx playwright install --with-deps chromium
           npx playwright test --config playwright.sitl.config.ts
       - name: Verify both SITL sources in the same center
         run: |
-          make ardupilot
+          python3 scripts/bootstrap.py --ardupilot
+          docker compose -f compose.yaml -f compose.ardupilot.yaml --profile ardupilot build arducopter
           docker compose -f compose.yaml -f compose.sitl.yaml -f compose.ardupilot.yaml --profile sitl --profile ardupilot up -d --no-build --wait --wait-timeout 150
           python3 scripts/check_sitl_compose.py --source both
       - name: Report image sizes

@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 from contextlib import closing
+from itertools import groupby
 from pathlib import Path
 from uuid import uuid4
 
@@ -80,6 +81,18 @@ def child(root, device, baud, fmt=store.GNSS):
     ac.record(cfg, stop, test=True, fmt=fmt)
 
 
+def replayed_frames(raw_parts, fmt):
+    """Count recovered frames without inventing continuity across an unindexed tail."""
+    records = (chunk for raw in raw_parts for chunk in store.chunks(raw))
+    count = 0
+    for _, generation in groupby(records, key=lambda chunk: chunk[4]):
+        decoder = fmt.decoder()
+        for _, _, _, mono, _, data in generation:
+            count += len(list(decoder.feed(data, mono, False)))
+        count += len(list(decoder.feed(b"", 0, True)))
+    return count
+
+
 def trial(
     seconds,
     kill=False,
@@ -136,33 +149,40 @@ def trial(
                 os.close(m)
                 os.close(s)
         folder = next((root / "sessions").iterdir())
-        raw = b"".join(x.read_bytes() for x in store.parts(folder, fmt))
+        raw_parts = store.parts(folder, fmt)
+        raw = b"".join(x.read_bytes() for x in raw_parts)
         if preserve is not None:
             # Native upgrade trial only. Copy the sealed PTY journal after child exit.
             shutil.copytree(root, preserve)
         before = ac.snapshot(root, fmt.name)
         recovery_s = None
+        recovery_state = None
         if kill:
             recovery_start = time.monotonic()
             with store.exclusive(root, fmt):
                 store.recover(root, fmt=fmt)
-                store.recover(root, True, fmt)
+                recovery_state = store.recover(root, True, fmt).get(folder.name)
             recovery_s = time.monotonic() - recovery_start
         stats = store.read(folder / ("recovery.json" if kill else "summary.json"))
         with closing(sqlite3.connect(root / (fmt.name + ".db"))) as db:
             count = db.execute("select count(*) from frames").fetchone()[0]
             ok = db.execute("pragma integrity_check").fetchone()[0] == "ok"
         segments = store.verify(folder, fmt)
+        expected_count = (
+            replayed_frames(raw_parts, fmt) if kill else len(list(fmt.decoder().feed(raw, 0, True)))
+        )
+        raw_prefix = expected.startswith(raw)
         match = raw == expected
         passed = bool(
             raw
             and ok
             and segments
-            and expected.startswith(raw)
-            and count == len(list(fmt.decoder().feed(raw, 0, True)))
+            and raw_prefix
+            and count == expected_count
             and (
                 kill
                 and proc.returncode == -9
+                and recovery_state == "RECOVERED"
                 or not kill
                 and match
                 and proc.returncode == 0
@@ -180,10 +200,13 @@ def trial(
             "stored": len(raw),
             "lossless_gzip_bytes": len(gzip.compress(raw, mtime=0)),
             "byte_identical": match,
+            "raw_prefix": raw_prefix,
             "missing_bytes": len(expected) - len(raw),
             "missing_frames": len(expected) // len(sample(0)) * 2 - count,
             "last_watermark_lag_bytes": len(expected) - before.get("bytes_durable", 0),
             "frames": count,
+            "expected_frames": expected_count,
+            "sqlite_integrity": ok,
             "segments": segments,
             "dropped": before.get("dropped_bytes"),
             "peak_fsync_ms": before.get("peak_fsync_ms"),
@@ -224,6 +247,7 @@ def trial(
             "process_rss_peak_kib": stats.get("rss_peak_kib"),
             "process_cpu_s": stats.get("cpu_s"),
             "recovery_s": recovery_s,
+            "recovery_state": recovery_state,
             "child_max_rss_kib": child_usage.ru_maxrss,
             "child_cpu_s": child_usage.ru_utime + child_usage.ru_stime,
         }

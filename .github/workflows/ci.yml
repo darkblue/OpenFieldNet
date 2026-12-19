@@ -1,8 +1,40 @@
 name: Cloud telemetry slice
-on: [push, pull_request]
+on:
+  pull_request:
+  merge_group:
+  schedule:
+    - cron: '37 3 * * 1'
+  workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: cloud-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 jobs:
-  acceptance:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.scope.outputs.browser }}
+      arm64: ${{ steps.scope.outputs.arm64 }}
+      postgres: ${{ steps.scope.outputs.postgres }}
+      native: ${{ steps.scope.outputs.native }}
+      px4: ${{ steps.scope.outputs.px4 }}
+      ardu: ${{ steps.scope.outputs.ardu }}
+      transport: ${{ steps.scope.outputs.transport }}
+      media: ${{ steps.scope.outputs.media }}
+      qgc: ${{ steps.scope.outputs.qgc }}
+      scale: ${{ steps.scope.outputs.scale }}
+      sustained: ${{ steps.scope.outputs.sustained }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: python3 scripts/ci_scope.py
+  regression:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -10,37 +42,60 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - uses: actions/setup-node@v5
-        with: {node-version: '22'}
-      - run: make bootstrap lint test demo
-      - run: npx playwright install --with-deps chromium
-        working-directory: apps/dashboard
-      - run: make e2e
-      - name: Enable the offline evidence archive for browser tests
-        run: make review
-      - name: Verify flight playback and simulated controller input
-        run: npm --prefix apps/dashboard run test:e2e -- --config playwright.flight.config.ts
+        with: {node-version: '22', cache: npm, cache-dependency-path: apps/dashboard/package-lock.json}
+      - run: uv sync --locked --all-packages
+      - run: npm --prefix apps/dashboard ci
+      - run: make lint
+      - run: make test PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/python.xml --durations=25"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: full-python-junit
+          path: ${{ runner.temp }}/python.xml
+      - name: Build and start the shared real browser environment
+        if: needs.plan.outputs.browser == 'true'
+        run: |
+          make prepare
+          npm --prefix apps/dashboard run build
+          docker compose -f compose.yaml -f compose.review.yaml up -d --build --wait --wait-timeout 150
+      - uses: ./.github/actions/chromium
+        if: needs.plan.outputs.browser == 'true'
+      - name: Run dashboard and historical playback tests
+        if: needs.plan.outputs.browser == 'true'
+        run: |
+          make e2e
+          npm --prefix apps/dashboard run test:e2e -- --config playwright.flight.config.ts
       - name: Run repeatable Phase 7.4 software and database workload trials
+        if: needs.plan.outputs.browser == 'true'
         env:
           OFN_GIT_COMMIT: ${{ github.sha }}
         run: uv run --locked --all-packages python scripts/run_phase_74_labs.py --output /tmp/phase-07-4-software.json
       - name: Measure SQLite software transaction growth and pinned-reader recovery
+        if: needs.plan.outputs.browser == 'true'
         run: uv run --locked --all-packages python scripts/check_phase75_counter.py --output /tmp/phase-07-5-counter.json
       - uses: actions/upload-artifact@v6
+        if: needs.plan.outputs.browser == 'true'
         with:
           name: phase-07-4-and-5-evidence
           path: |
             /tmp/phase-07-4-software.json
             /tmp/phase-07-5-counter.json
             apps/dashboard/test-results/**/phase-07-4-browser.json
-      - run: uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output /tmp/phase-03-scenarios.json
-      - run: docker compose exec -T simulator python - < scripts/acl_check.py
-      - run: docker compose exec -T api python - < scripts/check_postgres_batches.py
-      - run: uv run --locked --all-packages python scripts/check_restarts.py
+      - if: needs.plan.outputs.browser == 'true'
+        run: uv run --locked --all-packages python scripts/run_phase_03_scenarios.py --output /tmp/phase-03-scenarios.json
+      - if: needs.plan.outputs.browser == 'true'
+        run: docker compose exec -T simulator python - < scripts/acl_check.py
+      - if: needs.plan.outputs.browser == 'true'
+        run: docker compose exec -T api python - < scripts/check_postgres_batches.py
+      - if: needs.plan.outputs.browser == 'true'
+        run: uv run --locked --all-packages python scripts/check_restarts.py
       - if: failure() && hashFiles('.env') != ''
         run: docker compose logs --tail 50
   arm64:
+    needs: plan
+    if: needs.plan.outputs.arm64 == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -50,6 +105,8 @@ jobs:
       - run: docker build --build-arg OFN_REVIEW=1 -f deployments/python.Dockerfile -t ofn-review:arm64 .
       - run: docker run --rm -i ofn-review:arm64 python - < scripts/check_scene_registration.py
   postgres-reliability:
+    needs: plan
+    if: needs.plan.outputs.postgres == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -68,11 +125,11 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.12'}
       - uses: astral-sh/setup-uv@v7
-        with: {version: '0.13.9'}
+        with: {version: '0.13.9', enable-cache: true, cache-dependency-glob: uv.lock}
       - name: Measure and verify the isolated durable archive
         shell: bash
         env:
-          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/lab
+          DATABASE_URL: postgresql+psycopg://lab:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/lab
         run: |
           uv sync --locked --all-packages
           uv run --no-sync python scripts/check_postgres_batches.py
@@ -90,3 +147,60 @@ jobs:
         with:
           name: postgres-phase-07-1-evidence
           path: ${{ runner.temp }}/postgres-*.json
+  native:
+    needs: plan
+    permissions: {contents: read, actions: read}
+    if: needs.plan.outputs.native == 'true'
+    uses: ./.github/workflows/phase-06-edge.yml
+    with:
+      mode: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'smoke' }}
+  px4:
+    needs: plan
+    if: needs.plan.outputs.px4 == 'true'
+    uses: ./.github/workflows/phase-04-sitl.yml
+  ardu:
+    needs: plan
+    if: needs.plan.outputs.ardu == 'true'
+    uses: ./.github/workflows/phase-5-1-ardupilot.yml
+  transport:
+    needs: plan
+    if: needs.plan.outputs.transport == 'true'
+    uses: ./.github/workflows/phase-05-transport.yml
+  media:
+    needs: plan
+    if: needs.plan.outputs.media == 'true'
+    uses: ./.github/workflows/phase-05-media.yml
+  qgc:
+    needs: plan
+    if: needs.plan.outputs.qgc == 'true'
+    uses: ./.github/workflows/phase-05-qgc-video.yml
+  scale:
+    needs: plan
+    if: needs.plan.outputs.scale == 'true'
+    uses: ./.github/workflows/phase-07-4-scale.yml
+    with:
+      extended: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+  sustained:
+    needs: plan
+    if: needs.plan.outputs.sustained == 'true'
+    uses: ./.github/workflows/phase-07-5-postgres.yml
+    with:
+      seconds: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '600' || '60' }}
+  acceptance:
+    if: always()
+    needs: [plan, regression, arm64, postgres-reliability, native, px4, ardu, transport, media, qgc, scale, sustained]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the baseline and every selected specialist
+        env:
+          CHECKS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            . as $checks |
+            .plan.result == "success" and .regression.result == "success" and
+            all(["arm64","postgres","native","px4","ardu","transport","media","qgc","scale","sustained"][];
+              . as $suite |
+              (if $suite == "postgres" then "postgres-reliability" else $suite end) as $job |
+              $checks[$job].result == (if $checks.plan.outputs[$suite] == "true" then "success" else "skipped" end)
+            )' <<< "$CHECKS"

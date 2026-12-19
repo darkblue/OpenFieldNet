@@ -147,3 +147,5 @@ Run `make communication-lab` to generate a reproducible report from isolated syn
 ## Phase 8.3 history lifecycle
 
 See the [history design](docs/architecture/history-lifecycle.md) and [Raspberry Pi operator guide](docs/deployment/edge-history-lifecycle.zh-CN.md) for passive recording, verified archives and opt-in retention.
+
+[Testing, CI and release gates](docs/development-ci.zh-CN.md)

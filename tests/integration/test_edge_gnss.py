@@ -205,6 +205,7 @@ def test_low_space_and_sync_failure(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(("baud", "kill"), [(9600, False), (115200, False), (115200, True)])
+@pytest.mark.paced
 def test_pty(baud, kill):
     result = trial(1.4, kill, baud)
     assert result["result"] == "PASS"
