@@ -3,6 +3,8 @@ import { LocalObservationReview } from "./TelemetryObservation";
 import { Plot } from "./OfflineReview";
 import { ReplayMap } from "./ReplayMap";
 
+import { EdgeStorageSummary } from "./EdgeStorageSummary";
+
 const api = "/api/v1/data-center";
 const sections = [
   "History Catalogue",
@@ -25,6 +27,7 @@ type Entry = {
   start: string;
   end: string;
   state: string;
+  availability?: string;
   bytes: number;
   metadata: {
     rows: number;
@@ -461,6 +464,20 @@ export function DataCenter({ connected }: { connected: boolean }) {
   const [sampleOffset, setSampleOffset] = useState(0);
   const [selection, setSelection] = useState<Entry>();
   const [comparison, setComparison] = useState<Entry[]>([]);
+  const [metric, setMetric] = useState("");
+  const [statistics, setStatistics] = useState<
+    {
+      session: string;
+      protocol: string;
+      field: string;
+      records: number;
+      valid: number;
+      min?: number;
+      max?: number;
+      mean?: number;
+    }[]
+  >([]);
+  const [working, setWorking] = useState(false);
   const [storage, setStorage] = useState<Storage>();
   const [audit, setAudit] = useState<unknown>();
   const [error, setError] = useState("");
@@ -546,6 +563,32 @@ export function DataCenter({ connected }: { connected: boolean }) {
       refresh(revision + 1);
     } catch (e) {
       setError(String(e));
+    }
+  }
+
+  async function compareSessions(event: FormEvent) {
+    event.preventDefault();
+    setWorking(true);
+    setError("");
+    setStatistics([]);
+    try {
+      const q = params(["start", "end", "topic"]);
+      for (const entry of comparison) {
+        const stats = await get<(typeof statistics)[number]>(
+          api +
+            "/archives/" +
+            entry.digest +
+            "/statistics?field=" +
+            encodeURIComponent(metric) +
+            "&" +
+            q,
+        );
+        setStatistics((before) => [...before, stats]);
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWorking(false);
     }
   }
 
@@ -680,10 +723,16 @@ export function DataCenter({ connected }: { connected: boolean }) {
                     {entry.protocol} / {entry.metadata.source}
                   </td>
                   <td>{entry.session}</td>
-                  <td>{entry.state}</td>
+                  <td>
+                    {entry.availability ?? entry.state}
+                    {entry.tag ? " · PROTECTED" : ""}
+                  </td>
                   <td>
                     <button
-                      disabled={entry.state !== "ARCHIVED_VERIFIED"}
+                      disabled={
+                        (entry.availability ?? entry.state) !==
+                        "ARCHIVED_VERIFIED"
+                      }
                       onClick={() => {
                         setSelection(entry);
                         setTab("Replay");
@@ -692,6 +741,11 @@ export function DataCenter({ connected }: { connected: boolean }) {
                       回放
                     </button>
                     <button
+                      disabled={
+                        working ||
+                        (entry.availability ?? entry.state) !==
+                          "ARCHIVED_VERIFIED"
+                      }
                       onClick={() =>
                         setComparison(
                           comparison.some((e) => e.digest === entry.digest)
@@ -732,6 +786,51 @@ export function DataCenter({ connected }: { connected: boolean }) {
                 </li>
               ))}
             </ul>
+          )}
+          {tab === "Statistics" && comparison.length > 0 && (
+            <form className="protocol-form" onSubmit={compareSessions}>
+              <label>
+                比较字段{" "}
+                <input
+                  required
+                  pattern="[A-Za-z0-9_.-]{1,64}"
+                  value={metric}
+                  onChange={(e) => setMetric(e.target.value)}
+                  placeholder="例如 uplink_lq_percent"
+                />
+              </label>
+              <button disabled={working}>按已应用区间计算各会话统计</button>
+              {statistics.length > 0 && (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>会话/协议</th>
+                      <th>原字段</th>
+                      <th>有效/总数</th>
+                      <th>最小</th>
+                      <th>均值</th>
+                      <th>最大</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {statistics.map((stat) => (
+                      <tr key={stat.session}>
+                        <td>
+                          {stat.session} / {stat.protocol}
+                        </td>
+                        <td>{stat.field}</td>
+                        <td>
+                          {stat.valid}/{stat.records}
+                        </td>
+                        <td>{stat.min ?? "UNKNOWN"}</td>
+                        <td>{stat.mean?.toPrecision(6) ?? "UNKNOWN"}</td>
+                        <td>{stat.max ?? "UNKNOWN"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </form>
           )}
           {samples && (
             <details>
@@ -844,7 +943,11 @@ export function DataCenter({ connected }: { connected: boolean }) {
         </>
       )}
       {tab === "Storage Management" && storage && (
-        <pre>{JSON.stringify(storage, null, 2)}</pre>
+        <>
+          <h3>中心存储</h3>
+          <pre>{JSON.stringify(storage, null, 2)}</pre>
+          <EdgeStorageSummary />
+        </>
       )}
       {tab === "Retention Policy" && connected && (
         <div className="protocol-form">

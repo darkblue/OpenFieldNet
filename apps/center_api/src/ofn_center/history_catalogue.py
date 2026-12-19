@@ -1,12 +1,13 @@
 """Immutable upload registration, bounded archive indexes and center retention."""
 
+import fcntl
 import json
 import os
 import re
 import shutil
 import sqlite3
 import zipfile
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -152,6 +153,17 @@ class HistoryStore:
             raise FileNotFoundError("archive unavailable")
         return self.root / digest
 
+    @contextmanager
+    def archive_mutation(self):
+        if self.root is None:
+            raise FileNotFoundError("archive unavailable")
+        fd = os.open(self.root / ".catalogue.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+        finally:
+            os.close(fd)
+
     def audit(self, connection, operation: str, **details):
         connection.execute(
             actions.insert().values(
@@ -190,7 +202,10 @@ class HistoryStore:
                 os.fsync(item.fileno())
         syncdir(stage)
         target = self.folder(digest)
-        with self.engine.begin() as db:
+        with self.archive_mutation(), self.engine.begin() as db:
+            cutoff = db.scalar(select(cutoffs.c.before).where(cutoffs.c.kind == "archives"))
+            if cutoff and end < cutoff:
+                raise ValueError("archive is outside the center retention window")
             total = db.scalar(
                 select(func.coalesce(func.sum(archives.c.bytes), 0)).where(
                     archives.c.state.in_(("ARCHIVED_VERIFIED", "DELETING"))
@@ -253,6 +268,17 @@ class HistoryStore:
         )
         for entry in page:
             entry["metadata"] = entry.pop("manifest")["session"]
+            entry["availability"] = entry["state"]
+            if entry["state"] == "ARCHIVED_VERIFIED":
+                try:
+                    folder = self.folder(entry["digest"])
+                    if (
+                        not (folder / "capture.zip").is_file()
+                        or not (folder / "index.db").is_file()
+                    ):
+                        entry["availability"] = "MISSING"
+                except FileNotFoundError:
+                    entry["availability"] = "UNKNOWN"
         return {
             "entries": page[:limit],
             "next": next_cursor,
@@ -293,6 +319,10 @@ class HistoryStore:
         return {"kind": kind, "before": before, "candidates": count, "archive_bytes": size}
 
     def retire(self, kind, before):
+        with self.archive_mutation() if kind == "archives" else nullcontext():
+            return self._retire(kind, before)
+
+    def _retire(self, kind, before):
         with self.engine.begin() as db:
             statement = self.insert(cutoffs).values(kind=kind, before=before)
             db.execute(

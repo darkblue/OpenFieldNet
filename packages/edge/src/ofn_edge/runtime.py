@@ -27,7 +27,7 @@ from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
 from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
-from .observatory import registry
+from .observatory import registry, storage_summary
 from .provenance import PROCESS
 
 
@@ -389,7 +389,8 @@ class Runtime:
                         "sqlite",
                         "free_bytes",
                     )
-                },
+                }
+                | storage_summary(status),
             )
             sample = status.get("sample")
             session = common["collector_session"]

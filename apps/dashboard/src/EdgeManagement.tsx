@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EdgeStorageSummary } from "./EdgeStorageSummary";
 
 type Snapshot = {
   device: string;
@@ -231,6 +232,7 @@ export function EdgeManagement({ inventory = [] }: { inventory?: Snapshot[] }) {
           已知问题
         </a>
       </div>
+      <details><summary>查询边缘存储摘要</summary><EdgeStorageSummary /></details>
       {indexes.map((i) => (
         <article key={i.build_id + i.channel} className="monitor-node">
           <label>

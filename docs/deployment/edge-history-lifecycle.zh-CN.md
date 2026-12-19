@@ -41,7 +41,7 @@ sha256sum "./$SESSION.zip"
 
 GNSS 和 CRSF 提供相同历史命令。cleanup 默认预演；单次手动清理须在预演后同时传入 --session 和 --approve，值均为选择的会话 ID。解除保护同样需要批准会话 ID。
 
-自动回收默认关闭。维护者在停止对应服务的授权窗口备份配置后，可在该采集器 TOML 的 [storage] 中设 auto_delete = true。默认年龄 30 天，容量上限 0（不设上限），磁盘保留 1024 MiB，每 300 秒检查，保护带标签的会话。经明确批准可再设 allow_early_eviction = true，按设备预算调整 max_history_mib、min_free_mib、warning_free_mib 和 reclaim_target_mib。策略开启后，符合条件的本地单副本也会过期。活动会话、读租约、完整性异常和显式保护会阻止清理。SQLite 复用空闲页以避免主动 VACUUM。
+自动回收默认关闭。维护者在停止对应服务的授权窗口备份配置后，可在该采集器 TOML 的 [storage] 中设 auto_delete = true。默认年龄 30 天，容量上限 0（不设上限），磁盘保留 1024 MiB，每 300 秒检查，保护带标签的会话。经明确批准可再设 allow_early_eviction = true，按设备预算调整 max_history_mib、min_free_mib、warning_free_mib、reclaim_trigger_mib 和 reclaim_target_mib。策略开启后，符合条件的本地单副本也会过期。活动会话、读租约、完整性异常和显式保护会阻止清理。SQLite 复用空闲页以避免主动 VACUUM。有限配额按会话文件和数据库占用页计算，存储预警仍使用文件系统的实际剩余空间。生效的策略版本及变化可通过 audit 查询。
 
 ofn-edge 摘要日志的年龄清理须在自身配置独立设定 storage.auto_delete = true。已确认和仅本地事件可按年龄批量清理，待 MQTT 确认记录继续受保护。
 
@@ -51,7 +51,7 @@ ofn-edge 摘要日志的年龄清理须在自身配置独立设定 storage.auto_
 
 在原部署命令加入 compose.history.yaml。通过部署秘密注入 OFN_HISTORY_ADMIN_TOKEN（至少 24 字符），并经 TLS 访问。普通 viewer 只读。Data Center 的 Import Center 接受封存的 ZIP 和独立 SHA-256。客户端也可以把 ZIP 请求体提交到 /api/v1/data-center/import，使用既有 viewer 会话、历史管理 Bearer 令牌和 X-Content-SHA256。成功返回 ARCHIVED_VERIFIED 及摘要。单包上限 512 MiB，默认完整归档配额 8 GiB。
 
-Data Center 分别显示完整归档和独立中心采样。选择会话，按时间和类别查询历史。结构化导出覆盖服务端所有匹配记录。整会话 ZIP、原始或 gzip 下载使用独立链接。缺少时钟锚点的不同主机独立查看。既有日志、地理格式和媒体继续使用 Flight Review、Ground Review 及 Series Review 入口。
+Data Center 分别显示完整归档和独立中心采样。选择会话，按时间和类别查询历史。结构化导出覆盖服务端所有匹配记录。Statistics 可对选中会话分别计算字段的有效样本、最小值、均值及最大值。每个会话最多扫描 25 万条，超出时缩小区间或限定报文类型。Storage Management 和 Edge Device Management 可按节点读取实际存储摘要。整会话 ZIP、原始或 gzip 下载使用独立链接。缺少时钟锚点的不同主机独立查看。既有日志、地理格式和媒体继续使用 Flight Review、Ground Review 及 Series Review 入口。
 
 中心策略由 OFN_HISTORY_POLICY 设置，例如 {"archives_days":90,"protocol_observation_days":30,"max_archive_mib":8192,"interval_s":300}。天数为 0 或省略表示该类自动清理关闭。管理者可在 Retention Policy 预演并批准 UTC 截止点。带保护标签的中心完整归档保留。中心策略和边缘策略独立。
 

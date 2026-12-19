@@ -167,6 +167,13 @@ def test_center_import_export_auth_and_no_edge_cleanup(tmp_path, monkeypatch):
         )
         assert byte_probe.status_code == 200, byte_probe.text
         assert expected.startswith(bytes.fromhex(byte_probe.json()["hex"]))
+        stats = client.get(
+            archive + "/statistics",
+            params={"topic": "LINK_STATISTICS", "field": "uplink_lq_percent"},
+        )
+        assert stats.is_success, stats.text
+        assert stats.json()["records"] == stats.json()["valid"] == 263
+        assert stats.json()["min"] <= stats.json()["mean"] <= stats.json()["max"]
         history = client.get(archive + "/export?format=json&fields=topic,host_utc").json()
         assert len(history["observations"]) == 526
         assert gzip.decompress(client.get(archive + "/export?format=raw-gzip").content) == expected
@@ -267,3 +274,133 @@ def test_expired_center_sample_retry_does_not_restore_history(tmp_path):
         ]
         == []
     )
+
+
+def test_circular_retirement_reuses_index_pages_and_keeps_new_writer(tmp_path):
+    root = tmp_path / "capture"
+    old, _ = sealed(root, CRSF, sample, count=510)
+    policy = Retention(root, CRSF, {"auto_delete": True, "min_free_mib": 1})
+    old_db = root / "crsf.db"
+    old_size = old_db.stat().st_size
+    with wire.exclusive(root, CRSF):
+        writer = wire.Writer(
+            root,
+            wire.read(old / "session.json"),
+            {
+                "min_free_mib": 1,
+                "max_history_mib": 1,
+                "flush_interval_ms": 50,
+                "commit_interval_ms": 50,
+                "segment_seconds": 60,
+                "segment_max_mib": 1,
+            },
+            CRSF,
+        )
+        writer.apply_quota_snapshot(wire.MIB, writer.total)
+        assert not writer.space()
+        assert policy.cycle()["results"][0]["result"] == "EXPIRED"
+        assert old_size <= old_db.stat().st_size
+        writer.apply_quota_snapshot(policy.footprint(), writer.total)
+        assert writer.space()
+        frame = sample(1)
+        writer.append((time.time_ns(), time.monotonic_ns(), 1, frame))
+        closed = writer.close()
+        assert closed["state"] == "SEALED" and closed["bytes_durable"] == len(frame)
+    assert not old.exists() and wire.verify(writer.folder, CRSF) == 1
+
+
+def test_retirement_resumes_after_files_removed_before_receipt(tmp_path, monkeypatch):
+    root = tmp_path / "capture"
+    folder, _ = sealed(root, CRSF, sample)
+    policy = Retention(root, CRSF, {"auto_delete": True, "min_free_mib": 1})
+    save = wire.save
+
+    def interrupt(path, value):
+        if path.parent == policy.audit and value.get("result") == "EXPIRED":
+            raise OSError("simulated abrupt termination after files unlinked")
+        return save(path, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(wire, "save", interrupt)
+        assert policy.cycle()["results"][0]["result"] == "RETRY_REQUIRED"
+    receipt = policy.audit / (folder.name + ".json")
+    assert not folder.exists() and wire.read(receipt)["result"] == "PENDING"
+    policy.config["auto_delete"] = False
+    assert policy.cycle()["results"][0]["result"] == "EXPIRED"
+    assert wire.read(receipt)["result"] == "EXPIRED"
+
+
+def test_raw_reference_crosses_only_contiguous_sealed_segments(tmp_path):
+    from fastapi import HTTPException
+    from ofn_center.history_routes import read_original
+
+    archive_path = tmp_path / "fixture.zip"
+    values = {"session/segment-0000001.crsf": b"ABCDE", "session/segment-0000002.crsf": b"FGH"}
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, raw in values.items():
+            archive.writestr(name, raw)
+    with zipfile.ZipFile(archive_path) as archive:
+        members = {name: {"bytes": len(raw)} for name, raw in values.items()}
+        assert read_original(archive, members, "segment-0000001", 3, 4) == b"DEFG"
+        with pytest.raises(HTTPException) as exc:
+            read_original(
+                archive, {"session/segment-0000001.crsf": {"bytes": 5}}, "segment-0000001", 3, 4
+            )
+        assert exc.value.status_code == 416
+
+
+def test_verification_rejects_unsealed_member_even_with_matching_digest(tmp_path):
+    import hashlib
+
+    folder, _ = sealed(tmp_path / "capture", CRSF, sample)
+    good = tmp_path / "sealed.zip"
+    make_bundle(folder, CRSF, good, rows(folder, 100, 0, CRSF))
+    with zipfile.ZipFile(good) as archive:
+        data = {name: archive.read(name) for name in archive.namelist()}
+    forged = tmp_path / "unsealed.zip"
+    manifest = json.loads(data["manifest.json"])
+    extra = "session/segment-0000003.crsf"
+    data[extra] = b"unsealed"
+    manifest["members"][extra] = {
+        "bytes": len(data[extra]),
+        "sha256": hashlib.sha256(data[extra]).hexdigest(),
+    }
+    data["manifest.json"] = json.dumps(manifest).encode()
+    with zipfile.ZipFile(forged, "w") as archive:
+        for name, value in data.items():
+            archive.writestr(name, value)
+    with pytest.raises(ValueError, match="unsealed"):
+        verify_bundle(forged)
+
+
+def test_expiry_preserves_unconfirmed_edge_events(tmp_path):
+    from ofn_edge.journal import RuntimeJournal
+
+    journal = RuntimeJournal(tmp_path / "edge.db", 50, 0)
+    now = datetime.now(UTC)
+    at = (now - timedelta(days=31)).isoformat()
+    try:
+        assert journal.write("waiting", "{}", "mqtt", at)
+        assert journal.write("confirmed", "{}", "local", at)
+        assert journal.expire_confirmed(30, now) == 1
+        assert journal.records("events", 5) == [("waiting", "{}")]
+    finally:
+        journal.close()
+
+
+def test_boot_evidence_reads_first_trusted_logind_session_by_username(monkeypatch):
+    import os
+    import pwd
+
+    from ofn_edge import provisioning
+
+    expected_user = pwd.getpwuid(os.getuid()).pw_name
+
+    def journal(*args):
+        assert f"USER_ID={expected_user}" in args
+        assert "_UID=0" in args and "_SYSTEMD_UNIT=systemd-logind.service" in args
+        assert "--boot" in args
+        return "\n".join(json.dumps({"__MONOTONIC_TIMESTAMP": stamp}) for stamp in ("900", "100"))
+
+    monkeypatch.setattr(provisioning, "command", journal)
+    assert provisioning.first_login_ns() == 100_000

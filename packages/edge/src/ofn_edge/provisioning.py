@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import pwd
 import re
 import subprocess
 import sys
@@ -96,7 +97,9 @@ def first_login_ns() -> int | None:
             "--no-pager",
             "--output=json",
             f"MESSAGE_ID={SESSION_START}",
-            f"USER_ID={os.getuid()}",
+            f"USER_ID={pwd.getpwuid(os.getuid()).pw_name}",
+            "_UID=0",
+            "_SYSTEMD_UNIT=systemd-logind.service",
         )
         return min(
             int(json.loads(line)["__MONOTONIC_TIMESTAMP"]) * 1000 for line in text.splitlines()
@@ -123,7 +126,10 @@ def service_properties(unit: str) -> dict:
 def boot_report(assignments: dict) -> dict:
     login = first_login_ns()
     board = PROCESS.model
-    physical = isinstance(board, str) and "Raspberry Pi" in board
+    physical = (
+        os.uname().machine == "aarch64" and isinstance(board, str) and "Raspberry Pi" in board
+    )
+    lingering = linger()
     uptime = None
     for line in Path("/proc/stat").read_text().splitlines():
         if line.startswith("btime "):
@@ -134,8 +140,10 @@ def boot_report(assignments: dict) -> dict:
         properties = service_properties(target["unit"])
         snapshot = ac.snapshot(Path(target["state"]), name)
         launched = int(properties.get("ExecMainStartTimestampMonotonic", 0)) * 1000
-        valid = snapshot.get("first_valid_frame_ns")
-        durable = snapshot.get("first_valid_durable_evidence_ns")
+        valid = snapshot.get("process_first_valid_frame_ns") or snapshot.get("first_valid_frame_ns")
+        durable = snapshot.get("process_first_valid_durable_evidence_ns") or snapshot.get(
+            "first_valid_durable_evidence_ns"
+        )
         build = PROCESS.observe(name, None)["installed_package"]
         identity = (
             build
@@ -159,6 +167,8 @@ def boot_report(assignments: dict) -> dict:
             else "PASS"
             if (
                 identity
+                and lingering == "yes"
+                and snapshot.get("fresh") is True
                 and properties.get("ActiveState") == "active"
                 and properties.get("UnitFileState") == "enabled"
                 and snapshot.get("boot_id") == ac.BOOT
@@ -176,7 +186,7 @@ def boot_report(assignments: dict) -> dict:
         "boot_wall_utc": uptime,
         "first_login_monotonic_ns": login,
         "login_evidence": "SYSTEMD_LOGIND_JOURNAL",
-        "linger": linger(),
+        "linger": lingering,
         "recorders": evidence,
     }
 

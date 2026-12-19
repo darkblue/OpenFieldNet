@@ -176,7 +176,9 @@ class RuntimeJournal(Journal):
             )
 
     def expire_confirmed(self, days: int, now: datetime) -> int:
-        cutoff = (now - timedelta(days=days)).isoformat()
+        cutoff = (
+            now - max(timedelta(days=days), timedelta(seconds=self.min_retention))
+        ).isoformat()
         with self.db:
             deleted = self.db.execute(
                 "DELETE FROM events WHERE rowid IN (SELECT rowid FROM events "

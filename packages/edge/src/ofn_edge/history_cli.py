@@ -2,6 +2,7 @@
 
 import heapq
 import re
+from itertools import chain
 from pathlib import Path
 
 from . import gnss_store as journal
@@ -19,6 +20,8 @@ def manage(args, cfg: dict, fmt: journal.JournalFormat):
     action = args.action
     following = args.start if args.start else 0
     if action == "catalogue":
+        if not 0 <= following <= 10000:
+            raise ValueError("catalogue offset must be 0..10000")
         page = heapq.nsmallest(
             following + min(args.limit, 100) + 1,
             catalogue(root, fmt),
@@ -44,7 +47,7 @@ def manage(args, cfg: dict, fmt: journal.JournalFormat):
             journal.read(p)
             for p in heapq.nlargest(
                 min(args.limit, 100),
-                manager.audit.glob("session-*.json"),
+                chain(manager.audit.glob("session-*.json"), manager.audit.glob("policy-*.json")),
                 key=lambda path: path.stat().st_mtime_ns,
             )
         ]

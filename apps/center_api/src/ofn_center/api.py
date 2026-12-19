@@ -154,7 +154,11 @@ def create_app() -> FastAPI:
                     logging.getLogger(__name__).warning("history_retention_failed")
 
         task = asyncio.create_task(ingest.run())
-        retention = asyncio.create_task(retain_history()) if history_policy else None
+        retention = (
+            asyncio.create_task(retain_history())
+            if history_policy or history_root or history
+            else None
+        )
         try:
             yield
         finally:

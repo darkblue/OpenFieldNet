@@ -162,6 +162,7 @@ def verify_bundle(path: Path) -> dict:
         }:
             raise ValueError("incomplete original seals")
         expected_wire = 0
+        sealed_members: set[str] = set()
         extension = {"gnss": ".ubx", "crsf": ".crsf", "mavlink": ".mavlink"}[entry["protocol"]]
         for seal_name, digest in seals.items():
             seal_path = "session/" + seal_name
@@ -181,9 +182,12 @@ def verify_bundle(path: Path) -> dict:
                 or manifest["members"][index]["sha256"] != segment["index_sha256"]
             ):
                 raise ValueError("invalid segment chain")
+            sealed_members.update((raw, index, seal_path))
             expected_wire += segment["bytes"]
-        if expected_wire != entry["raw_bytes"]:
-            raise ValueError("invalid original byte count")
+        if expected_wire != entry["raw_bytes"] or sealed_members != {
+            name for name in names if name.startswith("session/segment-")
+        }:
+            raise ValueError("invalid or unsealed segment set")
         return manifest
 
 

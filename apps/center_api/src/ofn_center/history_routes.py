@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -13,7 +14,8 @@ import sqlite3
 import tempfile
 import time
 import zipfile
-from contextlib import contextmanager
+import zlib
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -43,6 +45,18 @@ FIELD = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 Identity = Annotated[str | None, Query(pattern=KEY.pattern)]
 Protocol = Literal["gnss", "crsf", "mavlink"]
 Kind = Literal["archives", "protocol_observation"]
+
+
+class LeasedExport(StreamingResponse):
+    def __init__(self, *args, hold: ExitStack, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hold = hold
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.hold.close()
 
 
 class Cleanup(BaseModel):
@@ -94,12 +108,18 @@ def csv_value(value):
     return value
 
 
+def field_value(row, name):
+    for key in name.split("."):
+        row = row.get(key) if isinstance(row, dict) else None
+    return row
+
+
 def encoded_export(rows, format, fields, provenance):
     if format == "json":
         yield b'{"metadata":' + bundle.encode(provenance) + b',"observations":['
         delim = b""
         for row in rows:
-            selected = {key: row.get(key) for key in fields} if fields else row
+            selected = {key: field_value(row, key) for key in fields} if fields else row
             yield delim + bundle.encode(selected)
             delim = b","
         yield b"]}\n"
@@ -118,7 +138,7 @@ def encoded_export(rows, format, fields, provenance):
                 provenance["integrity"],
                 provenance["time_basis"],
                 csv_value(provenance.get("software")),
-                *(csv_value(row.get(k) if fields else row) for k in columns),
+                *(csv_value(field_value(row, k) if fields else row) for k in columns),
             ]
         )
         yield buffer.getvalue()
@@ -130,6 +150,32 @@ def selected(store, digest):
     with lease(folder):
         meta = store.entry(digest)
         yield folder, meta
+
+
+def read_original(archive, members, segment, offset, length):
+    """Read a reference across contiguous sealed segments in original byte order."""
+    names = sorted(name for name in members if name.endswith((".ubx", ".crsf", ".mavlink")))
+    bases = [name.rsplit(".", 1)[0] for name in names]
+    try:
+        start = bases.index("session/" + segment)
+    except ValueError as exc:
+        raise FileNotFoundError("archive segment missing") from exc
+    if offset >= members[names[start]]["bytes"]:
+        raise HTTPException(416, "raw_offset_outside_segment")
+    wire = bytearray()
+    last = None
+    for name in names[start:]:
+        sequence = int(name.rsplit(".", 1)[0].rsplit("-", 1)[1])
+        if last is not None and sequence != last + 1:
+            break
+        with archive.open(name) as stream:
+            stream.seek(offset)
+            wire.extend(stream.read(length - len(wire)))
+        if len(wire) == length:
+            return wire
+        offset = 0
+        last = sequence
+    raise HTTPException(416, "raw_span_unavailable")
 
 
 def sample_query(node, protocol, session, topic, start, end):
@@ -278,6 +324,8 @@ def routes(require):
                 return await run_in_threadpool(service.register, stage, digest, experiment, tag)
             except TimeoutError as exc:
                 raise HTTPException(408, "archive_upload_timeout") from exc
+            except BlockingIOError as exc:
+                raise HTTPException(409, "archive_busy") from exc
             except IntegrityError as exc:
                 raise HTTPException(409, "archive_session_conflict") from exc
             except (
@@ -322,6 +370,58 @@ def routes(require):
         except (OSError, sqlite3.Error) as exc:
             raise HTTPException(404, "archive_missing_or_expired") from exc
 
+    @router.get("/archives/{digest}/statistics")
+    def statistics(
+        request: Request,
+        digest: str,
+        field: Annotated[str, Query(pattern=FIELD.pattern)],
+        start: AwareDatetime | None = None,
+        end: AwareDatetime | None = None,
+        topic: Identity = None,
+    ):
+        service = store(request)
+        range_check(start, end)
+        limit = 250000
+        count = count_valid = 0
+        low = high = mean = None
+        try:
+            with selected(service, digest) as (folder, data):
+                for row in records_from_index(
+                    folder, limit=limit + 1, start=start, end=end, topic=topic
+                ):
+                    count += 1
+                    if count > limit:
+                        raise HTTPException(413, "narrow_statistics_time_or_topic")
+                    value = field_value(row, field)
+                    if (
+                        row.get("checksum_status") != "OK"
+                        or row.get("invalid")
+                        or (
+                            type(value) not in (int, float)
+                            or not math.isfinite(value)
+                            or abs(value) > 1e100
+                        )
+                    ):
+                        continue
+                    count_valid += 1
+                    low = value if low is None else min(low, value)
+                    high = value if high is None else max(high, value)
+                    mean = float(value) if mean is None else mean + (value - mean) / count_valid
+                return {
+                    "scope": "FULL_SEALED_SESSION",
+                    "session": data["session"],
+                    "protocol": data["protocol"],
+                    "field": field,
+                    "topic": topic,
+                    "records": count,
+                    "valid": count_valid,
+                    "min": low,
+                    "max": high,
+                    "mean": mean,
+                }
+        except (OSError, sqlite3.Error) as exc:
+            raise HTTPException(404, "archive_missing_or_expired") from exc
+
     @router.get("/archives/{digest}/raw")
     def raw_frame(
         request: Request,
@@ -336,19 +436,9 @@ def routes(require):
                 selected(service, digest) as (folder, data),
                 zipfile.ZipFile(folder / "capture.zip") as archive,
             ):
-                manifest = data["manifest"]
-                name = next(
-                    name
-                    for name in manifest["members"]
-                    if name.rsplit(".", 1)[0] == "session/" + segment
-                    and name.endswith((".ubx", ".crsf", ".mavlink"))
-                )
-                if offset + length > manifest["members"][name]["bytes"]:
-                    raise HTTPException(416, "raw_frame_outside_segment")
-                with archive.open(name) as stream:
-                    stream.seek(offset)
-                    return {"hex": stream.read(length).hex(" "), "integrity": "ARCHIVED_VERIFIED"}
-        except (OSError, StopIteration, zipfile.BadZipFile) as exc:
+                wire = read_original(archive, data["manifest"]["members"], segment, offset, length)
+                return {"hex": wire.hex(" "), "integrity": "ARCHIVED_VERIFIED"}
+        except (OSError, zipfile.BadZipFile) as exc:
             raise HTTPException(404, "archive_segment_missing") from exc
 
     @router.get("/archives/{digest}/export")
@@ -364,41 +454,38 @@ def routes(require):
         service = store(request)
         range_check(start, end)
         names = export_fields(fields)
-        try:
-            data = service.entry(digest)
-        except OSError as exc:
-            raise HTTPException(404, "archive_missing_or_expired") from exc
         binary = format in ("zip", "raw", "raw-gzip")
         if binary and any((start, end, topic, fields)):
             raise HTTPException(422, "binary_export_requires_full_session")
+        hold = ExitStack()
+        try:
+            folder, data = hold.enter_context(selected(service, digest))
+        except (OSError, ValueError) as exc:
+            hold.close()
+            raise HTTPException(404, "archive_missing_or_expired") from exc
 
         def stream():
-            import zlib
-
-            with selected(service, digest) as (folder, meta):
-                if format == "zip":
-                    with (folder / "capture.zip").open("rb") as zipped:
-                        yield from iter(lambda: zipped.read(128 * 1024), b"")
-                elif format in ("raw", "raw-gzip"):
-                    compressor = (
-                        zlib.compressobj(level=1, wbits=31) if format == "raw-gzip" else None
-                    )
-                    with zipfile.ZipFile(folder / "capture.zip") as source:
-                        for name in sorted(meta["manifest"]["members"]):
-                            if name.endswith((".ubx", ".crsf", ".mavlink")):
-                                with source.open(name) as raw:
-                                    for block in iter(lambda: raw.read(128 * 1024), b""):
-                                        yield compressor.compress(block) if compressor else block
-                    if compressor:
-                        yield compressor.flush()
-                else:
-                    entry = meta["manifest"]["session"]
-                    yield from encoded_export(
-                        records_from_index(folder, start=start, end=end, topic=topic),
-                        format,
-                        names,
-                        entry | {"scope": "FULL_SEALED_SESSION", "software": entry.get("version")},
-                    )
+            if format == "zip":
+                with (folder / "capture.zip").open("rb") as zipped:
+                    yield from iter(lambda: zipped.read(128 * 1024), b"")
+            elif format in ("raw", "raw-gzip"):
+                compressor = zlib.compressobj(level=1, wbits=31) if format == "raw-gzip" else None
+                with zipfile.ZipFile(folder / "capture.zip") as source:
+                    for name in sorted(data["manifest"]["members"]):
+                        if name.endswith((".ubx", ".crsf", ".mavlink")):
+                            with source.open(name) as raw:
+                                for block in iter(lambda: raw.read(128 * 1024), b""):
+                                    yield compressor.compress(block) if compressor else block
+                if compressor:
+                    yield compressor.flush()
+            else:
+                entry = data["manifest"]["session"]
+                yield from encoded_export(
+                    records_from_index(folder, start=start, end=end, topic=topic),
+                    format,
+                    names,
+                    entry | {"scope": "FULL_SEALED_SESSION", "software": entry.get("version")},
+                )
 
         ext = {"raw": "bin", "raw-gzip": "bin.gz"}.get(format, format)
         types = {
@@ -412,8 +499,11 @@ def routes(require):
             "X-OFN-Archive": digest,
             "X-OFN-Scope": "FULL_SEALED_SESSION",
         }
-        return StreamingResponse(
-            stream(), media_type=types.get(format, "application/octet-stream"), headers=headers
+        return LeasedExport(
+            stream(),
+            media_type=types.get(format, "application/octet-stream"),
+            headers=headers,
+            hold=hold,
         )
 
     @router.get("/samples/export")
@@ -502,7 +592,10 @@ def routes(require):
         if selection.kind == "archives" and service.root is None:
             raise HTTPException(404, "archive_disabled")
         if selection.approve:
-            return service.retire(selection.kind, before)
+            try:
+                return service.retire(selection.kind, before)
+            except BlockingIOError as exc:
+                raise HTTPException(409, "archive_busy") from exc
         return service.plan(selection.kind, before)
 
     return router

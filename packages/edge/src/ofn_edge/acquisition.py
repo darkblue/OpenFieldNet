@@ -568,6 +568,9 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
                 ):
                     transfer()
                     prior = w.close("ROTATION")
+                    for key in ("first_valid_frame_ns", "first_valid_durable_evidence_ns"):
+                        if prior.get(key):
+                            global_status.setdefault("process_" + key, prior[key])
                     previous_usage = w.quota_snapshot_bytes + w.total - w.quota_snapshot_offset
                     w = Writer(root, meta | {"previous_session_id": prior["session_id"]}, cfg, fmt)
                     if cfg["max_history_mib"]:

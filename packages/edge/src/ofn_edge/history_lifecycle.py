@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
@@ -152,6 +153,22 @@ class Retention:
             )
         }
 
+    def record_policy(self, policy: dict):
+        state = self.audit / "policy.json"
+        previous = journal.read(state) if state.exists() else {}
+        if previous.get("policy") == policy:
+            return
+        journal.private_directory(self.audit, create=True)
+        entry = {
+            "operation": "POLICY",
+            "protocol": self.fmt.name,
+            "observed_at": journal.now(),
+            "previous": previous.get("policy"),
+            "policy": policy,
+        }
+        journal.save(self.audit / f"policy-{time.time_ns()}.json", entry)
+        journal.save(state, entry)
+
     def footprint(self) -> int:
         return sum(
             s["session_bytes"] for s in catalogue(self.root, self.fmt)
@@ -260,6 +277,7 @@ class Retention:
     def cycle(self, approved: str | None = None) -> dict:
         summary = self.plan(datetime.now(UTC), shutil.disk_usage(self.root).free)
         policy = summary["policy"]
+        self.record_policy(policy)
         results = []
         if self.audit.exists():
             for receipt in self.audit.glob("session-*.json"):
