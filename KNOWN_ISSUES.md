@@ -1,5 +1,9 @@
 # Known issues
 
+## Phase 8.1
+
+Physical UART rate, USB bridges, receiver combinations, boot and 24/72-hour acceptance require Raspberry Pi evidence. PTY timing is synthetic. Device identifiers without unique serial numbers can match replacements. Advisory device locks require cooperation. Reports of low disk omit bytes never read from the kernel. The combined plot requires a same-host same-boot monotonic overlap. Cross-host precision and hard-power-loss durability remain unverified.
+
 ## Phase 8.0.1
 
 Unsigned candidates. Preview.1 lacks the integrated GNSS feature set. A rollback to a pre-GNSS wheel can leave the optional service without an executable. Keep it disabled on that build. User-manager startup, linger, receiver identity, disconnect, sustained recording and hard power loss on Raspberry Pi remain NOT_RUN. A PTY cannot validate USB or SD-card durability.

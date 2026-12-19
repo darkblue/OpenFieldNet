@@ -182,7 +182,36 @@ def trial(root, work):
         env=test_env,
         cwd=home,
     )
+    crsf_installed = launch("crsf", "install", "--approve", "ofn-crsf.service")
+    assert crsf_installed["running"] == "UNKNOWN"
+    assert (home / ".local/bin/ofn-crsf").resolve() == (old / "current/bin/ofn-crsf").resolve()
     kit.rename(work / "removed-download")
+
+    def crsf(*options):
+        return json.loads(
+            subprocess.check_output(
+                [home / ".local/bin/ofn-crsf", *options],
+                cwd=home,
+                env=test_env,
+                text=True,
+                timeout=50,
+            )
+        )
+
+    identity = crsf("--build-info")
+    assert (
+        identity["verification"] == "MATCH"
+        and identity["feature_manifest"]["crsf_raw"] == "INCLUDED"
+    )
+    assert crsf("status")["state"] == "UNKNOWN"
+    for level in (1, 2, 4):
+        result = crsf("self-test", "--level", str(level), "--seconds", "2")
+        assert result["result"] == "PASS", result
+        if level == 2:
+            assert result["byte_identical"] and result["dropped"] == 0
+        elif level == 4:
+            assert result["signal"] == "SIGKILL"
+
     for parameters in (
         ["validate"],
         ["status"],
@@ -267,6 +296,14 @@ for file in sys.argv[1:]:
             {
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
+                "crsf": {
+                    "arch": ARCH,
+                    "manifest_sha256": target,
+                    "distribution": "PASS",
+                    "pty_raw": "PASS",
+                    "sigkill": "PASS",
+                    "hardware": "NOT_RUN",
+                },
                 "gnss": {
                     "arch": ARCH,
                     "manifest_sha256": target,

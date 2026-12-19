@@ -782,3 +782,24 @@ test("GNSS history separates unknown time and local playback", async ({ page }) 
   await page.getByRole("button", { name: "播放帧" }).click();
   await expect(page.getByLabel("GNSS 帧")).toHaveValue("1");
 });
+
+test("CRSF history labels synthetic input and aligns matching boot evidence", async ({ page }) => {
+  await enter(page, true);
+  await page.getByRole("button", { name: "CRSF Observation", exact: true }).click();
+  const meta = { node_id: "bench", receiver_id: "rx", session_id: "capture", boot_id: "boot-81" };
+  const crsf = { ...meta, protocol: "crsf", source_mode: "SYNTHETIC", next_start: 61,
+    records: [
+      { sequence_number: 0, host_monotonic_ns: "1010000000", checksum_status: "OK", uplink_lq_percent: 91 },
+      { sequence_number: 60, host_monotonic_ns: "1020000000", checksum_status: "OK", active_antenna: 1 },
+    ],
+  };
+  const file = (data: unknown) => ({ name: "history.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  await page.getByLabel("导入 CRSF 历史").setInputFiles(file(crsf));
+  await expect(page.getByText(/SYNTHETIC · bench/)).toBeVisible();
+  await expect(page.getByText(/下一页 --start 61/)).toBeVisible();
+  const gnss = { ...meta, records: [{ sequence_number: 4, monotonic_timestamp_ns: "1015000000" }] };
+  await page.getByLabel("关联 GNSS 历史").setInputFiles(file({ ...gnss, boot_id: "different" }));
+  await expect(page.getByText(/时间对齐 UNKNOWN/)).toBeVisible();
+  await page.getByLabel("关联 GNSS 历史").setInputFiles(file(gnss));
+  await expect(page.getByText(/同机同次启动/)).toBeVisible();
+});

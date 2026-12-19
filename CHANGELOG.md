@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8.1 · 0.8.1
+
+Add optional passive CRSF receive and local journal, exact Linux host-rate readback, local history, recovery and native installation gates.
+
 ## Phase 8.0.1 · 0.8.0 GNSS integration candidate
 
 Combine passive NMEA/UBX recording and historical review with Preview verification. Bind Edge and GNSS state separately. Check installed commands, PTY bytes, crash recovery and rollback on native runners. Physical serial, boot and power loss require separate evidence.

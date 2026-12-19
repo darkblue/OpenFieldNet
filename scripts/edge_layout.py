@@ -86,17 +86,20 @@ def companion(prefix, unit):
     if not binding.is_file():
         return False
     record = json.loads(binding.read_text())
-    name = Path(record["cli"]).name.replace("ofn-edge", "ofn-gnss") + ".service"
-    expected = unit_dir() / name
-    if unit != expected or unit.is_symlink():
-        return False
-    template = prefix / "current/verified-bundle/deployments/systemd/ofn-gnss.service"
-    return (
-        template.is_file()
-        and unit.read_text()
-        == template.read_text().replace("%h/.local/share/openfieldnet-edge", str(prefix))
-        and record.get("gnss", {}).get("unit", str(unit)) == str(unit)
-    )
+    for protocol in ("gnss", "crsf"):
+        name = Path(record["cli"]).name.replace("ofn-edge", f"ofn-{protocol}") + ".service"
+        expected = unit_dir() / name
+        if unit != expected or unit.is_symlink():
+            continue
+        if record.get(protocol, {}).get("unit", str(unit)) != str(unit):
+            return False
+        for version in (prefix / "current", prefix / "previous"):
+            template = version / "verified-bundle/deployments/systemd" / f"ofn-{protocol}.service"
+            if template.is_file() and unit.read_text() == template.read_text().replace(
+                "%h/.local/share/openfieldnet-edge", str(prefix)
+            ):
+                return True
+    return False
 
 
 def bind(p, c, unit, link):

@@ -56,7 +56,7 @@ def software():
     }
 
 
-def child(root, device, baud):
+def child(root, device, baud, fmt=store.GNSS):
     if not device.startswith("/dev/pts/") or not ac.valid_path(device, True):
         raise ValueError("test PTY required")
     cfg: dict = {k: v[0] for k, v in ac.LIMITS.items()}
@@ -68,30 +68,32 @@ def child(root, device, baud):
         min_free_mib=1,
         segment_seconds=2,
         chrony=False,
+        measure_latency=True,
     )
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    ac.record(cfg, stop, test=True)
+    ac.record(cfg, stop, test=True, fmt=fmt)
 
 
-def trial(seconds, kill=False, baud=115200, *, preserve=None):
+def trial(seconds, kill=False, baud=115200, *, preserve=None, fmt=store.GNSS, sample=fixture):
+    module = "gnss_test" if fmt.name == "gnss" else "crsf_test"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         m, s = pty.openpty()
         expected = bytearray()
         with subprocess.Popen(
-            [sys.executable, "-m", "ofn_edge.gnss_test", tmp, os.ttyname(s), str(baud)]
+            [sys.executable, "-m", "ofn_edge." + module, tmp, os.ttyname(s), str(baud)]
         ) as proc:
             try:
                 until = time.monotonic() + 10
-                while ac.snapshot(root).get("connection") != "CONNECTED":
+                while ac.snapshot(root, fmt.name).get("connection") != "CONNECTED":
                     if time.monotonic() > until or proc.poll() is not None:
                         raise RuntimeError("PTY startup failed")
                     time.sleep(0.03)
                 start = time.monotonic()
                 rate = baud / 10
-                for i in range(int(seconds * rate / len(fixture(0)))):
-                    data = fixture(i)
+                for i in range(int(seconds * rate / len(sample(0)))):
+                    data = sample(i)
                     expected.extend(data)
                     off = i % len(data)
                     for chunk in (data[:off], data[off:]):
@@ -111,27 +113,30 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None):
                 os.close(m)
                 os.close(s)
         folder = next((root / "sessions").iterdir())
-        raw = b"".join(x.read_bytes() for x in store.parts(folder))
+        raw = b"".join(x.read_bytes() for x in store.parts(folder, fmt))
         if preserve is not None:
             # Native upgrade trial only. Copy the sealed PTY journal after child exit.
             shutil.copytree(root, preserve)
-        before = ac.snapshot(root)
+        before = ac.snapshot(root, fmt.name)
+        recovery_s = None
         if kill:
-            with store.exclusive(root):
-                store.recover(root)
-                store.recover(root, True)
+            recovery_start = time.monotonic()
+            with store.exclusive(root, fmt):
+                store.recover(root, fmt=fmt)
+                store.recover(root, True, fmt)
+            recovery_s = time.monotonic() - recovery_start
         stats = store.read(folder / ("recovery.json" if kill else "summary.json"))
-        with closing(sqlite3.connect(root / "gnss.db")) as db:
+        with closing(sqlite3.connect(root / (fmt.name + ".db"))) as db:
             count = db.execute("select count(*) from frames").fetchone()[0]
             ok = db.execute("pragma integrity_check").fetchone()[0] == "ok"
-        segments = store.verify(folder)
+        segments = store.verify(folder, fmt)
         match = raw == expected
         passed = bool(
             raw
             and ok
             and segments
             and expected.startswith(raw)
-            and count == len(list(Stream().feed(raw, final=True)))
+            and count == len(list(fmt.decoder().feed(raw, 0, True)))
             and (
                 kill
                 and proc.returncode == -9
@@ -152,7 +157,7 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None):
             "stored": len(raw),
             "byte_identical": match,
             "missing_bytes": len(expected) - len(raw),
-            "missing_frames": len(expected) // len(fixture(0)) * 2 - count,
+            "missing_frames": len(expected) // len(sample(0)) * 2 - count,
             "last_watermark_lag_bytes": len(expected) - before.get("bytes_durable", 0),
             "frames": count,
             "segments": segments,
@@ -168,6 +173,24 @@ def trial(seconds, kill=False, baud=115200, *, preserve=None):
                 for k in ("max_read_to_sync_ms", "max_read_to_commit_ms")
             )
             else "FAIL",
+            "journal_bytes": {
+                "database": (root / (fmt.name + ".db")).stat().st_size,
+                "wal_peak_sampled": max(
+                    stats.get("wal_peak_bytes", 0), before.get("wal_peak_bytes", 0)
+                ),
+                "raw": len(raw),
+                "time_index": sum(p.stat().st_size for p in root.rglob("*.idx")),
+                "metadata": sum(p.stat().st_size for p in root.rglob("*.json")),
+            },
+            "latency_ms": stats.get("latency_ms"),
+            "projection_drops": before.get("projection_drops"),
+            "input_queue_peak_sampled": max(
+                stats.get("input_queue_peak_sampled", 0), before.get("input_queue_peak_sampled", 0)
+            ),
+            "write_bytes": stats.get("process_write_bytes", before.get("process_write_bytes")),
+            "process_rss_peak_kib": stats.get("rss_peak_kib"),
+            "process_cpu_s": stats.get("cpu_s"),
+            "recovery_s": recovery_s,
             "child_max_rss_kib": child_usage.ru_maxrss,
             "child_cpu_s": child_usage.ru_utime + child_usage.ru_stime,
         }

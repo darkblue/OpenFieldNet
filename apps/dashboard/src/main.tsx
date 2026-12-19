@@ -1,3 +1,4 @@
+import { CrsfObservation } from "./CrsfObservation";
 import { GnssObservation } from "./GnssObservation";
 import {GroundMonitor} from "./GroundMonitor";
 import { FormEvent, useState } from "react";
@@ -176,6 +177,7 @@ function App() {
               "Log Review",
               "Flight Review",
               "GNSS Observation",
+              "CRSF Observation",
               "Controller Inspector",
               "Scene Registration",
             ].map((name) => (
@@ -228,6 +230,7 @@ function App() {
         }} />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
         {page === "GNSS Observation" && <GnssObservation />}
+        {page === "CRSF Observation" && <CrsfObservation />}
         {snapshot && page === "Flight Review" && (
           <FlightReview initialSource={replaySource} key={replaySource ?? "default"}
             operator={!!snapshot.operator} deviceIds={devices.map(item => item.device_id)} />

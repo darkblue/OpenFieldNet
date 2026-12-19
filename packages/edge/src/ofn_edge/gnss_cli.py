@@ -16,6 +16,7 @@ import sys
 import threading
 import tomllib
 from contextlib import ExitStack, closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import acquisition as ac
@@ -23,18 +24,19 @@ from . import gnss_store as store
 from .provenance import PROCESS
 
 
-def service(verb, approve):
+def service(verb, approve, fmt=store.GNSS):
+    protocol = fmt.name
     prefix = PROCESS.root.parent.parent
     bindings = ac.layout()
     suffix = ac.suffix()
-    unit = f"ofn-gnss{suffix}.service"
+    unit = f"ofn-{protocol}{suffix}.service"
     target = ac.home("CONFIG", ".config") / "systemd/user" / unit
-    target = Path(bindings.get("gnss", {}).get("unit", target))
+    target = Path(bindings.get(protocol, {}).get("unit", target))
     if target.name != unit or target.parent != ac.home("CONFIG", ".config") / "systemd/user":
         raise ValueError("invalid GNSS unit binding")
-    cfg = ac.config_path()
-    link = Path.home() / (".local/bin/ofn-gnss" + suffix)
-    program = prefix / "current/bin/ofn-gnss"
+    cfg = ac.config_path(protocol)
+    link = Path.home() / (f".local/bin/ofn-{protocol}" + suffix)
+    program = prefix / f"current/bin/ofn-{protocol}"
     ctl = ["systemctl", "--user"]
     if verb == "status":
         result = subprocess.run(
@@ -50,7 +52,7 @@ def service(verb, approve):
             check=False,
             timeout=6,
         )
-        snap = ac.snapshot(ac.load(cfg)["root"]) if cfg.exists() else {}
+        snap = ac.snapshot(ac.load(cfg, protocol)["root"], protocol) if cfg.exists() else {}
         fields = dict(x.split("=", 1) for x in result.stdout.splitlines() if "=" in x)
         active = not result.returncode and fields.get("ActiveState") == "active"
         build = (
@@ -78,14 +80,14 @@ def service(verb, approve):
         or approve != unit
         or PROCESS.observe("admin", None)["verification"] != "MATCH"
     ):
-        raise ValueError(
-            "verified current release, ordinary user and --approve ofn-gnss.service required"
-        )
+        raise ValueError(f"verified current release, ordinary user and --approve {unit} required")
     bundle = PROCESS.root / "verified-bundle"
     if store.sha(bundle / "release.json") != PROCESS.running["manifest_sha256"]:
         raise ValueError("manifest mismatch")
     hashes = store.read(bundle / "release.json")["files"]
-    for name in ("configs/edge/gnss.toml", "deployments/systemd/ofn-gnss.service"):
+    config_template = f"configs/edge/{protocol}.toml"
+    unit_template = f"deployments/systemd/ofn-{protocol}.service"
+    for name in (config_template, unit_template):
         if store.sha(bundle / name) != hashes[name]:
             raise ValueError("template mismatch")
     if not re.fullmatch(r"[/a-zA-Z0-9._+-]+", str(prefix)) or any(
@@ -93,7 +95,7 @@ def service(verb, approve):
     ):
         raise ValueError("unsafe service path")
     text = (
-        (bundle / "deployments/systemd/ofn-gnss.service")
+        (bundle / unit_template)
         .read_text()
         .replace("%h/.local/share/openfieldnet-edge", str(prefix))
     )
@@ -116,32 +118,37 @@ def service(verb, approve):
         if not cfg.exists():
             node = tomllib.loads(Path(bindings["config"]).read_text())["node"]["id"]
             template = (
-                (bundle / "configs/edge/gnss.toml")
+                (bundle / config_template)
                 .read_text()
                 .replace('"pi4-fixed"', json.dumps(node))
-                .replace('"~/.local/state/openfieldnet-gnss"', json.dumps(str(ac.default_state())))
+                .replace(
+                    f'"~/.local/state/openfieldnet-{protocol}"',
+                    json.dumps(str(ac.default_state(protocol))),
+                )
             )
             with cfg.open("x") as f:
                 f.write(template)
-        root = ac.load(cfg)["root"]
+        root = ac.load(cfg, protocol)["root"]
         edge = Path(bindings["config"])
 
         state = edge.parent / tomllib.loads(edge.read_text())["storage"]["directory"]
-        if any(root.is_relative_to(x) or x.is_relative_to(root) for x in (prefix, state)):
+        sibling = "crsf" if protocol == "gnss" else "gnss"
+        other = ac.default_state(sibling)
+        if any(root.is_relative_to(x) or x.is_relative_to(root) for x in (prefix, state, other)):
             raise ValueError("GNSS state overlaps installation or Edge state")
         binding = {"state": str(root), "cli": str(link), "unit": str(target), "config": str(cfg)}
-        if bindings.get("gnss", binding) != binding or bindings.get("state", str(state)) != str(
+        if bindings.get(protocol, binding) != binding or bindings.get("state", str(state)) != str(
             state
         ):
             raise ValueError("conflicting state or service")
-        with store.exclusive(root):
+        with store.exclusive(root, fmt):
             marker = root / ".ofn-instance"
             if marker.is_symlink() or (marker.exists() and marker.read_text() != str(prefix)):
                 raise ValueError("GNSS directory belongs to another installation")
             if not marker.exists():
                 with marker.open("x") as f:
                     f.write(str(prefix))
-            bindings.update(gnss=binding, state=str(state))
+            bindings.update({protocol: binding, "state": str(state)})
             store.save(prefix / "maintenance/layout.json", bindings)
         if not link.is_symlink():
             link.symlink_to(program)
@@ -173,7 +180,7 @@ def service(verb, approve):
     ):
         raise ValueError("review service bindings and reload")
     if verb in ("enable", "start", "restart"):
-        ac.load(cfg)
+        ac.load(cfg, protocol)
     if (
         verb == "enable"
         and subprocess.check_output(
@@ -185,18 +192,38 @@ def service(verb, approve):
     ):
         raise ValueError("enable linger explicitly before boot recording")
     subprocess.run([*ctl, verb, unit], check=True, timeout=55, capture_output=True)
-    return service("status", None)
+    return service("status", None, fmt)
 
 
-def rows(folder, limit, start):
+def rows(folder, limit, start, fmt=store.GNSS):
+    meta = store.read(folder / "session.json") if fmt.name == "crsf" else {}
     with closing(
-        sqlite3.connect((folder.parent.parent / "gnss.db").as_uri() + "?mode=ro", uri=True)
+        sqlite3.connect((folder.parent.parent / (fmt.name + ".db")).as_uri() + "?mode=ro", uri=True)
     ) as db:
-        for (text,) in db.execute(
-            "SELECT data FROM frames WHERE session=? AND seq>=? ORDER BY seq LIMIT ?",
+        for seq, text in db.execute(
+            "SELECT seq,data FROM frames WHERE session=? AND seq>=? ORDER BY seq LIMIT ?",
             (folder.name, start, limit),
         ):
-            yield json.loads(text)
+            row = json.loads(text)
+            if fmt.name == "crsf":
+                # The session carries the immutable build once, outside the hot SQLite path.
+                wall = row["host_ns"]
+                row.update(
+                    schema_version=1,
+                    node_id=meta["node_id"],
+                    receiver_id=meta["receiver_id"],
+                    boot_id=meta["boot_id"],
+                    build_identity=meta.get("build", {}),
+                    session_id=folder.name,
+                    sequence_number=seq,
+                    connection_generation=row["connection"],
+                    host_monotonic_ns=row["monotonic_timestamp_ns"],
+                    timestamp_source="LINUX_READ" if wall else "UNKNOWN",
+                    timestamp_uncertainty=None,
+                    frame_type=row.get("frame_type"),
+                    host_utc=datetime.fromtimestamp(wall / 1e9, UTC).isoformat() if wall else None,
+                )
+            yield row
 
 
 def describe(records):
@@ -271,16 +298,16 @@ def describe(records):
     return out
 
 
-def export(folder, a):
+def export(folder, a, fmt=store.GNSS):
     if not a.output or not (folder / "summary.json").exists():
         raise ValueError("use --output and a closed session")
-    store.verify(folder)
+    store.verify(folder, fmt)
     meta = store.read(folder / "session.json")
-    meta["segments"] = [store.read(p.with_suffix(".json")) for p in store.parts(folder)]
+    meta["segments"] = [store.read(p.with_suffix(".json")) for p in store.parts(folder, fmt)]
     meta["summary"] = store.read(folder / "summary.json")
     if a.format == "raw":
         with a.output.open("xb") as f:
-            for raw in store.parts(folder):
+            for raw in store.parts(folder, fmt):
                 with raw.open("rb") as src:
                     shutil.copyfileobj(src, f)
     elif a.format == "reference":
@@ -294,7 +321,7 @@ def export(folder, a):
                 f,
             )
     else:
-        data = list(rows(folder, a.limit, a.start))
+        data = list(rows(folder, a.limit, a.start, fmt))
         if a.format == "csv":
             with a.output.open("x") as f:
                 writer = csv.writer(f)
@@ -318,14 +345,17 @@ def export(folder, a):
                     records=[
                         {
                             k: str(v)
-                            if k in ("host_ns", "monotonic_timestamp_ns") and v is not None
+                            if k in ("host_ns", "monotonic_timestamp_ns", "host_monotonic_ns")
+                            and v is not None
                             else v
                             for k, v in row.items()
                         }
                         for row in data
                     ],
-                    statistics=describe(data),
-                    source_mode="RECORDED",
+                    statistics=describe(data) if fmt.name == "gnss" else {"page_rows": len(data)},
+                    source_mode="SYNTHETIC"
+                    if fmt.name == "crsf" and meta.get("source") == "SYNTHETIC_PTY"
+                    else "RECORDED",
                     next_start=data[-1]["sequence_number"] + 1 if len(data) == a.limit else None,
                 )
             with a.output.open("x") as f:

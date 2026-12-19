@@ -104,7 +104,19 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             )
         ),
     }
-    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", phase) or required - files.keys():
+    crsf = release == "0.8.1" or "configs/edge/crsf.toml" in files
+    if crsf:
+        required.update(
+            {
+                "configs/edge/crsf.toml",
+                "deployments/systemd/ofn-crsf.service",
+                *(
+                    "docs/crsf-" + suffix + ".zh-CN.md"
+                    for suffix in ("auto-recording", "selftest", "raspberry-pi", "recovery")
+                ),
+            }
+        )
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", phase) or required - files.keys():
         raise ValueError(f"Invalid development phase or missing inputs: {required - files.keys()}")
     with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
         entries = wheel.read(f"ofn_edge-{release}.dist-info/entry_points.txt").decode()
@@ -115,7 +127,23 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             for module in ("gnss_cli", "gnss_store", "gnss_stream", "gnss_test", "acquisition")
         ):
             raise ValueError("GNSS distribution incomplete")
-    return {"development_phase": phase, "feature_manifest": dict.fromkeys(FEATURES, "INCLUDED")}
+        if crsf and (
+            "ofn-crsf=ofn_edge.crsf_cli:main" not in entries.replace(" ", "").splitlines()
+            or not all(
+                f"ofn_edge/{name}.py" in wheel.namelist()
+                for name in ("crsf_cli", "crsf_stream", "crsf_test", "linux_baud")
+            )
+        ):
+            raise ValueError("CRSF distribution incomplete")
+    features = dict.fromkeys(FEATURES, "INCLUDED")
+    if crsf:
+        features.update(
+            dict.fromkeys(
+                ("crsf_passive", "crsf_raw", "crsf_auto_record", "crsf_recovery", "crsf_selftest"),
+                "INCLUDED",
+            )
+        )
+    return {"development_phase": phase, "feature_manifest": features}
 
 
 def release_fields(bundle: Path, files: dict) -> dict:
