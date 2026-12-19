@@ -20,7 +20,16 @@ from ofn_simulator.patrol import Ledger
 NAMESPACE = UUID("d5d7a264-774f-4c09-8433-31cfcd01873f")
 
 
-def test_counter_c01_c10_and_receiver_process_restart(tmp_path):
+def test_counter_c01_c10_and_receiver_process_restart(tmp_path, monkeypatch):
+    apply = CounterLedger.apply
+
+    def apply_with_runner_budget(self, *args, **kwargs):
+        # Exercise serializable duplicate detection even on slow CI disk. The separate
+        # no-wait test exercises the lock timeout and UNCONFIRMED return path.
+        kwargs.setdefault("lock_timeout_s", 5)
+        return apply(self, *args, **kwargs)
+
+    monkeypatch.setattr(CounterLedger, "apply", apply_with_runner_budget)
     report = command_trial(tmp_path, NAMESPACE)
     totals = report["summary"]
     assert totals == {
