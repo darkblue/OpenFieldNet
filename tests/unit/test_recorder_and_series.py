@@ -4,6 +4,7 @@ import json
 import sqlite3
 import time
 from hashlib import sha256
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -163,7 +164,7 @@ def test_evidence_classification_and_immutability(tmp_path):
     assert acceptance.manifest(tmp_path, exp)["status"] == "BLOCKED"
 
 
-def test_segmented_recordings_and_desktop_identity(tmp_path):
+def test_segmented_recordings_and_desktop_identity(tmp_path, monkeypatch):
     from pathlib import Path
 
     from fastapi import FastAPI
@@ -184,8 +185,17 @@ def test_segmented_recordings_and_desktop_identity(tmp_path):
         "duration_s": 8,
         "frame_rate": 5,
     }
+    available = 0
+    monkeypatch.setattr(
+        recorded_media.shutil, "disk_usage", lambda _: SimpleNamespace(free=available)
+    )
     with TestClient(app) as client:
-        item = client.post("/recordings/webm", params=params, content=clip).json()
+        rejected = client.post("/recordings/webm", params=params, content=clip)
+        assert rejected.status_code == 507 and rejected.json()["detail"] == "media_capacity"
+        available = 2 * recorded_media.MAX_MEDIA_BYTES
+        uploaded = client.post("/recordings/webm", params=params, content=clip)
+        assert uploaded.status_code == 201, uploaded.text
+        item = uploaded.json()
         assert item["bytes"] == len(clip)
         assert item["sha256"] == sha256(clip).hexdigest()
         assert client.post("/recordings/webm", params=params, content=clip).status_code == 409
