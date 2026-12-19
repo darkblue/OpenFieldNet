@@ -803,3 +803,20 @@ test("CRSF history labels synthetic input and aligns matching boot evidence", as
   await page.getByLabel("关联 GNSS 历史").setInputFiles(file(gnss));
   await expect(page.getByText(/同机同次启动/)).toBeVisible();
 });
+
+test("Telemetry Observation loads three local protocols and guards clock alignment", async ({ page }) => {
+  const denied = await page.request.get("/api/v1/telemetry-observation/history?node_id=bench");
+  expect(denied.status()).toBe(401);
+  await page.goto("/");
+  await page.getByRole("button", { name: "打开离线观测" }).click();
+  const record = (i: number, t: string) => ({ topic: "ATTITUDE", sequence_number: i, checksum_status: "OK", host_monotonic_ns: t });
+  const meta = {node_id:"bench", session_id:"experiment", source_mode:"SYNTHETIC"};
+  await page.getByLabel("导入协议历史").setInputFiles([
+    {name:"mav.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify({...meta, protocol:"mavlink", boot_id:"one", records:[record(1,"20")]}))},
+    {name:"gnss.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify({...meta, protocol:"gnss", boot_id:"one", records:[record(0,"10"), record(1,"30")]}))},
+    {name:"crsf.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify({...meta, protocol:"crsf", boot_id:"other", records:[record(1,"20")]}))},
+  ]);
+  await expect(page.getByText(/gnss · experiment · 同机同次启动/)).toBeVisible();
+  await expect(page.getByText(/crsf · experiment · 对齐 UNKNOWN/)).toBeVisible();
+  await expect(page.getByRole("button", {name:"导出筛选 JSON"})).toBeEnabled();
+});

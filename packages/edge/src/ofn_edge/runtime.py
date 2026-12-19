@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import resource
 import sqlite3
 import time
@@ -15,18 +16,18 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from . import gnss, media, uvc
 from .acquisition import snapshot as gnss_snapshot
 from .clock import observe as clock_sample
 from .config import Config
-from .crsf_cli import aggregate_status
 from .diagnostic_probe import DiagnosticProbe, utc_now
 from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
 from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
+from .observatory import registry
 from .provenance import PROCESS
 
 
@@ -64,6 +65,9 @@ class Runtime:
         self.log.addHandler(self.log_file)
         self.view: dict[str, Any] = {}
         self.recent: list[dict[str, Any]] = []
+        self.collectors: dict[str, dict] = {}
+        self.last_collectors = float("-inf")
+        self.collector_cursors: dict[str, tuple[str, int]] = {}
         self.written = 0
         self.storage_error: str | None = None
         self.last_successful_write: str | None = None
@@ -222,17 +226,19 @@ class Runtime:
             return "DEGRADED"
         return "AVAILABLE"
 
-    def event(self, kind: str, data: dict[str, Any]) -> None:
+    def event(self, kind: str, data: dict[str, Any], *, key: str | None = None) -> None:
         if self.disk_state != "AVAILABLE":
             reason = "low_disk" if self.disk_state == "LOW_DISK" else "disk_unknown"
             self.unflushed[f"dropped_{reason}"] += 1
             return
-        identifier = str(uuid4())
+        identifier = key or str(uuid4())
         record: dict[str, Any] = {
             "id": identifier,
             "node_id": self.id.node_id,
-            "session_id": str(self.id.session),
-            "at": utc_now(),
+            "session_id": str(UUID(data["collector_session"].removeprefix("session-")))
+            if key
+            else str(self.id.session),
+            "at": data["host_utc"] if key else utc_now(),
             "source": self.hardware.source,
             "kind": kind,
             "data": data,
@@ -250,7 +256,7 @@ class Runtime:
         if route == "mqtt" and size > MAX_WIRE_BYTES:
             route = "oversize"
         try:
-            if not self.journal.write(identifier, payload, route, record["at"]):
+            if not self.journal.write(identifier, payload, route, utc_now()):
                 self.unflushed["dropped_protected_quota"] += 1
                 self.quota_blocked = True
                 return
@@ -320,10 +326,66 @@ class Runtime:
                 "media": media_status,
             },
         )
+        self.scan_collectors()
         self.refresh_archive(force=force_stats)
         if old != self.storage_state:
             self.log.warning("storage_transition %s", self.storage_state)
         self.publish_view(center, hardware, observed, navigation, media_status)
+
+    def scan_collectors(self) -> None:
+        self.collectors = registry()
+        now = time.monotonic()
+        if now - self.last_collectors < 10:
+            return
+        self.last_collectors = now
+        for protocol, status in self.collectors.items():
+            if status.get("node_id") != self.id.node_id or not status["configured"]:
+                continue
+            common = {
+                "schema_version": 1,
+                "protocol": protocol,
+                "collector_session": status.get("collector_session"),
+                "boot_id": status.get("boot_id"),
+                "source_mode": status.get("source_mode", "UNKNOWN"),
+            }
+            self.event(
+                "protocol_summary",
+                common
+                | {
+                    k: status.get(k)
+                    for k in (
+                        "enabled",
+                        "state",
+                        "fresh",
+                        "running",
+                        "software",
+                        "bytes_received",
+                        "valid_frames",
+                        "checksum_failures",
+                        "sqlite",
+                        "free_bytes",
+                    )
+                },
+            )
+            sample = status.get("sample")
+            session = common["collector_session"]
+            if (
+                not status.get("fresh")
+                or not sample
+                or not isinstance(session, str)
+                or not re.fullmatch(r"session-[a-f0-9]{32}", session)
+            ):
+                continue
+            cursor = (session, sample["sequence"])
+            if self.collector_cursors.get(protocol) == cursor:
+                continue
+            key = uuid5(
+                NAMESPACE_URL, f"openfieldnet/{self.id.node_id}/{protocol}/{session}/{cursor[1]}"
+            )
+            before = self.written
+            self.event("protocol_observation", common | sample, key=str(key))
+            if self.written > before:
+                self.collector_cursors[protocol] = cursor
 
     def publish_view(self, center, hardware, observed, navigation, media_status) -> None:
         counters = Counter(self.archive.get("counters", {})) + self.unflushed
@@ -331,7 +393,8 @@ class Runtime:
         acquisition = gnss_snapshot()
         self.view = {
             "gnss_acquisition": acquisition,
-            "crsf_acquisition": aggregate_status(),
+            "crsf_acquisition": self.collectors.get("crsf", {}),
+            "collectors": self.collectors,
             "node_id": self.id.node_id,
             "session_id": str(self.id.session),
             "profile": self.config.profile,

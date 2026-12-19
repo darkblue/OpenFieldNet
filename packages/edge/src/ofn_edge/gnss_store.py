@@ -22,6 +22,7 @@ from typing import Protocol
 from uuid import uuid4
 
 from .gnss_stream import MON, NAV, Stream
+from .protocols import PROTOCOLS
 from .storage_guard import private_directory
 
 STAMP = struct.Struct("<QQQII")  # raw offset, wall ns, monotonic ns, size, connection epoch
@@ -124,8 +125,7 @@ def exclusive(root, fmt=GNSS):
     with os.fdopen(lock_fd, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_NB | fcntl.LOCK_EX)
         private_directory(root / "sessions", create=True)
-        other = "crsf" if fmt.name == "gnss" else "gnss"
-        if (root / (other + ".db")).exists():
+        if any((root / (other + ".db")).exists() for other in PROTOCOLS if other != fmt.name):
             raise ValueError("recording root belongs to a different protocol")
         for child in root.glob(fmt.name + ".db*"):
             if child.is_symlink():
@@ -239,7 +239,7 @@ class Projection:
         self.last = (total, len(data))
         self.parse(data, wall, mono, False)
 
-    def crsf_row(self, row, status, values):
+    def compact_row(self, row, status, values):
         # Capture identity and clock constants are exported from session metadata.
         compact = {
             key: row[key]
@@ -293,8 +293,14 @@ class Projection:
             }
             if self.stats.get("last_clock_step_ns") == mono:
                 row["host_clock_event"] = "CLOCK_STEP"
-            if self.fmt.name == "crsf":
-                row = self.crsf_row(row, status, values)
+            if status == "OK" and not values.get("invalid") and not values.get("unknown"):
+                from .observatory import sample
+
+                measured = sample(self.fmt.name, row, values)
+                if measured is not None:
+                    self.stats["pending_observation_sample"] = measured
+            if self.fmt.name != "gnss":
+                row = self.compact_row(row, status, values)
                 if status == "OK":
                     self.stats["crc_ok_frames"] = self.stats.get("crc_ok_frames", 0) + 1
                 elif status == "BAD_CRC":
@@ -303,6 +309,18 @@ class Projection:
                     self.stats["valid_frames"] = self.stats.get("valid_frames", 0) + 1
                     self.stats["last_observation_ns"] = mono
                     self.stats["last_observation_generation"] = self.epoch
+            if self.fmt.name == "gnss" and self.meta.get("compact_index"):
+                row = {
+                    key: value
+                    for key, value in row.items()
+                    if key
+                    not in {
+                        "sequence_number",
+                        "host_utc",
+                        "timestamp_source",
+                        "timestamp_uncertainty",
+                    }
+                }
             self.rows.append(
                 (
                     self.folder.name,
@@ -372,6 +390,9 @@ class Projection:
             observe_latency(
                 self.samples, "read_to_commit_ms", (time.monotonic_ns() - self.rows[0][2]) / 1e6
             )
+        pending_sample = self.stats.pop("pending_observation_sample", None)
+        if pending_sample is not None:
+            self.stats["observation_sample"] = pending_sample
         self.stats["indexed"] += len(self.rows)
         self.stats["last_committed_sequence"] = self.rows[-1][1]
         self.rows.clear()
@@ -487,11 +508,13 @@ class Writer:
         self.root = root
         self.fmt = fmt
         self.samples: dict = {}
-        self.measure = fmt.name == "crsf" or bool(settings.get("measure_latency"))
+        self.measure = fmt.name != "gnss" or bool(settings.get("measure_latency"))
         self.folder = root / "sessions" / ("session-" + uuid4().hex)
         self.folder.mkdir(mode=0o700)
         syncdir(self.folder.parent)
         self.meta = dict(meta, session_id=self.folder.name, started_at=now(), parser_version=1)
+        if settings.get("compact_index"):
+            self.meta["compact_index"] = True
         save(self.folder / "session.json", self.meta)
         self.cfg = settings
         self.stats: dict = dict(
@@ -653,7 +676,10 @@ class Writer:
             s["input_queue_peak_sampled"] = max(
                 s.get("input_queue_peak_sampled", 0), s.get("queue", 0)
             )
-        save(self.root / "status.json", s)
+        save(
+            self.root / "status.json",
+            {k: v for k, v in s.items() if k != "pending_observation_sample"},
+        )
 
     def close(self):
         self.seal()

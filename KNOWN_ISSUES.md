@@ -1,5 +1,9 @@
 # Known issues
 
+## Phase 8.2
+
+Physical UART/USB, 24/72-hour runs, unattended boot and power loss remain NOT_RUN. Center archive stores samples and references. Full streams and raw files remain local. Reliable cross-host alignment is unavailable. Raw Inspector bounds one segment at 64 MiB and cannot show a frame crossing segments.
+
 ## Phase 8.1
 
 Physical UART rate, USB bridges, receiver combinations, boot and 24/72-hour acceptance require Raspberry Pi evidence. PTY timing is synthetic. Device identifiers without unique serial numbers can match replacements. Advisory device locks require cooperation. Reports of low disk omit bytes never read from the kernel. The combined plot requires a same-host same-boot monotonic overlap. Cross-host precision and hard-power-loss durability remain unverified.

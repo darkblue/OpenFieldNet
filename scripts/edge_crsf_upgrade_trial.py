@@ -1,4 +1,4 @@
-"""Exercise real 0.8.0 to 0.8.1 offline installs and preserve both journals."""
+"""Exercise offline installs and preserve each protocol journal across rollback."""
 
 import json
 import os
@@ -41,11 +41,11 @@ def trial(previous, candidate, root):
 
     def create_history(protocol, package_version):
         assert run(recorder(protocol), "--version").strip() == package_version
-        program = (
-            "from ofn_edge.crsf_test import pty_trial as trial"
-            if protocol == "crsf"
-            else "from ofn_edge.gnss_test import trial"
-        )
+        program = {
+            "crsf": "from ofn_edge.crsf_test import pty_trial as trial",
+            "gnss": "from ofn_edge.gnss_test import trial",
+            "mavlink": "from ofn_mavlink.journal_test import pty_trial as trial",
+        }[protocol]
         run(
             prefix / "current/bin/python",
             "-I",
@@ -59,19 +59,21 @@ def trial(previous, candidate, root):
     def identity():
         return {
             str(path.relative_to(work)): digest_file(path)
-            for protocol in ("gnss", "crsf")
+            for protocol in protocols
             for path in (work / protocol).rglob("*")
             if path.is_file()
-        } | {
-            f"{protocol}.toml": digest_file(work / f"{protocol}.toml")
-            for protocol in ("gnss", "crsf")
-        }
+        } | {f"{protocol}.toml": digest_file(work / f"{protocol}.toml") for protocol in protocols}
 
     install(previous)
-    create_history("gnss", "0.8.0")
+    old_version = (previous / "VERSION").read_text().strip()
+    new_version = (candidate / "VERSION").read_text().strip()
+    protocols = ("gnss", "crsf", "mavlink") if new_version == "0.8.2" else ("gnss", "crsf")
+    create_history("gnss", old_version)
+    if old_version == "0.8.1":
+        create_history("crsf", old_version)
     install(candidate)
-    create_history("crsf", "0.8.1")
-    assert run(recorder("gnss"), "--version").strip() == "0.8.1"
+    create_history(protocols[-1], new_version)
+    assert run(recorder("gnss"), "--version").strip() == new_version
     before = identity()
     run(
         sys.executable,
@@ -83,11 +85,11 @@ def trial(previous, candidate, root):
         cfg,
         "rollback",
     )
-    assert run(recorder("gnss"), "--version").strip() == "0.8.0"
-    assert not recorder("crsf").is_file()
+    assert run(recorder("gnss"), "--version").strip() == old_version
+    assert not recorder(protocols[-1]).is_file()
     assert identity() == before
     install(candidate)
-    assert run(recorder("crsf"), "--version").strip() == "0.8.1" and identity() == before
+    assert run(recorder(protocols[-1]), "--version").strip() == new_version and identity() == before
     # The candidate is reused for distribution. Do not leave bytecode or other test files in it.
     verify(previous)
     verify(candidate)
@@ -95,8 +97,8 @@ def trial(previous, candidate, root):
         json.dumps(
             {
                 "status": "PASS",
-                "previous": "0.8.0",
-                "candidate": "0.8.1",
+                "previous": old_version,
+                "candidate": new_version,
                 "preserved_files": len(before),
             }
         )

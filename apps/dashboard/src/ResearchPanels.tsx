@@ -1,3 +1,4 @@
+import { LocalObservationReview } from "./TelemetryObservation";
 import { useEffect, useState } from "react";
 import { ExperimentArchive } from "./ExperimentArchive";
 import { age, type Device, type Snapshot } from "./feed";
@@ -401,6 +402,7 @@ export function LabPanel({ operator }: { operator: boolean }) {
           </>
         )}
       </section>
+      <details><summary>关联本地观测会话</summary><LocalObservationReview /></details>
       <ExperimentArchive
         revision={result?.recorded_at ?? ""}
         operator={operator}

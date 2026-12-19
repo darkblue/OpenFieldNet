@@ -135,7 +135,46 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             )
         ):
             raise ValueError("CRSF distribution incomplete")
+    mavlink = release == "0.8.2" or "configs/edge/mavlink.toml" in files
+    if mavlink:
+        required_mavlink = {
+            "configs/edge/mavlink.toml",
+            "deployments/systemd/ofn-mavlink.service",
+            "docs/multi-protocol-bench.zh-CN.md",
+        }
+        with zipfile.ZipFile(bundle / f"ofn_mavlink-{release}-py3-none-any.whl") as wheel:
+            cli = (
+                wheel.read(f"ofn_mavlink-{release}.dist-info/entry_points.txt")
+                .decode()
+                .replace(" ", "")
+            )
+            if (
+                required_mavlink - files.keys()
+                or "ofn-mavlink=ofn_mavlink.cli:main" not in cli.splitlines()
+                or any(
+                    f"ofn_mavlink/{name}.py" not in wheel.namelist()
+                    for name in ("journal", "journal_test", "cli")
+                )
+                or not any(name.startswith("pymavlink-") for name in files)
+            ):
+                raise ValueError("MAVLink distribution incomplete")
+        with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
+            if "ofn_edge/observatory.py" not in wheel.namelist():
+                raise ValueError("Unified collector registry missing")
     features = dict.fromkeys(FEATURES, "INCLUDED")
+    if mavlink:
+        features.update(
+            dict.fromkeys(
+                (
+                    "mavlink_passive",
+                    "mavlink_raw",
+                    "mavlink_recovery",
+                    "unified_collector_status",
+                    "multiprotocol_archive_samples",
+                ),
+                "INCLUDED",
+            )
+        )
     if crsf:
         features.update(
             dict.fromkeys(
@@ -561,6 +600,11 @@ def install(
             try:
                 venv.EnvBuilder(with_pip=True).create(release)
                 packages = ["--no-deps", str(copied)]
+                if (
+                    bundle
+                    and original.get("feature_manifest", {}).get("mavlink_passive") == "INCLUDED"
+                ):
+                    packages = ["--find-links", str(copied.parent), "ofn-edge", "ofn-mavlink"]
                 if bundle and features != "core":
                     packages = [
                         "--find-links",

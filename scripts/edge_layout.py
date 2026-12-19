@@ -86,7 +86,7 @@ def companion(prefix, unit):
     if not binding.is_file():
         return False
     record = json.loads(binding.read_text())
-    for protocol in ("gnss", "crsf"):
+    for protocol in ("gnss", "crsf", "mavlink"):
         name = Path(record["cli"]).name.replace("ofn-edge", f"ofn-{protocol}") + ".service"
         expected = unit_dir() / name
         if unit != expected or unit.is_symlink():

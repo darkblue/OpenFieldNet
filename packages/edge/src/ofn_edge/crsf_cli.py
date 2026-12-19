@@ -42,11 +42,11 @@ STATES = frozenset(
 )
 
 
-def aggregate_status() -> dict:
+def aggregate_status(protocol="crsf") -> dict:
     """Only summary fields are exposed through ordinary Edge diagnostics."""
-    installed = (PROCESS.root / "bin/ofn-crsf").is_file()
+    installed = (PROCESS.root / f"bin/ofn-{protocol}").is_file()
     try:
-        path = ac.config_path("crsf")
+        path = ac.config_path(protocol)
         if not path.exists():
             return {
                 "installed": installed,
@@ -54,9 +54,16 @@ def aggregate_status() -> dict:
                 "running": None,
                 "state": "UNKNOWN",
             }
-        cfg = ac.load(path, "crsf")
+        cfg = ac.load(path, protocol)
+        if not cfg["receiver"]["enabled"]:
+            return {
+                "installed": installed,
+                "configured": True,
+                "running": False,
+                "state": "DISABLED",
+            }
         store.private_directory(cfg["root"])
-        snapshot = ac.snapshot(cfg["root"], "crsf")
+        snapshot = ac.snapshot(cfg["root"], protocol)
         fresh = (
             snapshot.get("fresh") is True and snapshot.get("config_sha256") == cfg["config_digest"]
         )
@@ -100,11 +107,13 @@ def maintenance_guard():
         yield
 
 
-def probe(receiver: dict, seconds: float) -> dict:
+def probe(receiver: dict, seconds: float, fmt=CRSF) -> dict:
     counts = {"bytes": 0, "crc_ok": 0, "recognized": 0}
+    if not receiver.get("enabled", True):
+        return counts | {"state": "DISABLED"}
     try:
         with ac.opened(receiver, receiver["baudrate"]) as (fd, identity):
-            parser = Stream()
+            parser = fmt.decoder()
             deadline = time.monotonic() + seconds
             while time.monotonic() < deadline:
                 if not select.select([fd], [], [], 0.2)[0]:
@@ -138,49 +147,51 @@ def probe(receiver: dict, seconds: float) -> dict:
     return counts | {"state": state, "requested_baudrate": receiver["baudrate"]}
 
 
-def execute(args: argparse.Namespace):
+def execute(args: argparse.Namespace, fmt=CRSF, test_report=None):
     action = args.action
     if action == "devices":
         return list(ac.devices())
     if action == "service":
-        return service(args.verb, args.approve, CRSF)
+        return service(args.verb, args.approve, fmt)
     if action in ("self-test", "benchmark"):
         from .crsf_test import report
 
         with maintenance_guard():
-            return report(args)
-    cfg = ac.load(args.config, "crsf")
+            return (test_report or report)(args)
+    cfg = ac.load(args.config, fmt.name)
     root = cfg["root"]
     if action == "validate":
         if root.exists():
             store.private_directory(root)
         return {"valid": True, "root": str(root), "baudrate": cfg["receiver"]["baudrate"]}
     if action == "status":
-        return ac.snapshot(root, "crsf")
+        return ac.snapshot(root, fmt.name) if cfg["receiver"]["enabled"] else {"state": "DISABLED"}
     if action == "probe":
-        return probe(cfg["receiver"], min(args.seconds or 3, 10))
+        return probe(cfg["receiver"], min(args.seconds or 3, 10), fmt)
     if action == "record":
         stop = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stop.set())
         with maintenance_guard():
-            return ac.record(cfg, stop, args.seconds, fmt=CRSF)
+            return ac.record(cfg, stop, args.seconds, fmt=fmt)
     if action == "recover":
-        with maintenance_guard(), store.exclusive(root, CRSF):
+        with maintenance_guard(), store.exclusive(root, fmt):
             if args.rebuild_index:
                 # Preserve the database and sidecars before regeneration from journal.
                 backup = root / ("index-backup-" + str(time.time_ns()))
                 backup.mkdir(mode=0o700)
                 for suffix in ("", "-wal", "-shm"):
-                    source = root / ("crsf.db" + suffix)
+                    source = root / (fmt.name + ".db" + suffix)
                     if source.exists():
                         source.rename(backup / source.name)
                 store.syncdir(root)
                 store.syncdir(backup)
-            return store.recover(root, True, CRSF)
+            return store.recover(root, True, fmt)
     store.private_directory(root)
     if action == "check-store":
-        with closing(sqlite3.connect((root / "crsf.db").as_uri() + "?mode=ro", uri=True)) as db:
+        with closing(
+            sqlite3.connect((root / (fmt.name + ".db")).as_uri() + "?mode=ro", uri=True)
+        ) as db:
             return {
                 "integrity": [row[0] for row in db.execute("PRAGMA quick_check").fetchmany(10)],
                 "indexed": db.execute("SELECT count(*) FROM frames").fetchone()[0],
@@ -199,19 +210,22 @@ def execute(args: argparse.Namespace):
         return {
             "metadata": store.read(folder / "session.json"),
             "summary": store.read(folder / "summary.json"),
-            "verified_segments": store.verify(folder, CRSF),
+            "verified_segments": store.verify(folder, fmt),
         }
-    return export(folder, args, CRSF)
+    return export(folder, args, fmt)
 
 
-def main() -> int:
+def main(fmt=CRSF, test_report=None) -> int:
     os.umask(0o077)
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+        description=f"Passive {fmt.name.upper()} recorder and offline review",
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=PROCESS.version)
     parser.add_argument(
-        "--build-info", action="version", version=json.dumps(PROCESS.observe("CRSF", None))
+        "--build-info",
+        action="version",
+        version=json.dumps(PROCESS.observe(fmt.name.upper(), None)),
     )
     parser.add_argument(
         "action",
@@ -237,7 +251,9 @@ def main() -> int:
     parser.add_argument("--session")
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--limit", type=int, default=2000)
-    parser.add_argument("--format", choices=("json", "csv", "raw", "reference"), default="json")
+    parser.add_argument(
+        "--format", choices=("json", "csv", "raw", "raw-gzip", "reference"), default="json"
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--approve")
@@ -252,8 +268,8 @@ def main() -> int:
             raise ValueError("invalid duration")
         if not 0 < args.limit <= 5000 or not 0 <= args.start < 2**63:
             raise ValueError("invalid page")
-        args.config = args.config or ac.config_path("crsf")
-        result = execute(args)
+        args.config = args.config or ac.config_path(fmt.name)
+        result = execute(args, fmt, test_report)
         print(json.dumps(result, indent=None if args.json else 2, allow_nan=False))
         if isinstance(result, dict) and (
             result.get("result") in ("FAIL", "BLOCKED") or result.get("sqlite") == "DEGRADED"
