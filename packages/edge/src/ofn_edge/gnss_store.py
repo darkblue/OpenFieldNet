@@ -148,6 +148,23 @@ def connect(root, fmt=GNSS):
         raise
 
 
+def index_bytes(root: Path, fmt: JournalFormat) -> int:
+    """Budget live SQLite pages separately from free pages available for reuse."""
+    path = root / f"{fmt.name}.db"
+    if not path.exists():
+        return 0
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.1)) as conn:
+        used = conn.execute(
+            "SELECT (page_count-freelist_count)*page_size FROM pragma_page_count, "
+            "pragma_freelist_count, pragma_page_size"
+        ).fetchone()[0]
+    wal = path.with_name(path.name + "-wal")
+    try:
+        return used + wal.stat().st_size
+    except FileNotFoundError:
+        return used
+
+
 def event(folder, kind, **kw):
     with (folder / "events.jsonl").open("a") as f:
         print(
@@ -554,9 +571,9 @@ class Writer:
         self.fp = None
         self.start = time.monotonic()
         self.due = self.start
-        self.total = sum(
-            f.stat().st_size for f in root.rglob("*") if f.is_file() and not f.is_symlink()
-        )
+        self.total = 0
+        self.quota_snapshot_offset = 0
+        self.quota_snapshot_bytes = 0
         self.pos = 0
         self.opened = self.start
         self.gap = 0
@@ -566,25 +583,29 @@ class Writer:
         self.sync_interval = (
             min(settings["flush_interval_ms"], settings.get("durability_interval_ms", 5000)) / 1000
         )
-        self.last_quota = self.start
         self.peak = 0.0
 
+    def apply_quota_snapshot(self, baseline: int, accepted_at_start: int):
+        # Count writes accepted while the maintenance scan was running.
+        self.quota_snapshot_offset = accepted_at_start
+        self.quota_snapshot_bytes = baseline
+
     def space(self):
-        if self.cfg["max_history_mib"] and time.monotonic() - self.last_quota > 5:
-            self.total = sum(
-                x.stat().st_size for x in self.root.rglob("*") if x.is_file() and not x.is_symlink()
-            )
-            self.last_quota = time.monotonic()
         free = shutil.disk_usage(self.root).free
-        remaining = free - self.cfg["min_free_mib"] * MIB
+        remaining = free - self.cfg["min_free_mib"] * MIB - self.pending_size
         if self.cfg["max_history_mib"]:
-            remaining = min(remaining, self.cfg["max_history_mib"] * MIB - self.total)
+            remaining = min(
+                remaining,
+                self.cfg["max_history_mib"] * MIB
+                - self.quota_snapshot_bytes
+                - (self.total - self.quota_snapshot_offset),
+            )
         rate = self.stats["bytes_written"] / max(0.001, time.monotonic() - self.start)
         self.stats.update(
             free_bytes=free,
             raw_bytes_per_hour_estimate=rate * 3600,
             raw_bytes_per_day_estimate=rate * 86400,
-            remaining_s_raw_only=remaining / rate if rate else None,
+            remaining_s_raw_only=max(0, remaining) / rate if rate else None,
         )
         return remaining > 0
 

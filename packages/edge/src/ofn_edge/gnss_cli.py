@@ -403,6 +403,8 @@ def execute(a):
         if root.exists():
             store.private_directory(root)
         return {"valid": True, "root": str(root)}
+    if a.action in ("probe", "status", "health") and not cfg["receiver"]["enabled"]:
+        return {"state": "DISABLED", "fresh": False}
     if a.action == "probe":
         return ac.probe(cfg["receiver"], a.scan)
     if a.action in ("status", "health"):

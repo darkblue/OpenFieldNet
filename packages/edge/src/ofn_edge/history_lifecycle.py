@@ -1,6 +1,7 @@
 """Local catalogue, read leases, and restartable retirement of sealed sessions."""
 
 import fcntl
+import heapq
 import os
 import re
 import shutil
@@ -143,6 +144,7 @@ class Retention:
                 ("max_history_mib", 0),
                 ("min_free_mib", 1024),
                 ("warning_free_mib", 0),
+                ("reclaim_trigger_mib", 0),
                 ("reclaim_target_mib", 0),
                 ("allow_early_eviction", False),
                 ("cleanup_interval_s", 300),
@@ -150,27 +152,39 @@ class Retention:
             )
         }
 
+    def footprint(self) -> int:
+        return sum(
+            s["session_bytes"] for s in catalogue(self.root, self.fmt)
+        ) + journal.index_bytes(self.root, self.fmt)
+
     def plan(self, now: datetime, free_bytes: int) -> dict:
         policy = self.policy()
         cutoff = now - timedelta(days=policy["retention_days"])
-        entries = list(catalogue(self.root, self.fmt))
-        # Count reclaimable history plus live SQLite allocations. SQLite reuses
-        # freed pages on subsequent writes. No forced VACUUM is run here.
-        used = sum(s["session_bytes"] for s in entries) + self.index_bytes()
-        floor = policy["min_free_mib"] * journal.MIB
+        used = journal.index_bytes(self.root, self.fmt)
+
+        def eligible():
+            nonlocal used
+            for entry in catalogue(self.root, self.fmt):
+                used += entry["session_bytes"]
+                if (
+                    entry["state"] == "SEALED"
+                    and entry["ended_at"]
+                    and not entry["protected"]
+                    and not (entry["tags"] and policy["protect_tagged_sessions"])
+                ):
+                    ended = datetime.fromisoformat(entry["ended_at"])
+                    if ended <= cutoff or policy["allow_early_eviction"]:
+                        yield ended, entry["session_id"], entry
+
+        ordered = heapq.nsmallest(LIMIT, eligible(), key=lambda item: item[:2])
+        floor = max(policy["min_free_mib"], policy["reclaim_trigger_mib"]) * journal.MIB
         cap = policy["max_history_mib"] * journal.MIB
         pressure = free_bytes <= floor or bool(cap and used >= cap)
         target = max(floor + 1, policy["reclaim_target_mib"] * journal.MIB)
         need = max(0, target - free_bytes, used - cap + 1 if cap and used >= cap else 0)
-        ordered = sorted(
-            (s for s in entries if s["state"] == "SEALED" and s["ended_at"]),
-            key=lambda s: (datetime.fromisoformat(s["ended_at"]), s["session_id"]),
-        )
         candidates = []
-        for item in ordered:
-            if item["protected"] or item["tags"] and policy["protect_tagged_sessions"]:
-                continue
-            expired = datetime.fromisoformat(item["ended_at"]) <= cutoff
+        for ended, _, item in ordered:
+            expired = ended <= cutoff
             if expired or (pressure and need > 0 and policy["allow_early_eviction"]):
                 candidates.append(item | {"reason": "AGE" if expired else "PRESSURE"})
                 need -= item["session_bytes"]
@@ -187,17 +201,6 @@ class Retention:
             "candidates": candidates,
             "reclaimable_file_bytes": sum(s["session_bytes"] for s in candidates),
         }
-
-    def index_bytes(self) -> int:
-        path = self.root / f"{self.fmt.name}.db"
-        if not path.exists():
-            return 0
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
-            used = conn.execute(
-                "SELECT (page_count-freelist_count)*page_size FROM pragma_page_count, "
-                "pragma_freelist_count, pragma_page_size"
-            ).fetchone()[0]
-        return used + file_bytes(path.with_name(path.name + "-wal"))
 
     def finish(self, receipt: Path, note: dict) -> dict:
         name = note["session_id"]
@@ -257,19 +260,20 @@ class Retention:
     def cycle(self, approved: str | None = None) -> dict:
         summary = self.plan(datetime.now(UTC), shutil.disk_usage(self.root).free)
         policy = summary["policy"]
-        if not policy["auto_delete"] and approved is None:
-            return summary
         results = []
-        if policy["auto_delete"] and self.audit.exists():
+        if self.audit.exists():
             for receipt in self.audit.glob("session-*.json"):
                 try:
                     note = journal.read(receipt)
-                    if note["result"] == "PENDING" and (self.quarantine / receipt.stem).exists():
+                    source = self.root / "sessions" / receipt.stem
+                    if note["result"] == "PENDING" and not os.path.lexists(source):
                         results.append(self.finish(receipt, note))
                 except (OSError, ValueError, KeyError, sqlite3.Error):
                     results.append({"session_id": receipt.stem, "result": "RETRY_REQUIRED"})
                 if len(results) >= LIMIT:
                     break
+        if not policy["auto_delete"] and approved is None:
+            return summary | {"results": results}
         candidates = summary["candidates"]
         if approved is not None:
             candidates = [item for item in candidates if item["session_id"] == approved]
