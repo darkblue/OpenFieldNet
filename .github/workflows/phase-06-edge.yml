@@ -58,11 +58,11 @@ jobs:
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
           uv sync --locked --all-packages
-      - name: Run complete Python baseline once for independent release evidence
-        if: matrix.platform == 'amd64' && (inputs.mode != 'smoke' && inputs.mode != 'full')
+      - name: Run the complete Python baseline on each release architecture
+        if: inputs.mode != 'smoke' && inputs.mode != 'full'
         run: make test PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/native.xml --durations=20"
       - name: Exercise native edge and station behavior
-        if: matrix.platform == 'arm64' || (inputs.mode == 'smoke' || inputs.mode == 'full')
+        if: inputs.mode == 'smoke' || inputs.mode == 'full'
         run: make test-edge PYTEST_ARGS="-q --junitxml=$RUNNER_TEMP/native.xml --durations=20"
       - uses: actions/upload-artifact@v6
         if: '${{ !cancelled() }}'

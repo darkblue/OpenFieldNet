@@ -26,7 +26,7 @@ L3 在每周一 03:37 UTC 运行，也可手动运行全量专项。MQTT 100 节
 
 ## L4 正式及 Preview 发布门槛
 
-保持 Standalone Linux edge runtime 工作流路径和产物命名。默认分支发布相关修改触发候选构建，其他提交可手动构建。AMD64 独立执行一次全量 Python。ARM64 运行所有 Native 相关测试。两架构都运行离线轮子安装、真实候选安装、校验错误拒绝、升级和回滚、GNSS/CRSF/MAVLink 采集及产物字节验证。阶段试验和产物必须来自同一构建、提交、Run ID 与 Attempt。
+保持 Standalone Linux edge runtime 工作流路径和产物命名。默认分支发布相关修改触发候选构建，其他提交可手动构建。两架构都执行全量 Python、离线轮子安装、真实候选安装、校验错误拒绝、升级和回滚、GNSS/CRSF/MAVLink 采集及产物字节验证。阶段试验和产物必须来自同一构建、提交、Run ID 与 Attempt。
 
 发布用原生候选从同一提交独立构建。缓存仅保存依赖和浏览器层，完整轮子合集、清单、回执、旧构建证据与候选 ZIP 重新生成及校验。固定 0.8.2 基线仍按 Git Commit 从源码重建，以便保留实际升级和回滚证据。Preview 和 Stable 继续使用现有受保护的发布入口并验证提交和校验值。若默认分支保护仍直接引用旧的可选 job，迁移到 Cloud telemetry slice 的 acceptance。
 
