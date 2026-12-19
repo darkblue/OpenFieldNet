@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.3 — History lifecycle and unattended recording
+
+- Batch raw writes with independent wire and SQLite watermarks; add scheduled session rollover.
+- Add local history protection, opt-in cleanup, sealed archives and authenticated center history.
+- Add a Data Center workbench and a multi-recorder provisioning and boot evidence entry point.
+
 ## Phase 8.2 · 0.8.2
 
 Add independent MAVLink journal, three-protocol diagnostics, authenticated sampled search and local multi-source review.

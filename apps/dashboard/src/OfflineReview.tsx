@@ -139,8 +139,8 @@ export type Meta = {
 };
 type Point = { seconds: number | null; topic: string; fields: Record<string, unknown> };
 
-export function Plot({ points, label, cursor, valueRange }: {
-  points: [number, number][]; label: string; cursor?: number; valueRange?: readonly [number, number];
+export function Plot({ points, label, cursor, valueRange, breakAfterSeconds }: {
+  points: [number, number][]; label: string; cursor?: number; valueRange?: readonly [number, number]; breakAfterSeconds?: number;
 }) {
   const trace = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -167,7 +167,7 @@ export function Plot({ points, label, cursor, valueRange }: {
     context.strokeStyle = "#24776d";
     context.lineWidth = 2.5;
     context.beginPath();
-    points.forEach(([a,b], i) => i === 0 ? context.moveTo(toX(a), toY(b)) : context.lineTo(toX(a), toY(b)));
+    points.forEach(([a,b], i) => i === 0 || (breakAfterSeconds !== undefined && a - points[i - 1][0] > breakAfterSeconds) ? context.moveTo(toX(a), toY(b)) : context.lineTo(toX(a), toY(b)));
     context.stroke();
     if (points.length === 1) {
       context.beginPath();
@@ -183,7 +183,7 @@ export function Plot({ points, label, cursor, valueRange }: {
       context.lineTo(toX(cursor), 150);
       context.stroke();
     }
-  }, [points, cursor, valueRange]);
+  }, [points, cursor, valueRange, breakAfterSeconds]);
   return <canvas ref={trace} width={640} height={180} aria-label={label} />;
 }
 

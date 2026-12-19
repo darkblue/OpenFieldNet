@@ -45,6 +45,15 @@ SUMMARY_FIELDS = (
     "last_anomaly",
     "sqlite",
     "free_bytes",
+    "storage_metrics",
+    "retention",
+    "buffered_bytes",
+    "buffered_oldest_host_ns",
+    "max_read_to_sync_ms",
+    "durability_over_5000_ms",
+    "raw_bytes_per_hour_estimate",
+    "raw_bytes_per_day_estimate",
+    "remaining_s_raw_only",
 )
 
 
@@ -95,6 +104,41 @@ def collector(protocol: str) -> dict:
         }
     except (OSError, ValueError, KeyError, TypeError):
         return view | {"state": "ERROR"}
+
+
+STORAGE_COUNTS = (
+    "disk_total_bytes",
+    "disk_free_bytes",
+    "raw_bytes",
+    "sqlite_wal_bytes",
+    "time_index_bytes",
+    "session_count",
+    "buffered_bytes",
+    "max_read_to_sync_ms",
+    "durability_over_5000_ms",
+    "raw_bytes_per_hour_estimate",
+    "raw_bytes_per_day_estimate",
+    "remaining_s_raw_only",
+)
+STORAGE_LABELS = ("oldest_session_start", "newest_session_end", "retention_state")
+
+
+def storage_summary(status: dict) -> dict:
+    metrics = status.get("storage_metrics")
+    if not isinstance(metrics, dict):
+        return {}
+    values = metrics | status
+    stats: dict[str, int | str] = {
+        name: int(values[name])
+        for name in STORAGE_COUNTS
+        if type(values.get(name)) in (int, float) and 0 <= values[name] < 2**63
+    }
+    stats.update(
+        {name: values[name] for name in STORAGE_LABELS if isinstance(values.get(name), str)}
+    )
+    if isinstance(retention := status.get("retention"), dict):
+        stats["retention_state"] = retention["state"]
+    return stats
 
 
 def sample(protocol, row, values):

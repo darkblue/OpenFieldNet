@@ -1,3 +1,4 @@
+import { DataCenter } from "./DataCenter";
 import { LocalObservationReview, TelemetryObservation } from "./TelemetryObservation";
 import { CrsfObservation } from "./CrsfObservation";
 import { GnssObservation } from "./GnssObservation";
@@ -178,6 +179,7 @@ function App() {
               "Log Review",
               "Flight Review",
               "Telemetry Observation",
+              "Data Center",
               "GNSS Observation",
               "CRSF Observation",
               "Controller Inspector",
@@ -235,6 +237,7 @@ function App() {
           {page === "Telemetry Observation" ? "返回登录" : "打开离线观测"}
         </button>}
         {page === "Telemetry Observation" && <TelemetryObservation connected={!!snapshot} />}
+        {page === "Data Center" && <DataCenter connected={!!snapshot} />}
         {page === "GNSS Observation" && <GnssObservation />}
         {page === "CRSF Observation" && <CrsfObservation />}
         {snapshot && page === "Flight Review" && <details><summary>载入多协议观测</summary><LocalObservationReview /></details>}

@@ -32,6 +32,9 @@ from .communications import network_view
 from .edge_history import EdgeArchive
 from .edge_history import records as edge_records
 from .grants import Grant, load_grants, token_grant
+from .history_catalogue import HistoryStore
+from .history_routes import configuration as history_config
+from .history_routes import routes as history_routes
 from .ingest import Ingest, log
 from .integrity import assess
 from .mavlink import Capture
@@ -93,6 +96,8 @@ def create_app() -> FastAPI:
         app.state.review_threads = CapacityLimiter(1)
         store = Store(os.environ["DATABASE_URL"])
         app.state.store = store
+        history_root, history_policy = history_config()
+        app.state.history_store = HistoryStore(store.engine, history_root, history_policy)
         app.state.grants = load_grants(secret)
         app.state.operations = Operations(store.engine)
         ingest = Ingest(store, app.state.operations)
@@ -139,10 +144,28 @@ def create_app() -> FastAPI:
         )
         app.state.station_archive = archive
         archive.start()
+
+        async def retain_history():
+            while True:
+                await asyncio.sleep(history_policy.get("interval_s", 300))
+                try:
+                    await asyncio.to_thread(app.state.history_store.automatic)
+                except (OSError, ValueError, SQLAlchemyError):
+                    logging.getLogger(__name__).warning("history_retention_failed")
+
         task = asyncio.create_task(ingest.run())
+        retention = (
+            asyncio.create_task(retain_history())
+            if history_policy or history_root or history
+            else None
+        )
         try:
             yield
         finally:
+            if retention:
+                retention.cancel()
+                with suppress(asyncio.CancelledError):
+                    await retention
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -167,6 +190,7 @@ def create_app() -> FastAPI:
             raise HTTPException(401, "Viewer session required")
 
     app.include_router(media_routes(require))
+    app.include_router(history_routes(require))
 
     def grant_for(cookie: str | None) -> Grant | None:
         if not cookie:

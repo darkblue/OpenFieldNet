@@ -67,12 +67,45 @@ def trial(previous, candidate, root):
     install(previous)
     old_version = (previous / "VERSION").read_text().strip()
     new_version = (candidate / "VERSION").read_text().strip()
-    protocols = ("gnss", "crsf", "mavlink") if new_version == "0.8.2" else ("gnss", "crsf")
-    create_history("gnss", old_version)
-    if old_version == "0.8.1":
-        create_history("crsf", old_version)
+    protocols = (
+        ("gnss", "crsf", "mavlink") if new_version in ("0.8.2", "0.8.3") else ("gnss", "crsf")
+    )
+    old_protocols = tuple(protocol for protocol in protocols if recorder(protocol).is_file())
+    for protocol in old_protocols:
+        create_history(protocol, old_version)
     install(candidate)
-    create_history(protocols[-1], new_version)
+    for protocol in protocols:
+        if protocol not in old_protocols:
+            create_history(protocol, new_version)
+    if new_version == "0.8.3":
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory(dir=work) as empty:
+            assert not list(Path(empty).iterdir())
+            for protocol in protocols:
+                config = work / f"{protocol}.toml"
+                config.write_text(
+                    config.read_text().replace(
+                        f"~/.local/state/openfieldnet-{protocol}",
+                        str(work / protocol),
+                    )
+                )
+                history = json.loads(run(recorder(protocol), "catalogue", "--config", config))
+                assert history["entries"] and history["entries"][0]["state"] == "SEALED"
+                recovery = json.loads(run(recorder(protocol), "cleanup", "--config", config))
+                assert recovery["policy"]["auto_delete"] is False
+                bundle = Path(empty) / (protocol + ".zip")
+                run(
+                    recorder(protocol),
+                    "archive",
+                    "--config",
+                    config,
+                    "--session",
+                    history["entries"][0]["session_id"],
+                    "--output",
+                    bundle,
+                )
+                assert bundle.is_file()
     assert run(recorder("gnss"), "--version").strip() == new_version
     before = identity()
     run(
@@ -86,7 +119,8 @@ def trial(previous, candidate, root):
         "rollback",
     )
     assert run(recorder("gnss"), "--version").strip() == old_version
-    assert not recorder(protocols[-1]).is_file()
+    for protocol in protocols:
+        assert recorder(protocol).is_file() == (protocol in old_protocols)
     assert identity() == before
     install(candidate)
     assert run(recorder(protocols[-1]), "--version").strip() == new_version and identity() == before

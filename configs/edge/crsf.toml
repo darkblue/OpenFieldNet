@@ -6,6 +6,7 @@ id = "crsf-rx"
 device = "/dev/ttyUSB0"
 baudrate = 420000
 read_only = true
+enabled = false
 auto_reconnect = true
 protocol = "crsf"
 [recording]
@@ -16,12 +17,21 @@ segment_seconds = 900
 segment_max_mib = 64
 flush_interval_ms = 1000
 commit_interval_ms = 1000
+durability_interval_ms = 5000
+max_buffer_mib = 1
+session_seconds = 3600
+session_max_mib = 256
 [storage]
 directory = "~/.local/state/openfieldnet-crsf"
 min_free_mib = 1024
 max_history_mib = 0
 retention_days = 30
 auto_delete = false
+allow_early_eviction = false
+protect_tagged_sessions = true
+cleanup_interval_s = 300
+warning_free_mib = 2048
+reclaim_target_mib = 1536
 [time]
 record_chrony_status = true
 pps_enabled = false

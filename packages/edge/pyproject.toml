@@ -1,6 +1,6 @@
 [project]
 name = "ofn-edge"
-version = "0.8.2"
+version = "0.8.3"
 description = "OpenFieldNet read-only embedded Linux runtime"
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"

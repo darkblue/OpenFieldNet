@@ -6,6 +6,7 @@ import queue
 import re
 import resource
 import select
+import sqlite3
 import stat
 import termios
 import threading
@@ -18,6 +19,7 @@ from pathlib import Path
 from .clock import observe
 from .gnss_store import GNSS, Writer, event, exclusive, read, recover, save
 from .gnss_stream import Stream
+from .history_lifecycle import Retention, storage_metrics
 from .linux_baud import UnsupportedBaudrate, set_speed
 from .protocols import PROTOCOLS
 from .provenance import PROCESS, config_digest
@@ -30,8 +32,16 @@ BOOT = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 LIMITS = {
     "segment_seconds": (900, 1, 86400),
     "segment_max_mib": (64, 1, 1024),
-    "flush_interval_ms": (1000, 50, 1000),
-    "commit_interval_ms": (1000, 50, 1000),
+    "flush_interval_ms": (1000, 50, 5000),
+    "durability_interval_ms": (5000, 50, 5000),
+    "commit_interval_ms": (1000, 50, 5000),
+    "max_buffer_mib": (1, 1, 16),
+    "session_seconds": (3600, 10, 86400),
+    "session_max_mib": (256, 1, 1024),
+    "cleanup_interval_s": (300, 10, 86400),
+    "warning_free_mib": (0, 0, 10000000),
+    "reclaim_trigger_mib": (0, 0, 10000000),
+    "reclaim_target_mib": (0, 0, 10000000),
     "min_free_mib": (1024, 1, 10000000),
     "max_history_mib": (0, 0, 10000000),
     "retention_days": (30, 1, 36500),
@@ -104,6 +114,12 @@ def load(path, protocol="gnss"):
             "max_history_mib",
             "retention_days",
             "auto_delete",
+            "allow_early_eviction",
+            "protect_tagged_sessions",
+            "cleanup_interval_s",
+            "warning_free_mib",
+            "reclaim_trigger_mib",
+            "reclaim_target_mib",
         },
         "recording": {
             "enabled",
@@ -113,6 +129,11 @@ def load(path, protocol="gnss"):
             "segment_max_mib",
             "flush_interval_ms",
             "commit_interval_ms",
+            "db_commit_interval_ms",
+            "durability_interval_ms",
+            "max_buffer_mib",
+            "session_seconds",
+            "session_max_mib",
             "compact_index",
         },
         "time": {
@@ -166,8 +187,7 @@ def load(path, protocol="gnss"):
     rec = data.get("recording", {})
     clock = data.get("time", {})
     if (
-        storage.get("auto_delete", False) is not False
-        or clock.get("pps_enabled", False) is not False
+        clock.get("pps_enabled", False) is not False
         or r.get("read_only") is not True
         or any(
             table.get(k, True) is not True
@@ -182,7 +202,7 @@ def load(path, protocol="gnss"):
             )
         )
     ):
-        raise ValueError("requires read-only dual recording, no auto delete or PPS")
+        raise ValueError("requires read-only dual recording without PPS")
     if type(rec.get("compact_index", False)) is not bool:
         raise ValueError("compact_index must be boolean")
     cfg = {
@@ -195,11 +215,32 @@ def load(path, protocol="gnss"):
     }
     if type(cfg["chrony"]) is not bool or type(r.get("auto_reconnect", True)) is not bool:
         raise ValueError("boolean required")
+    for key, default_flag in (
+        ("auto_delete", False),
+        ("allow_early_eviction", False),
+        ("protect_tagged_sessions", True),
+    ):
+        flag = storage.get(key, default_flag)
+        if type(flag) is not bool:
+            raise ValueError(key)
+        cfg[key] = flag
+    if "db_commit_interval_ms" in rec:
+        if (
+            "commit_interval_ms" in rec
+            and rec["commit_interval_ms"] != rec["db_commit_interval_ms"]
+        ):
+            raise ValueError("conflicting SQLite commit intervals")
+        rec["commit_interval_ms"] = rec["db_commit_interval_ms"]
     for key, (default, low, high) in LIMITS.items():
         value = rec.get(key, storage.get(key, default))
         if type(value) is not int or not low <= value <= high:
             raise ValueError(key)
         cfg[key] = value
+    for key in ("reclaim_trigger_mib", "reclaim_target_mib", "warning_free_mib"):
+        if cfg[key] and cfg[key] < cfg["min_free_mib"]:
+            raise ValueError(f"{key} below min_free_mib")
+    if cfg["reclaim_target_mib"] and cfg["reclaim_target_mib"] < cfg["reclaim_trigger_mib"]:
+        raise ValueError("reclaim_target_mib below reclaim_trigger_mib")
     return cfg
 
 
@@ -388,6 +429,7 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
     if not r.get("enabled", fmt.name != "mavlink" or test):
         return {"state": "DISABLED", "protocol": fmt.name}
     with exclusive(root, fmt):
+        started = time.monotonic()
         recovery = recover(root, fmt=fmt)
         meta = {
             "node_id": cfg["node_id"],
@@ -404,8 +446,49 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
         if passive_crsf:
             meta["protocol"] = fmt.name
         w = Writer(root, meta, cfg, fmt)
-        paused = threading.Event() if passive_crsf else None
+        paused = threading.Event()
         s = w.stats
+        input_state = {
+            "bytes_received": 0,
+            "queue_overflows": 0,
+            "dropped_bytes": 0,
+            "node_id": cfg["node_id"],
+        }
+        counters = ("queue_overflows", "dropped_bytes")
+        previous_input = {key: 0 for key in counters}
+        global_status: dict = {}
+        wake = threading.Event()
+        manager = Retention(root, fmt, cfg)
+        if cfg["max_history_mib"]:
+            w.apply_quota_snapshot(manager.footprint(), w.total)
+        prior_cleaning = 0.0
+        quota_generation = None
+
+        def transfer():
+            for key in (
+                "device",
+                "connection",
+                "connections",
+                "connected_since_ns",
+                "last_read_ns",
+                "clock",
+            ):
+                if key in input_state:
+                    s[key] = input_state[key]
+            for key in counters:
+                count = input_state[key]
+                s[key] += count - previous_input[key]
+                if key == "dropped_bytes":
+                    s["bytes_received"] += count - previous_input[key]
+                previous_input[key] = count
+            s.update(
+                {
+                    key: value
+                    for key, value in global_status.copy().items()
+                    if key != "quota_measurement"
+                }
+            )
+
         if passive_crsf:
             s.update(crc_ok_frames=0, crc_error_frames=0, valid_frames=0)
         s["recovery_counts"] = dict(Counter(recovery.values()))
@@ -413,27 +496,99 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
         pipe: queue.Queue = queue.Queue(256)
         reader = threading.Thread(
             target=capture,
-            args=(r, pipe, s, stop, root / ("identity-" + r["id"] + ".json"), test, paused),
+            args=(
+                r,
+                pipe,
+                input_state,
+                stop,
+                root / ("identity-" + r["id"] + ".json"),
+                test,
+                paused,
+            ),
             daemon=True,
         )
-        clock = threading.Thread(target=clocks, args=(s, stop, cfg["chrony"]), daemon=True)
+        clock = threading.Thread(
+            target=clocks, args=(input_state, stop, cfg["chrony"]), daemon=True
+        )
+        maintenance_stop = threading.Event()
+
+        def maintenance():
+            while not maintenance_stop.is_set():
+                try:
+                    writer = w
+                    accepted = writer.total
+                    plan = manager.cycle()
+                    global_status["retention"] = plan
+                    global_status["storage_metrics"] = storage_metrics(root, fmt)
+                    if cfg["max_history_mib"]:
+                        global_status["quota_measurement"] = (
+                            writer.stats["session_id"],
+                            accepted,
+                            manager.footprint() if plan.get("results") else plan["history_bytes"],
+                            time.monotonic_ns(),
+                        )
+                except (OSError, KeyError, TypeError, ValueError, sqlite3.Error) as exc:
+                    global_status["retention"] = {"state": "DEGRADED", "error": type(exc).__name__}
+                wake.wait(cfg.get("cleanup_interval_s", 300))
+                wake.clear()
+                if maintenance_stop.wait(1):
+                    break
+
+        cleaner = threading.Thread(target=maintenance, daemon=True, name=fmt.name + "-retention")
         reader.start()
         clock.start()
+        cleaner.start()
         prev = None
+        last_status = 0.0
         last_sample = 0.0
         try:
             while not stop.is_set() or not pipe.empty() or reader.is_alive():
-                if duration and time.monotonic() - w.start >= duration:
+                if duration and time.monotonic() - started >= duration:
                     stop.set()
                 if not reader.is_alive() and not stop.is_set():
                     raise RuntimeError("reader stopped")
                 try:
                     item = pipe.get(timeout=0.05)
+                    s["bytes_received"] += len(item[3])
                     w.append(item)
                 except queue.Empty:
                     pass
-                if time.monotonic() >= w.due:
+                tick = time.monotonic()
+                if tick >= w.due:
                     w.sync()
+                if (
+                    s["bytes_written"]
+                    and not duration
+                    and not test
+                    and not stop.is_set()
+                    and (
+                        tick - w.start >= cfg.get("session_seconds", 3600)
+                        or s["bytes_written"] >= cfg.get("session_max_mib", 256) * 1024**2
+                    )
+                ):
+                    transfer()
+                    prior = w.close("ROTATION")
+                    for key in ("first_valid_frame_ns", "first_valid_durable_evidence_ns"):
+                        if prior.get(key):
+                            global_status.setdefault("process_" + key, prior[key])
+                    previous_usage = w.quota_snapshot_bytes + w.total - w.quota_snapshot_offset
+                    w = Writer(root, meta | {"previous_session_id": prior["session_id"]}, cfg, fmt)
+                    if cfg["max_history_mib"]:
+                        w.apply_quota_snapshot(previous_usage, w.total)
+                    s = w.stats
+                    prev = None
+                    wake.set()
+                if tick - last_status >= 1:
+                    transfer()
+                    measurement = global_status.get("quota_measurement")
+                    if (
+                        measurement
+                        and measurement[0] == s["session_id"]
+                        and measurement[3] != quota_generation
+                    ):
+                        _, accepted, used, quota_generation = measurement
+                        w.apply_quota_snapshot(used, accepted)
+                    last_status = tick
                     s["queue"] = pipe.qsize()
                     s["state"] = (
                         "STORAGE_BLOCKED"
@@ -442,11 +597,21 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
                         if s.get("connection") == "CONNECTED"
                         else s.get("connection", "WAITING_DEVICE")
                     )
-                    if paused is not None:
-                        if s["state"] == "STORAGE_BLOCKED":
-                            paused.set()
-                        else:
-                            paused.clear()
+                    cap_bytes = cfg["max_history_mib"] * 1024**2
+                    trigger = max(cfg["min_free_mib"], cfg.get("reclaim_trigger_mib", 0)) * 1024**2
+                    if (
+                        cfg.get("auto_delete")
+                        and tick - prior_cleaning >= 10
+                        and ((cfg.get("auto_delete") and s["free_bytes"] <= trigger) or cap_bytes)
+                    ):
+                        # Update the finite quota regularly and expedite local reclamation.
+                        prior_cleaning = tick
+                        wake.set()
+                    if s["state"] == "STORAGE_BLOCKED":
+                        paused.set()
+                    else:
+                        paused.clear()
+                        if passive_crsf:
                             s["state"] = observation_state(s, time.monotonic_ns())
                     current = (s["state"], s["dropped_bytes"], s["sqlite"], s.get("connections"))
                     if current != prev:
@@ -489,6 +654,7 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
                             clock=s.get("clock"),
                         )
                     w.publish()
+            transfer()
             return w.close()
         except OSError:
             s.update(state="STORAGE_BLOCKED", error="WRITE_FAILED")
@@ -499,7 +665,10 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
             raise
         finally:
             stop.set()
+            maintenance_stop.set()
+            wake.set()
             reader.join(2)
+            cleaner.join(1)
 
 
 def snapshot(root=None, protocol="gnss"):

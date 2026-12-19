@@ -168,12 +168,31 @@ class RuntimeJournal(Journal):
         return True
 
     def add_counts(self, counts: dict[str, int]) -> None:
-        with self.db:
+        with nullcontext() if self.db.in_transaction else self.db:
             self.db.executemany(
                 "INSERT INTO runtime_stats VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET value=value+excluded.value",
                 counts.items(),
             )
+
+    def expire_confirmed(self, days: int, now: datetime) -> int:
+        cutoff = (
+            now - max(timedelta(days=days), timedelta(seconds=self.min_retention))
+        ).isoformat()
+        with self.db:
+            deleted = self.db.execute(
+                "DELETE FROM events WHERE rowid IN (SELECT rowid FROM events "
+                "WHERE confirmed=1 AND stored_at<? ORDER BY rowid LIMIT 256)",
+                (cutoff,),
+            ).rowcount
+            if deleted:
+                self.add_counts({"expired_by_retention": deleted})
+                self.db.execute(
+                    "INSERT INTO runtime_stats VALUES ('last_expiration_ms', ?) "
+                    "ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                    (int(now.timestamp() * 1000),),
+                )
+            return deleted
 
     def stats(self) -> dict:
         total, pending, local, archived, legacy = self.db.execute(

@@ -4,7 +4,7 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
-from ofn_edge.observatory import FIELDS
+from ofn_edge.observatory import FIELDS, STORAGE_COUNTS, STORAGE_LABELS
 from sqlalchemy import and_, or_, select
 
 Protocol = Literal["gnss", "crsf", "mavlink"]
@@ -32,6 +32,8 @@ SUMMARY_KEYS = {
     "checksum_failures",
     "sqlite",
     "free_bytes",
+    *STORAGE_COUNTS,
+    *STORAGE_LABELS,
 }
 COMMON = {"schema_version", "protocol", "collector_session", "boot_id", "source_mode"}
 

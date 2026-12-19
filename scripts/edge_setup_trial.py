@@ -228,7 +228,7 @@ def trial(root, work):
         identity["verification"] == "MATCH"
         and identity["feature_manifest"]["crsf_raw"] == "INCLUDED"
     )
-    assert crsf("status")["state"] == "UNKNOWN"
+    assert crsf("status")["state"] == "DISABLED"
     for level in (1, 2, 4):
         result = crsf("self-test", "--level", str(level), "--seconds", "2")
         assert result["result"] == "PASS", result
@@ -260,7 +260,7 @@ def trial(root, work):
             if report["level"] == 4:
                 assert report["signal"] == "SIGKILL"
         elif parameters[0] == "status":
-            assert not report["fresh"]
+            assert report["state"] == "DISABLED" and not report["fresh"]
         elif parameters[0] == "--build-info":
             assert (
                 report["verification"] == "MATCH"

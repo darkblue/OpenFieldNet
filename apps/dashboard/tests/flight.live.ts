@@ -821,3 +821,82 @@ test("Telemetry Observation loads three local protocols and guards clock alignme
   await expect(page.getByText(/crsf · experiment · 对齐 UNKNOWN/)).toBeVisible();
   await expect(page.getByRole("button", {name:"导出筛选 JSON"})).toBeEnabled();
 });
+
+test("Data Center distinguishes verified archives from sampled history and loads consecutive pages", async ({
+  page,
+}) => {
+  const digest = "a".repeat(64);
+  const entry = {
+    digest,
+    node: "fixture-node",
+    device: "fixture-receiver",
+    session: "fixture-session",
+    state: "ARCHIVED_VERIFIED",
+    protocol: "gnss",
+    bytes: 1024,
+    start: "2026-01-02T00:00:00Z",
+    end: "2026-01-02T00:00:17Z",
+    metadata: {
+      rows: 2,
+      source: "SYNTHETIC_PTY",
+      boot_id: "test-boot",
+      version: "0.8.3",
+      raw_bytes: 64,
+      time_index_bytes: 64,
+    },
+  };
+  await page.route("**/api/v1/data-center/catalogue?**", (route) =>
+    route.fulfill({
+      json: {
+        entries: [entry],
+        count: 1,
+        bytes: 1024,
+        earliest: entry.start,
+        latest: entry.end,
+      },
+    }),
+  );
+  await page.route("**/api/v1/data-center/sample-sessions?**", (route) =>
+    route.fulfill({
+      json: {
+        entries: [],
+        scope: "CENTER_SAMPLES",
+        archive_state: "PARTIAL_ARCHIVE",
+      },
+    }),
+  );
+  await page.route("**/api/v1/data-center/archives/*/rows?**", (route) => {
+    const first =
+      new URL(route.request().url()).searchParams.get("after") === "-1";
+    return route.fulfill({
+      json: {
+        rows: [
+          {
+            sequence_number: first ? 1 : 2,
+            topic: first ? "GGA" : "GSV",
+            host_utc: first ? entry.start : entry.end,
+            monotonic_timestamp_ns: first ? "1000000000" : "18000000000",
+          },
+        ],
+        next_after: first ? 1 : null,
+      },
+    });
+  });
+  await enter(page);
+  await page.getByRole("button", { name: "Data Center", exact: true }).click();
+  await expect(
+    page.getByText("ARCHIVED_VERIFIED", { exact: true }).last(),
+  ).toBeVisible();
+  await expect(page.getByText(/中心采样会话 · PARTIAL_ARCHIVE/)).toBeVisible();
+  await page.getByRole("button", { name: "回放", exact: true }).click();
+  await expect(page.getByText(/采集 UTC.*GGA/)).toBeVisible();
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  await expect(page.getByText(/上一页边界间隔 17.00 秒/)).toBeVisible();
+  await expect(page.getByText(/等待下一条记录/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Export Center", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "ZIP", exact: true }),
+  ).toHaveAttribute("href", new RegExp(digest + "/export"));
+});

@@ -70,6 +70,9 @@ def child(root, device, baud, fmt=store.GNSS):
         segment_seconds=2,
         chrony=False,
         measure_latency=True,
+        # The historic one-second regression still exercises its original settings.
+        flush_interval_ms=1000 if os.environ.get("OFN_BENCH_BATCHED") == "1" else 450,
+        commit_interval_ms=1000 if os.environ.get("OFN_BENCH_BATCHED") == "1" else 450,
         compact_index=os.environ.get("OFN_BENCH_COMPACT") == "1",
     )
     stop = threading.Event()
@@ -186,6 +189,15 @@ def trial(
             "peak_fsync_ms": before.get("peak_fsync_ms"),
             "max_read_to_sync_ms": before.get("max_read_to_sync_ms"),
             "max_read_to_commit_ms": before.get("max_read_to_commit_ms"),
+            "write_batches": stats.get("write_batches"),
+            "sync_calls": stats.get("sync_calls"),
+            "index_commits": stats.get("index_commits"),
+            "durability_over_5000_ms": stats.get("durability_over_5000_ms"),
+            "deadline_5s_raw": "NOT_RUN"
+            if kill
+            else "PASS"
+            if stats.get("max_read_to_sync_ms", 5001) <= 5000
+            else "FAIL",
             "deadline_1s": "NOT_RUN"
             if kill
             else "PASS"

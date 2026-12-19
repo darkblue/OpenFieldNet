@@ -1,0 +1,881 @@
+{
+  "scope": "SYNTHETIC_PTY",
+  "kernel": "6.18.64",
+  "architecture": "x86_64",
+  "seconds_per_workload": 8.0,
+  "gnss_compact_index": true,
+  "baud": {
+    "gnss": 115200,
+    "crsf": 420000,
+    "mavlink": 115200
+  },
+  "physical_power_loss": "NOT_RUN",
+  "runs": {
+    "8.2": {
+      "gnss": {
+        "recorders": {
+          "gnss": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.470595836999564,
+            "sent": 92150,
+            "stored": 92150,
+            "lossless_gzip_bytes": 5955,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 1940,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 147.62809199964977,
+            "max_read_to_sync_ms": 594.87305,
+            "max_read_to_commit_ms": 901.880734,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 1232896,
+              "wal_peak_sampled": 2031192,
+              "raw": 92150,
+              "time_index": 33344,
+              "metadata": 14397
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 1042,
+                "p50": 0.01294,
+                "p95": 0.043456,
+                "p99": 0.133711,
+                "max": 1.916748
+              },
+              "sync_ms": {
+                "samples": 20,
+                "p50": 1.148850999015849,
+                "p95": 1.398186999722384,
+                "p99": 147.62809199964977,
+                "max": 147.62809199964977
+              },
+              "read_to_sync_ms": {
+                "samples": 20,
+                "p50": 446.91026,
+                "p95": 593.028787,
+                "p99": 594.870597,
+                "max": 594.870597
+              },
+              "read_to_commit_ms": {
+                "samples": 18,
+                "p50": 701.004107,
+                "p95": 853.356965,
+                "p99": 901.903258,
+                "max": 901.903258
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 17,
+            "write_bytes": 4083712,
+            "process_rss_peak_kib": 24640,
+            "process_cpu_s": 0.386464782,
+            "recovery_s": null,
+            "child_max_rss_kib": 24640,
+            "child_cpu_s": 0.41401099999999996
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 50.05    0.022130           5      4157           write\n 34.18    0.015114          11      1365           pwrite64\n 11.45    0.005065          54        93           fsync\n  4.27    0.001886          44        42           fdatasync\n  0.05    0.000023          11         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.044218           7      5659           total\n"
+      },
+      "crsf": {
+        "recorders": {
+          "crsf": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 420000,
+            "duration_s": 8.481582644999435,
+            "sent": 336000,
+            "stored": 336000,
+            "lossless_gzip_bytes": 130743,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 16800,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 4.947192002873635,
+            "max_read_to_sync_ms": 492.288212,
+            "max_read_to_commit_ms": 660.175672,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 10739712,
+              "wal_peak_sampled": 4478472,
+              "raw": 336000,
+              "time_index": 265792,
+              "metadata": 13444
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 4096,
+                "p50": 0.005609,
+                "p95": 0.016445,
+                "p99": 0.064817,
+                "max": 21.139239
+              },
+              "sync_ms": {
+                "samples": 34,
+                "p50": 1.42628799949307,
+                "p95": 2.1275839972076938,
+                "p99": 4.947192002873635,
+                "max": 4.947192002873635
+              },
+              "read_to_sync_ms": {
+                "samples": 34,
+                "p50": 244.961497,
+                "p95": 259.849374,
+                "p99": 492.284056,
+                "max": 492.284056
+              },
+              "read_to_commit_ms": {
+                "samples": 43,
+                "p50": 274.026556,
+                "p95": 498.428575,
+                "p99": 660.18081,
+                "max": 660.18081
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 6,
+            "write_bytes": 25837568,
+            "process_rss_peak_kib": 28948,
+            "process_cpu_s": 1.306662429,
+            "recovery_s": null,
+            "child_max_rss_kib": 28948,
+            "child_cpu_s": 1.3324289999999999
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 50.13    0.265682           7     33671           write\n 36.70    0.194497          21      9140           pwrite64\n 10.68    0.056610         360       157           fsync\n  2.48    0.013147         175        75           fdatasync\n  0.00    0.000000           0         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.529936          12     43045           total\n"
+      },
+      "mavlink": {
+        "recorders": {
+          "mavlink": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.491607929001475,
+            "sent": 92160,
+            "stored": 92160,
+            "lossless_gzip_bytes": 13854,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 4096,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.2381240016547963,
+            "max_read_to_sync_ms": 463.29074,
+            "max_read_to_commit_ms": 887.071445,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 3629056,
+              "wal_peak_sampled": 4326032,
+              "raw": 92160,
+              "time_index": 71136,
+              "metadata": 14115
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 2223,
+                "p50": 0.009985,
+                "p95": 0.031768,
+                "p99": 0.120971,
+                "max": 2.347833
+              },
+              "sync_ms": {
+                "samples": 20,
+                "p50": 1.3253340002847835,
+                "p95": 3.236770997318672,
+                "p99": 3.2381240016547963,
+                "max": 3.2381240016547963
+              },
+              "read_to_sync_ms": {
+                "samples": 20,
+                "p50": 446.826291,
+                "p95": 458.37528,
+                "p99": 463.285031,
+                "max": 463.285031
+              },
+              "read_to_commit_ms": {
+                "samples": 18,
+                "p50": 688.009305,
+                "p95": 881.48866,
+                "p99": 887.073568,
+                "max": 887.073568
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 2,
+            "write_bytes": 9121792,
+            "process_rss_peak_kib": 34064,
+            "process_cpu_s": 0.64827858,
+            "recovery_s": null,
+            "child_max_rss_kib": 34064,
+            "child_cpu_s": 0.683551
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 57.74    0.046355           5      8725           write\n 31.89    0.025599           7      3245           pwrite64\n  8.23    0.006608          68        96           fsync\n  2.12    0.001700          39        43           fdatasync\n  0.02    0.000020          10         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.080282           6     12111           total\n"
+      },
+      "parallel": {
+        "recorders": {
+          "gnss": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.461919440000202,
+            "sent": 92150,
+            "stored": 92150,
+            "lossless_gzip_bytes": 5955,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 1940,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 5.190804997255327,
+            "max_read_to_sync_ms": 494.19557,
+            "max_read_to_commit_ms": 896.007761,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 1232896,
+              "wal_peak_sampled": 2022952,
+              "raw": 92150,
+              "time_index": 38176,
+              "metadata": 14395
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 1193,
+                "p50": 0.012329,
+                "p95": 0.025979,
+                "p99": 0.101693,
+                "max": 5.978772
+              },
+              "sync_ms": {
+                "samples": 20,
+                "p50": 1.2392130010994151,
+                "p95": 3.5589740000432357,
+                "p99": 5.190804997255327,
+                "max": 5.190804997255327
+              },
+              "read_to_sync_ms": {
+                "samples": 20,
+                "p50": 450.930587,
+                "p95": 457.281527,
+                "p99": 494.191074,
+                "max": 494.191074
+              },
+              "read_to_commit_ms": {
+                "samples": 18,
+                "p50": 684.064928,
+                "p95": 886.177043,
+                "p99": 896.011046,
+                "max": 896.011046
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 1,
+            "write_bytes": 4018176,
+            "process_rss_peak_kib": 30084,
+            "process_cpu_s": 0.356212716,
+            "recovery_s": null,
+            "child_max_rss_kib": 30084,
+            "child_cpu_s": 0.378163
+          },
+          "crsf": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 420000,
+            "duration_s": 8.69107722100307,
+            "sent": 336000,
+            "stored": 336000,
+            "lossless_gzip_bytes": 130743,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 16800,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 5.371908002416603,
+            "max_read_to_sync_ms": 455.68532,
+            "max_read_to_commit_ms": 612.549781,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 10735616,
+              "wal_peak_sampled": 4367232,
+              "raw": 336000,
+              "time_index": 283232,
+              "metadata": 13436
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 4096,
+                "p50": 0.005579,
+                "p95": 0.014762,
+                "p99": 0.059138,
+                "max": 1.562016
+              },
+              "sync_ms": {
+                "samples": 37,
+                "p50": 1.5441110008396208,
+                "p95": 4.303551999328192,
+                "p99": 5.371908002416603,
+                "max": 5.371908002416603
+              },
+              "read_to_sync_ms": {
+                "samples": 37,
+                "p50": 241.031522,
+                "p95": 251.75884,
+                "p99": 455.680563,
+                "max": 455.680563
+              },
+              "read_to_commit_ms": {
+                "samples": 40,
+                "p50": 373.080819,
+                "p95": 489.863516,
+                "p99": 612.556311,
+                "max": 612.556311
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 7,
+            "write_bytes": 25710592,
+            "process_rss_peak_kib": 30084,
+            "process_cpu_s": 1.192789434,
+            "recovery_s": null,
+            "child_max_rss_kib": 34112,
+            "child_cpu_s": 2.222104
+          },
+          "mavlink": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.46847117300058,
+            "sent": 92160,
+            "stored": 92160,
+            "lossless_gzip_bytes": 13854,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 4096,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.28861999878427,
+            "max_read_to_sync_ms": 457.771147,
+            "max_read_to_commit_ms": 906.653675,
+            "deadline_1s": "PASS",
+            "journal_bytes": {
+              "database": 3629056,
+              "wal_peak_sampled": 4313672,
+              "raw": 92160,
+              "time_index": 72704,
+              "metadata": 14113
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 2272,
+                "p50": 0.009094,
+                "p95": 0.027241,
+                "p99": 0.099699,
+                "max": 1.779131
+              },
+              "sync_ms": {
+                "samples": 20,
+                "p50": 1.0720720019889995,
+                "p95": 1.9670319998112973,
+                "p99": 3.28861999878427,
+                "max": 3.28861999878427
+              },
+              "read_to_sync_ms": {
+                "samples": 20,
+                "p50": 447.780048,
+                "p95": 455.136825,
+                "p99": 457.768263,
+                "max": 457.768263
+              },
+              "read_to_commit_ms": {
+                "samples": 18,
+                "p50": 710.775579,
+                "p95": 900.632342,
+                "p99": 906.655608,
+                "max": 906.655608
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 1,
+            "write_bytes": 9170944,
+            "process_rss_peak_kib": 34112,
+            "process_cpu_s": 0.588192549,
+            "recovery_s": null,
+            "child_max_rss_kib": 34112,
+            "child_cpu_s": 1.003251
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 49.94    0.235633           4     50879           write\n 34.42    0.162413          11     13643           pwrite64\n 11.33    0.053472         149       357           fsync\n  4.29    0.020263         116       174           fdatasync\n  0.01    0.000046           7         6           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.471827           7     65059           total\n"
+      }
+    },
+    "8.3": {
+      "gnss": {
+        "recorders": {
+          "gnss": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.276813954002137,
+            "sent": 92150,
+            "stored": 92150,
+            "lossless_gzip_bytes": 5955,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 1940,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.871632998198038,
+            "max_read_to_sync_ms": 1007.585376,
+            "max_read_to_commit_ms": 1949.448743,
+            "write_batches": 9,
+            "sync_calls": 18,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 1232896,
+              "wal_peak_sampled": 1404952,
+              "raw": 92150,
+              "time_index": 32320,
+              "metadata": 12303
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 9,
+                "p50": 0.129876,
+                "p95": 0.462225,
+                "p99": 0.462225,
+                "max": 0.462225
+              },
+              "sync_ms": {
+                "samples": 9,
+                "p50": 1.2202450016047806,
+                "p95": 3.871632998198038,
+                "p99": 3.871632998198038,
+                "max": 3.871632998198038
+              },
+              "read_to_sync_ms": {
+                "samples": 9,
+                "p50": 999.402964,
+                "p95": 1007.583273,
+                "p99": 1007.583273,
+                "max": 1007.583273
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 1925.660502,
+                "p95": 1949.454181,
+                "p99": 1949.454181,
+                "max": 1949.454181
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 0,
+            "write_bytes": 3293184,
+            "process_rss_peak_kib": 19676,
+            "process_cpu_s": 0.343973533,
+            "recovery_s": null,
+            "child_max_rss_kib": 19676,
+            "child_cpu_s": 0.366506
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 36.59    0.007657           6      1125           pwrite64\n 35.82    0.007496           3      1968           write\n 23.08    0.004829          74        65           fsync\n  4.40    0.000920          46        20           fdatasync\n  0.11    0.000022          11         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.020924           6      3180           total\n"
+      },
+      "crsf": {
+        "recorders": {
+          "crsf": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 420000,
+            "duration_s": 9.29100185799689,
+            "sent": 336000,
+            "stored": 336000,
+            "lossless_gzip_bytes": 130743,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 16800,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.966906002460746,
+            "max_read_to_sync_ms": 1025.629934,
+            "max_read_to_commit_ms": 2090.17581,
+            "write_batches": 11,
+            "sync_calls": 22,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 10706944,
+              "wal_peak_sampled": 4280712,
+              "raw": 336000,
+              "time_index": 262432,
+              "metadata": 11326
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 11,
+                "p50": 0.612283,
+                "p95": 10.34481,
+                "p99": 10.34481,
+                "max": 10.34481
+              },
+              "sync_ms": {
+                "samples": 11,
+                "p50": 1.3412029984465335,
+                "p95": 3.966906002460746,
+                "p99": 3.966906002460746,
+                "max": 3.966906002460746
+              },
+              "read_to_sync_ms": {
+                "samples": 11,
+                "p50": 1001.88359,
+                "p95": 1025.626679,
+                "p99": 1025.626679,
+                "max": 1025.626679
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 2005.336951,
+                "p95": 2090.187537,
+                "p99": 2090.187537,
+                "max": 2090.187537
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 4,
+            "write_bytes": 23048192,
+            "process_rss_peak_kib": 26624,
+            "process_cpu_s": 1.111905276,
+            "recovery_s": null,
+            "child_max_rss_kib": 26624,
+            "child_cpu_s": 1.137983
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 55.34    0.105505          12      8222           pwrite64\n 35.83    0.068304           4     16635           write\n  7.68    0.014634         200        73           fsync\n  1.13    0.002162          86        25           fdatasync\n  0.02    0.000029          14         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.190634           7     24957           total\n"
+      },
+      "mavlink": {
+        "recorders": {
+          "mavlink": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 9.274455348000629,
+            "sent": 92160,
+            "stored": 92160,
+            "lossless_gzip_bytes": 13854,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 4096,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.866936000122223,
+            "max_read_to_sync_ms": 1004.585711,
+            "max_read_to_commit_ms": 1993.594005,
+            "write_batches": 9,
+            "sync_calls": 18,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 3629056,
+              "wal_peak_sampled": 3617392,
+              "raw": 92160,
+              "time_index": 66688,
+              "metadata": 11977
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 9,
+                "p50": 0.247253,
+                "p95": 0.47057,
+                "p99": 0.47057,
+                "max": 0.47057
+              },
+              "sync_ms": {
+                "samples": 9,
+                "p50": 1.14084999950137,
+                "p95": 3.866936000122223,
+                "p99": 3.866936000122223,
+                "max": 3.866936000122223
+              },
+              "read_to_sync_ms": {
+                "samples": 9,
+                "p50": 994.538336,
+                "p95": 1004.583578,
+                "p99": 1004.583578,
+                "max": 1004.583578
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 1973.852043,
+                "p95": 1993.599273,
+                "p99": 1993.599273,
+                "max": 1993.599273
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 0,
+            "write_bytes": 8237056,
+            "process_rss_peak_kib": 29392,
+            "process_cpu_s": 0.729990748,
+            "recovery_s": null,
+            "child_max_rss_kib": 29520,
+            "child_cpu_s": 0.772552
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 53.31    0.023134           7      2928           pwrite64\n 21.22    0.009208           2      4093           write\n 18.42    0.007995         119        67           fsync\n  7.05    0.003060         133        23           fdatasync\n  0.00    0.000000           0         2           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.043397           6      7113           total\n"
+      },
+      "parallel": {
+        "recorders": {
+          "gnss": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 8.275219574003131,
+            "sent": 92150,
+            "stored": 92150,
+            "lossless_gzip_bytes": 5955,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 1940,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 1.7264720008824952,
+            "max_read_to_sync_ms": 1008.978268,
+            "max_read_to_commit_ms": 1938.256,
+            "write_batches": 9,
+            "sync_calls": 18,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 1232896,
+              "wal_peak_sampled": 1409072,
+              "raw": 92150,
+              "time_index": 33952,
+              "metadata": 12310
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 9,
+                "p50": 0.172851,
+                "p95": 1.195442,
+                "p99": 1.195442,
+                "max": 1.195442
+              },
+              "sync_ms": {
+                "samples": 9,
+                "p50": 1.165929003036581,
+                "p95": 1.7264720008824952,
+                "p99": 1.7264720008824952,
+                "max": 1.7264720008824952
+              },
+              "read_to_sync_ms": {
+                "samples": 9,
+                "p50": 996.722631,
+                "p95": 1008.975564,
+                "p99": 1008.975564,
+                "max": 1008.975564
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 1919.779709,
+                "p95": 1938.259775,
+                "p99": 1938.259775,
+                "max": 1938.259775
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 0,
+            "write_bytes": 3342336,
+            "process_rss_peak_kib": 25192,
+            "process_cpu_s": 0.328713229,
+            "recovery_s": null,
+            "child_max_rss_kib": 25192,
+            "child_cpu_s": 0.363288
+          },
+          "crsf": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 420000,
+            "duration_s": 9.283694002002449,
+            "sent": 336000,
+            "stored": 336000,
+            "lossless_gzip_bytes": 130743,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 16800,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 5.766255002527032,
+            "max_read_to_sync_ms": 1038.017318,
+            "max_read_to_commit_ms": 2088.374857,
+            "write_batches": 11,
+            "sync_calls": 22,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 10776576,
+              "wal_peak_sampled": 4177712,
+              "raw": 336000,
+              "time_index": 269280,
+              "metadata": 11341
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 11,
+                "p50": 0.723842,
+                "p95": 20.673558,
+                "p99": 20.673558,
+                "max": 20.673558
+              },
+              "sync_ms": {
+                "samples": 11,
+                "p50": 1.3213719976192806,
+                "p95": 5.766255002527032,
+                "p99": 5.766255002527032,
+                "max": 5.766255002527032
+              },
+              "read_to_sync_ms": {
+                "samples": 11,
+                "p50": 1002.451001,
+                "p95": 1038.015545,
+                "p99": 1038.015545,
+                "max": 1038.015545
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 1984.025859,
+                "p95": 2088.389959,
+                "p99": 2088.389959,
+                "max": 2088.389959
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 1,
+            "write_bytes": 23248896,
+            "process_rss_peak_kib": 26496,
+            "process_cpu_s": 1.162735948,
+            "recovery_s": null,
+            "child_max_rss_kib": 29692,
+            "child_cpu_s": 2.167264
+          },
+          "mavlink": {
+            "result": "PASS",
+            "source": "SYNTHETIC_PTY",
+            "signal": "SIGTERM",
+            "baud": 115200,
+            "duration_s": 9.298823969002115,
+            "sent": 92160,
+            "stored": 92160,
+            "lossless_gzip_bytes": 13854,
+            "byte_identical": true,
+            "missing_bytes": 0,
+            "missing_frames": 0,
+            "last_watermark_lag_bytes": 0,
+            "frames": 4096,
+            "segments": 4,
+            "dropped": 0,
+            "peak_fsync_ms": 3.1805110011191573,
+            "max_read_to_sync_ms": 1012.268812,
+            "max_read_to_commit_ms": 1965.672338,
+            "write_batches": 9,
+            "sync_calls": 18,
+            "index_commits": 8,
+            "durability_over_5000_ms": 0,
+            "deadline_5s_raw": "PASS",
+            "deadline_1s": "FAIL",
+            "journal_bytes": {
+              "database": 3629056,
+              "wal_peak_sampled": 4124152,
+              "raw": 92160,
+              "time_index": 74432,
+              "metadata": 12000
+            },
+            "latency_ms": {
+              "write_ms": {
+                "samples": 9,
+                "p50": 0.320904,
+                "p95": 2.367325,
+                "p99": 2.367325,
+                "max": 2.367325
+              },
+              "sync_ms": {
+                "samples": 9,
+                "p50": 1.0088969975186046,
+                "p95": 3.1805110011191573,
+                "p99": 3.1805110011191573,
+                "max": 3.1805110011191573
+              },
+              "read_to_sync_ms": {
+                "samples": 9,
+                "p50": 1003.444429,
+                "p95": 1012.267009,
+                "p99": 1012.267009,
+                "max": 1012.267009
+              },
+              "read_to_commit_ms": {
+                "samples": 8,
+                "p50": 1961.385184,
+                "p95": 1965.675062,
+                "p99": 1965.675062,
+                "max": 1965.675062
+              }
+            },
+            "projection_drops": 0,
+            "input_queue_peak_sampled": 1,
+            "write_bytes": 8323072,
+            "process_rss_peak_kib": 29564,
+            "process_cpu_s": 0.55950163,
+            "recovery_s": null,
+            "child_max_rss_kib": 29692,
+            "child_cpu_s": 2.167264
+          }
+        },
+        "separate_strace_sample": "% time     seconds  usecs/call     calls    errors syscall\n------ ----------- ----------- --------- --------- ----------------\n 48.03    0.142634          11     12271           pwrite64\n 40.37    0.119886           5     22687           write\n  9.46    0.028083         139       202           fsync\n  2.13    0.006332          98        64           fdatasync\n  0.00    0.000013           2         6           writev\n------ ----------- ----------- --------- --------- ----------------\n100.00    0.296948           8     35230           total\n"
+      }
+    }
+  }
+}

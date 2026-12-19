@@ -155,3 +155,7 @@ Xbox Wireless Controller 1708 是首个物理参考设备。Controller Inspector
 ### Phase 7.4 · 多路径通信与事务一致性
 
 用 `make communication-lab` 重新生成合成遥测、虚拟计数器和 SQLite 延迟报告。Dashboard 提供 **Command Consistency Lab**、**Communication Quality**、**Coverage Lab** 及 **Latency & Deadline Lab**，实验可以在 **Flight Review** 中只读回放。[架构与测量口径](docs/architecture/communication-observability.md) · [验收报告](docs/reviews/phase-07-4-review.md) · [树莓派局域网操作手册](docs/deployment/phase-07-4-network-bench.zh-CN.md)
+
+## Phase 8.3 历史数据与无人值守记录
+
+参阅[树莓派操作手册](docs/deployment/edge-history-lifecycle.zh-CN.md)，了解多协议只读开机记录、可验证归档、清理预演及授权循环保留。

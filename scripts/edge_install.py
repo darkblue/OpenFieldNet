@@ -135,7 +135,7 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             )
         ):
             raise ValueError("CRSF distribution incomplete")
-    mavlink = release == "0.8.2" or "configs/edge/mavlink.toml" in files
+    mavlink = release in ("0.8.2", "0.8.3") or "configs/edge/mavlink.toml" in files
     if mavlink:
         required_mavlink = {
             "configs/edge/mavlink.toml",
@@ -179,6 +179,23 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
         features.update(
             dict.fromkeys(
                 ("crsf_passive", "crsf_raw", "crsf_auto_record", "crsf_recovery", "crsf_selftest"),
+                "INCLUDED",
+            )
+        )
+    if release == "0.8.3":
+        with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
+            required_history = {
+                "ofn_edge/" + name + ".py"
+                for name in ("history_lifecycle", "history_cli", "history_bundle", "provisioning")
+            }
+            if (
+                not required_history.issubset(wheel.namelist())
+                or "docs/edge-history-lifecycle.zh-CN.md" not in files
+            ):
+                raise ValueError("History lifecycle distribution incomplete")
+        features.update(
+            dict.fromkeys(
+                ("sealed_history_archive", "local_history_retention", "unattended_setup"),
                 "INCLUDED",
             )
         )

@@ -143,3 +143,7 @@ Flight Review includes a synchronized map, telemetry, event and video demo. Run 
 ### Phase 7.4 · Communication observability and transaction evidence
 
 Run `make communication-lab` to generate a reproducible report from isolated synthetic sensor, counter and SQLite experiments. In the Dashboard, open **Command Consistency Lab**, **Communication Quality**, **Coverage Lab**, or **Latency & Deadline Lab**. Each scenario opens directly in **Flight Review**. [Architecture](docs/architecture/communication-observability.md) · [Experiment report](docs/reviews/phase-07-4-review.md) · [Raspberry Pi LAN bench guide](docs/deployment/phase-07-4-network-bench.zh-CN.md)
+
+## Phase 8.3 history lifecycle
+
+See the [history design](docs/architecture/history-lifecycle.md) and [Raspberry Pi operator guide](docs/deployment/edge-history-lifecycle.zh-CN.md) for passive recording, verified archives and opt-in retention.

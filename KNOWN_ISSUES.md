@@ -1,5 +1,11 @@
 # Known issues
 
+## Phase 8.3
+
+- Physical UART/USB, pre-login recording, SD/SSD endurance, actual power interruption, and 24/72-hour runs remain NOT_RUN. Software durability observations cannot establish a hardware loss bound.
+- Central import accepts managed sealed session ZIPs up to 512 MiB. Direct raw protocol files, legacy logs and geospatial formats retain protocol-specific and existing review workflows. Full binary export is whole-session. Media and legacy series stores retain independent lifecycles.
+- Center automatic cleanup currently covers managed archive ZIPs and sampled observations. Cross-node identities require a maintainer allocation. Independent clock evidence is required to synchronize hosts.
+
 ## Phase 8.2
 
 Physical UART/USB, 24/72-hour runs, unattended boot and power loss remain NOT_RUN. Center archive stores samples and references. Full streams and raw files remain local. Reliable cross-host alignment is unavailable. Raw Inspector bounds one segment at 64 MiB and cannot show a frame crossing segments.
