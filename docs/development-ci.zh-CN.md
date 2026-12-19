@@ -24,6 +24,17 @@ L1 对普通分支 push 运行快速 Python，已有同源开放 PR 且 SHA 一�
 
 L3 在每周一 03:37 UTC 运行，也可手动运行全量专项。MQTT 100 节点基准在 PR 中运行 60 秒，L3 运行 60 和 600 秒。PostgreSQL 持续测试在相关 PR 中运行 60 秒，L3 运行 600 秒。各专项工作流仍可单独手动启动。物理树莓派测试保持 NOT_RUN。
 
+| PR 变更样例 | L2 在基础回归之上运行的检查 |
+| --- | --- |
+| 普通说明文档 | 无专项 |
+| Dashboard 地图组件 | 通用和回放 Chromium、真实 Compose 环境检查 |
+| Edge 运行代码、部署模板或打包手册 | 双架构 Edge 测试及安装冒烟 |
+| API 路由或站点采集 | 云端 ARM64、真实浏览器、相关 SITL。API 路由也运行媒体专项 |
+| PostgreSQL 写入或迁移 | 云端 ARM64、PostgreSQL 重启与负载、MQTT 压力，以及涉及的回放和仿真 |
+| 公共协议、基础依赖、锁文件、CI 或未识别生产路径 | 全部相关专项 |
+
+同一次 PR 匹配多行时取并集。完整路径规则见 [`scripts/ci_scope.py`](../scripts/ci_scope.py)。
+
 ## L4 正式及 Preview 发布门槛
 
 保持 Standalone Linux edge runtime 工作流路径和产物命名。默认分支发布相关修改触发候选构建，其他提交可手动构建。两架构都执行全量 Python、离线轮子安装、真实候选安装、校验错误拒绝、升级和回滚、GNSS/CRSF/MAVLink 采集及产物字节验证。阶段试验和产物必须来自同一构建、提交、Run ID 与 Attempt。

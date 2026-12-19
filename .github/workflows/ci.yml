@@ -58,6 +58,7 @@ jobs:
         if: needs.plan.outputs.browser == 'true'
         run: |
           make prepare
+          npm --prefix apps/dashboard run build
           docker compose -f compose.yaml -f compose.review.yaml up -d --build --wait --wait-timeout 150
       - uses: ./.github/actions/chromium
         if: needs.plan.outputs.browser == 'true'

@@ -37,6 +37,12 @@ def test_persistent_schema_changes_cover_db_and_broker_trials(ci_scope):
     assert {"arm64", "postgres", "scale", "sustained", "ardu"} <= ci_scope.select(
         ["deployments/migrations/versions/0013_schema.py"]
     )
+    assert {"browser", "px4", "ardu", "media"} <= ci_scope.select(
+        ["apps/center_api/src/ofn_center/api.py"]
+    )
+    assert {"browser", "px4", "ardu"} <= ci_scope.select(
+        ["apps/simulator/src/ofn_simulator/station.py"]
+    )
 
 
 def test_git_changes_include_both_sides_of_renames(monkeypatch, ci_scope):
