@@ -32,6 +32,10 @@ def inspection(path: Path, action: str, limit: int) -> tuple[dict, int]:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["recorders"]:
+        from .provisioning import main as configure_recorders
+
+        return configure_recorders()
     if sys.argv[1:2] in (["service"], ["bench"]):
         helper = PROCESS.root / "maintenance-tools/edge_setup.py"
         if not helper.is_file():

@@ -13,6 +13,6 @@ RUN --mount=type=bind,source=.,target=/src,readonly --mount=type=bind,from=uv,so
     set --; if [ "$OFN_ZENOH" = 1 ]; then set -- "$@" --extra zenoh; fi; \
     if [ "$OFN_REVIEW" = 1 ]; then set -- "$@" --extra review; fi; \
     uv sync --locked --all-packages --no-dev --no-cache --no-editable "$@" && \
-    mkdir /state && chown 10001:10001 /state && chmod -R a+rX /app
+    mkdir -p /state/history && chmod 0700 /state/history && chown -R 10001:10001 /state && chmod -R a+rX /app
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001:10001

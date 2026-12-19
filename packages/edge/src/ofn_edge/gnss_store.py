@@ -337,6 +337,12 @@ class Projection:
             if status == "OK" and not values.get("invalid"):
                 if not values.get("unknown"):
                     self.observed.add(topic)
+                    if mono and "boot_id" in self.stats:
+                        self.stats.setdefault("first_valid_frame_ns", mono)
+                        # Projection receives only raw chunks whose data and timestamp index are synced.
+                        self.stats.setdefault(
+                            "first_valid_durable_evidence_ns", time.monotonic_ns()
+                        )
                 if mono and "boot_id" in self.stats:
                     prev = self.stats.setdefault("first_frame_ns", mono)
                     self.stats["max_frame_gap_s"] = max(
@@ -361,7 +367,7 @@ class Projection:
                     }
                 if "satellites_used" in values:
                     self.stats["satellites_used"] = values["satellites_used"]
-            if len(self.rows) >= 512:
+            if len(self.rows) >= 4096:
                 self.flush()
 
     def flush(self):
@@ -395,6 +401,7 @@ class Projection:
             self.stats["observation_sample"] = pending_sample
         self.stats["indexed"] += len(self.rows)
         self.stats["last_committed_sequence"] = self.rows[-1][1]
+        self.stats["index_commits"] = self.stats.get("index_commits", 0) + 1
         self.rows.clear()
 
     def finish(self):
@@ -417,10 +424,11 @@ class Projection:
                         if item is None:
                             self.finish()
                             break
-                        self.push(item)
+                        for record in item:
+                            self.push(record)
                     except queue.Empty:
                         pass
-                    if time.monotonic() >= deadline:
+                    if len(self.rows) >= 4096 or time.monotonic() >= deadline:
                         self.flush()
                         deadline = time.monotonic() + interval
         except Exception as exc:  # noqa: BLE001 - isolate raw acquisition from decoder failures
@@ -530,7 +538,7 @@ class Writer:
             projection_drops=0,
             pps="NOT_AVAILABLE",
         )
-        self.q: queue.Queue = queue.Queue(512)
+        self.q: queue.Queue = queue.Queue(8)
         self.worker = threading.Thread(
             target=Projection(
                 self.folder,
@@ -539,7 +547,7 @@ class Writer:
                 self.meta,
                 self.samples if self.measure else None,
             ).worker,
-            args=(self.q, min(450, settings["commit_interval_ms"]) / 1000),
+            args=(self.q, settings["commit_interval_ms"] / 1000),
             daemon=True,
         )
         self.worker.start()
@@ -553,7 +561,11 @@ class Writer:
         self.opened = self.start
         self.gap = 0
         self.pending: list = []
-        self.last_sync = time.monotonic()
+        self.pending_size = 0
+        self.max_buffer = settings.get("max_buffer_mib", 1) * MIB
+        self.sync_interval = (
+            min(settings["flush_interval_ms"], settings.get("durability_interval_ms", 5000)) / 1000
+        )
         self.last_quota = self.start
         self.peak = 0.0
 
@@ -597,22 +609,31 @@ class Writer:
             self.pos = 0
             self.opened = time.monotonic()
             syncdir(self.folder)
-        write_start = time.monotonic_ns()
-        if self.fp.write(data) != len(data):
-            raise OSError("short write")
-        self.stats["bytes_written"] += len(data)
-        if self.idx.write(STAMP.pack(self.pos, wall, mono, len(data), epoch)) != STAMP.size:
-            raise OSError("short index write")
-        if self.measure:
-            observe_latency(self.samples, "write_ms", (time.monotonic_ns() - write_start) / 1e6)
+        if self.pending and self.pending_size + len(data) > self.max_buffer:
+            self.sync()
         self.pending.append((self.raw.stem, self.pos, wall, mono, epoch, data))
-        if len(self.pending) >= 256:
-            self.due = 0
+        self.pending_size += len(data)
         self.pos += len(data)
         self.total += len(data) + STAMP.size
+        deadline = mono / 1e9 + self.sync_interval
+        self.due = min(self.due, deadline)
+        if self.pending_size >= self.max_buffer or len(self.pending) >= 4096:
+            self.sync()
 
     def sync(self):
         if self.fp and self.pending:
+            write_start = time.monotonic_ns()
+            raw = b"".join(item[5] for item in self.pending)
+            index = b"".join(
+                STAMP.pack(pos, wall, mono, len(data), epoch)
+                for _, pos, wall, mono, epoch, data in self.pending
+            )
+            if self.fp.write(raw) != len(raw) or self.idx.write(index) != len(index):
+                raise OSError("short journal write")
+            self.stats["bytes_written"] += len(raw)
+            self.stats["write_batches"] = self.stats.get("write_batches", 0) + 1
+            if self.measure:
+                observe_latency(self.samples, "write_ms", (time.monotonic_ns() - write_start) / 1e6)
             start = time.monotonic()
             os.fdatasync(self.fp.fileno())
             os.fdatasync(self.idx.fileno())
@@ -625,19 +646,23 @@ class Writer:
                     "read_to_sync_ms",
                     (time.monotonic_ns() - self.pending[0][3]) / 1e6,
                 )
-            self.stats["max_read_to_sync_ms"] = max(
-                self.stats.get("max_read_to_sync_ms", 0),
-                (time.monotonic_ns() - self.pending[0][3]) / 1e6,
-            )
-            for item in self.pending:
-                if self.stats["projection_drops"] or not self.worker.is_alive():
-                    self.stats["projection_drops"] += 1
-                else:
-                    try:
-                        self.q.put_nowait(item)
-                    except queue.Full:
-                        self.stats["projection_drops"] += 1
-            self.pending.clear()
+            completed = time.monotonic_ns()
+            age = (completed - self.pending[0][3]) / 1e6
+            self.stats["max_read_to_sync_ms"] = max(self.stats.get("max_read_to_sync_ms", 0), age)
+            self.stats["durability_over_5000_ms"] = self.stats.get(
+                "durability_over_5000_ms", 0
+            ) + sum(completed - item[3] > 5_000_000_000 for item in self.pending)
+            self.stats["sync_calls"] = self.stats.get("sync_calls", 0) + 2
+            self.stats.setdefault("first_durable_at", now())
+            if self.stats["projection_drops"] or not self.worker.is_alive():
+                self.stats["projection_drops"] += len(self.pending)
+            else:
+                try:
+                    self.q.put_nowait(self.pending)
+                except queue.Full:
+                    self.stats["projection_drops"] += len(self.pending)
+            self.pending = []
+            self.pending_size = 0
             self.stats.update(
                 bytes_durable=self.stats["bytes_written"],
                 last_durable_offset=self.pos,
@@ -646,7 +671,7 @@ class Writer:
                 fsync_latency_ms=latency,
                 peak_fsync_ms=self.peak,
             )
-        self.due = time.monotonic() + min(450, self.cfg["flush_interval_ms"]) / 1000
+        self.due = time.monotonic() + self.sync_interval
 
     def seal(self):
         if self.fp:
@@ -664,6 +689,8 @@ class Writer:
         s.update(
             pending_bytes=s["bytes_received"] - s["bytes_durable"] - s["dropped_bytes"],
             projection_queue=self.q.qsize(),
+            buffered_bytes=self.pending_size,
+            buffered_oldest_host_ns=self.pending[0][2] if self.pending else None,
             updated_ns=time.monotonic_ns(),
             observed_at=now(),
         )
@@ -681,7 +708,7 @@ class Writer:
             {k: v for k, v in s.items() if k != "pending_observation_sample"},
         )
 
-    def close(self):
+    def close(self, reason="STOP"):
         self.seal()
         if self.worker.is_alive():
             try:
@@ -691,13 +718,15 @@ class Writer:
             self.worker.join(4)
         s = self.stats
         s.update(
+            ended_at=now(),
+            seal_reason=reason,
             state="SEALED"
             if s.get("sqlite") == "AVAILABLE"
             and not self.worker.is_alive()
             and not s["projection_drops"]
             and not s["dropped_bytes"]
-            and not s.get("partial_tail_bytes")
-            else "PARTIAL"
+            and (reason == "ROTATION" or not s.get("partial_tail_bytes"))
+            else "PARTIAL",
         )
         s["sealed_files"] = {f.name: sha(f) for f in self.folder.glob("segment-*.json")}
         if s["projection_drops"]:

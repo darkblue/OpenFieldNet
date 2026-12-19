@@ -15,6 +15,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from .history_catalogue import cutoffs
 from .op_tables import metadata
 from .telemetry_observation import KINDS, observation_columns, utc_key
 
@@ -47,6 +48,9 @@ Index(
     records.c.observed_at,
     records.c.id,
 )
+
+
+Index("ix_edge_history_retention", records.c.record_kind, records.c.observed_at, records.c.id)
 
 
 class EdgeArchive:
@@ -110,6 +114,13 @@ class EdgeArchive:
         # Reject non-standard values before they reach PostgreSQL JSON.
         json.dumps(payload, allow_nan=False)
         with self.db.begin() as db:
+            if payload["kind"] == "protocol_observation":
+                before = db.scalar(
+                    select(cutoffs.c.before).where(cutoffs.c.kind == "protocol_observation")
+                )
+                if before and utc_key(at) < before:
+                    # Existing ACK wire format also terminates intentionally expired deliveries.
+                    return node, key
             db.execute(
                 self.insert(records)
                 .values(

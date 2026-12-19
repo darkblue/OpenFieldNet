@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      OFN_HISTORY_DIR: /state/history
+      OFN_HISTORY_ADMIN_TOKEN: ${OFN_HISTORY_ADMIN_TOKEN:-}
+      OFN_HISTORY_POLICY: ${OFN_HISTORY_POLICY:-}
+    volumes:
+      - history-data:/state/history
+
+volumes:
+  history-data:

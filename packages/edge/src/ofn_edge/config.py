@@ -43,6 +43,9 @@ class Config:
     mqtt_certs: Path | None
     min_retention_seconds: int = 0
     camera: Path | None = None
+    history_auto_delete: bool = False
+    history_retention_days: int = 30
+    history_cleanup_interval: int = 300
 
 
 def choice(table: dict[str, Any], key: str, values: set[str], default: str) -> str:
@@ -73,7 +76,15 @@ def load(path: Path) -> Config:
         raw = tomllib.load(stream)
     schema = {
         "node": {"id", "profile"},
-        "storage": {"directory", "max_records", "min_free_bytes", "min_retention_seconds"},
+        "storage": {
+            "directory",
+            "max_records",
+            "min_free_bytes",
+            "min_retention_seconds",
+            "auto_delete",
+            "retention_days",
+            "cleanup_interval_s",
+        },
         "hardware": {"provider", "scenario", "serial", "serial_protocol", "gnss_replay", "camera"},
         "runtime": {"sample_interval", "log_bytes"},
         "diagnostics": {"listen", "port", "token_file"},
@@ -172,6 +183,9 @@ def load(path: Path) -> Config:
         raise ConfigurationError("media.source is required")
     if media_provider == "synthetic" and provider != "mock":
         raise ConfigurationError("Synthetic camera requires the mock profile")
+    auto_delete = disk.get("auto_delete", False)
+    if type(auto_delete) is not bool:
+        raise ConfigurationError("storage.auto_delete: expected boolean")
     return Config(
         identity,
         profile,
@@ -197,4 +211,7 @@ def load(path: Path) -> Config:
         mqtt_certs,
         integer(disk, "min_retention_seconds", 0, 31_536_000, 0),
         camera,
+        auto_delete,
+        integer(disk, "retention_days", 1, 36500, 30),
+        integer(disk, "cleanup_interval_s", 10, 86400, 300),
     )

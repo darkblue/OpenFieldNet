@@ -45,6 +45,12 @@ SUMMARY_FIELDS = (
     "last_anomaly",
     "sqlite",
     "free_bytes",
+    "storage_metrics",
+    "retention",
+    "buffered_bytes",
+    "buffered_oldest_host_ns",
+    "max_read_to_sync_ms",
+    "durability_over_5000_ms",
 )
 
 

@@ -19,6 +19,8 @@ from . import acquisition as ac
 from . import gnss_store as store
 from .crsf_stream import TOPICS, Stream
 from .gnss_cli import export, service
+from .history_cli import ACTIONS, manage
+from .history_lifecycle import lease
 from .linux_baud import UnsupportedBaudrate
 from .provenance import PROCESS
 
@@ -97,6 +99,8 @@ def execute(args: argparse.Namespace, fmt=CRSF, test_report=None):
             return (test_report or report)(args)
     cfg = ac.load(args.config, fmt.name)
     root = cfg["root"]
+    if action in ACTIONS:
+        return manage(args, cfg, fmt)
     if action == "validate":
         if root.exists():
             store.private_directory(root)
@@ -143,13 +147,14 @@ def execute(args: argparse.Namespace, fmt=CRSF, test_report=None):
         raise ValueError("select a valid --session")
     folder = root / "sessions" / args.session
     store.private_directory(folder)
-    if action == "describe":
-        return {
-            "metadata": store.read(folder / "session.json"),
-            "summary": store.read(folder / "summary.json"),
-            "verified_segments": store.verify(folder, fmt),
-        }
-    return export(folder, args, fmt)
+    with lease(folder):
+        if action == "describe":
+            return {
+                "metadata": store.read(folder / "session.json"),
+                "summary": store.read(folder / "summary.json"),
+                "verified_segments": store.verify(folder, fmt),
+            }
+        return export(folder, args, fmt)
 
 
 def main(fmt=CRSF, test_report=None) -> int:
@@ -180,6 +185,7 @@ def main(fmt=CRSF, test_report=None) -> int:
             "self-test",
             "benchmark",
             "service",
+            *ACTIONS,
         ),
     )
     parser.add_argument("verb", nargs="?")

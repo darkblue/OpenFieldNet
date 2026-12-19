@@ -300,10 +300,8 @@ def transaction(prefix, config, unit, doc, folder, features, log, tx):
             recorder = prefix / f"current/bin/ofn-{protocol}"
             if recorder.is_file():
                 subprocess.run([recorder, "validate"], check=True, timeout=15, capture_output=True)
-            elif not rollback:
-                raise ValueError(f"candidate drops configured {protocol.upper()}")
             else:
-                log("HEALTH_CHECK", **{protocol: "NOT_AVAILABLE"})
+                raise ValueError(f"target does not support configured {protocol.upper()} service")
         info = inspect_state(config, prefix, probe=True)
         marker = Path(info["path"]) / ".ofn-instance"
         if not marker.exists():

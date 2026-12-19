@@ -162,6 +162,20 @@ class Runtime:
                 log=self.log,
             )
 
+    def expire_history(self) -> dict[str, Any]:
+        journal = RuntimeJournal(
+            self.config.state / "edge.db", self.config.quota, self.config.min_retention_seconds
+        )
+        try:
+            return {
+                "state": "AVAILABLE",
+                "expired": journal.expire_confirmed(
+                    self.config.history_retention_days, datetime.now(UTC)
+                ),
+            }
+        finally:
+            journal.close()
+
     def exchange_history(self) -> dict[str, Any]:
         assert self.sync is not None
         self.sync.exchange()
@@ -440,6 +454,8 @@ class Runtime:
                 "disk_last_valid_at": self.last_valid_disk_at,
                 "record_limit": self.config.quota,
                 "minimum_retention_seconds": self.config.min_retention_seconds,
+                "age_cleanup_enabled": self.config.history_auto_delete,
+                "retention_days": self.config.history_retention_days,
                 "wire_limit_bytes": MAX_WIRE_BYTES if self.history_probe else None,
                 "record_limit_bytes": MAX_RECORD_BYTES,
             },
@@ -496,6 +512,16 @@ class Runtime:
         ]
         if self.history_probe:
             probes.append(self.history_probe)
+        if self.config.history_auto_delete:
+            probes.append(
+                DiagnosticProbe(
+                    "retention",
+                    self.expire_history,
+                    interval=self.config.history_cleanup_interval,
+                    deadline=2,
+                    log=self.log,
+                )
+            )
         try:
             for probe in probes:
                 probe.thread.start()

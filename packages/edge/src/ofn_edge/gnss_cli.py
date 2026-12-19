@@ -22,6 +22,8 @@ from pathlib import Path
 
 from . import acquisition as ac
 from . import gnss_store as store
+from .history_cli import ACTIONS, manage
+from .history_lifecycle import lease
 from .protocols import PROTOCOLS
 from .provenance import PROCESS
 
@@ -395,6 +397,8 @@ def execute(a):
         return run(a)
     cfg = ac.load(a.config)
     root = cfg["root"]
+    if a.action in ACTIONS:
+        return manage(a, cfg, store.GNSS)
     if a.action == "validate":
         if root.exists():
             store.private_directory(root)
@@ -435,11 +439,12 @@ def execute(a):
     folder = next((x for x in folders if x.name == a.session), None)
     if not folder:
         raise ValueError("select --session from sessions")
-    if a.action == "verify":
-        return {"verified_segments": store.verify(folder)}
-    if a.action == "summary":
-        return describe(list(rows(folder, a.limit, a.start)))
-    return export(folder, a)
+    with lease(folder):
+        if a.action == "verify":
+            return {"verified_segments": store.verify(folder)}
+        if a.action == "summary":
+            return describe(list(rows(folder, a.limit, a.start)))
+        return export(folder, a)
 
 
 def main():
@@ -463,6 +468,7 @@ def main():
             "benchmark",
             "self-test",
             "service",
+            *ACTIONS,
         ],
     )
     parser.add_argument("verb", nargs="?")

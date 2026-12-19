@@ -127,7 +127,7 @@ def check_crsf(document, trial, arch, digest):
 
 def check_mavlink(document, trial, arch, digest):
     if document.get("feature_manifest", {}).get("mavlink_passive") != "INCLUDED":
-        require(document["release_version"] != "0.8.2", "MAVLink missing from 0.8.2")
+        require(document["release_version"] not in ("0.8.2", "0.8.3"), "MAVLink missing from 0.8.2")
         return
     evidence = trial.get("mavlink", {})
     require(
@@ -143,6 +143,18 @@ def check_mavlink(document, trial, arch, digest):
     )
 
 
+def check_history(document, trial, arch, digest):
+    if document["release_version"] != "0.8.3":
+        return
+    require(
+        document.get("feature_manifest", {}).get("local_history_retention") == "INCLUDED"
+        and trial.get("history", {}).get("upgrade_rollback") == "PASS"
+        and trial.get("mavlink", {}).get("arch") == arch
+        and trial.get("mavlink", {}).get("manifest_sha256") == digest,
+        "missing native 0.8.2 upgrade and sealed-history trial",
+    )
+
+
 if __name__ == "__main__":
     source = Path(sys.argv[1])
     for platform in ("arm64", "amd64"):
@@ -153,6 +165,7 @@ if __name__ == "__main__":
         check_gnss(manifest, result, platform, digest)
         check_crsf(manifest, result, platform, digest)
         check_mavlink(manifest, result, platform, digest)
+        check_history(manifest, result, platform, digest)
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 
