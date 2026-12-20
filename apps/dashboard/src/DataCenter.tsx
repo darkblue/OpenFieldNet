@@ -659,6 +659,7 @@ export function DataCenter({ connected }: { connected: boolean }) {
                 <option>gnss</option>
                 <option>crsf</option>
                 <option>mavlink</option>
+                <option>remoteid</option>
               </select>
             </label>
             <label>

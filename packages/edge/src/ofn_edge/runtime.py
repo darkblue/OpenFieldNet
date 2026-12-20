@@ -372,6 +372,7 @@ class Runtime:
                 "boot_id": status.get("boot_id"),
                 "source_mode": status.get("source_mode", "UNKNOWN"),
             }
+            running = status.get("build")
             self.event(
                 "protocol_summary",
                 common
@@ -390,6 +391,11 @@ class Runtime:
                         "free_bytes",
                     )
                 }
+                | (
+                    {"build_id": running.get("build_id")}
+                    if protocol == "remoteid" and isinstance(running, dict)
+                    else {}
+                )
                 | storage_summary(status),
             )
             sample = status.get("sample")

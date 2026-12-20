@@ -267,7 +267,7 @@ jobs:
           mkdir inputs
           for arch in amd64 arm64; do
             mv native/*/pi-$arch inputs/
-            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss, crsf: $setup[0].crsf, mavlink: $setup[0].mavlink, history: $setup[0].history}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
+            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss, crsf: $setup[0].crsf, mavlink: $setup[0].mavlink, history: $setup[0].history, remoteid: $setup[0].remoteid}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
           done
           python3 scripts/edge_publish.py inputs candidate
           (cd candidate && sha256sum -c SHA256SUMS)

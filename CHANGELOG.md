@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4 — Remote ID observation
+
+- Add an opt-in passive BLE monitor and standalone privacy-filtered aircraft location recorder.
+- Extend verified archive and sampled diagnostics, and add Traffic Observation and a separate synthetic approach lab.
+
 ## 0.8.3 — History lifecycle and unattended recording
 
 - Batch raw writes with independent wire and SQLite watermarks; add scheduled session rollover.

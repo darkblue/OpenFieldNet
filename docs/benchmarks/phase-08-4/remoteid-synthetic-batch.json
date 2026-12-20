@@ -1,0 +1,57 @@
+{
+  "result": "PASS",
+  "source": "SYNTHETIC",
+  "hardware": "NOT_RUN",
+  "build": {
+    "kind": "inventory",
+    "device": "REMOTEID",
+    "hardware": "UNKNOWN",
+    "installed_package": {},
+    "running_package": {},
+    "development_phase": "UNKNOWN",
+    "feature_manifest": "UNKNOWN",
+    "configuration_sha256": null,
+    "software_version": "0.8.4",
+    "architecture": "x86_64",
+    "verification": "UNKNOWN"
+  },
+  "elapsed_s": 0.3892164130011224,
+  "rebuild": "RECOVERED",
+  "records": 4096,
+  "stored": 4096,
+  "segments": 1,
+  "volume_bytes": 19737525,
+  "latency_ms": {
+    "write_ms": {
+      "samples": 2,
+      "p50": 0.027912,
+      "p95": 1.200692,
+      "p99": 1.200692,
+      "max": 1.200692
+    },
+    "sync_ms": {
+      "samples": 2,
+      "p50": 0.6976169970585033,
+      "p95": 1.099510001949966,
+      "p99": 1.099510001949966,
+      "max": 1.099510001949966
+    },
+    "read_to_sync_ms": {
+      "samples": 2,
+      "p50": 1.266761,
+      "p95": 85.699812,
+      "p99": 85.699812,
+      "max": 85.699812
+    },
+    "read_to_commit_ms": {
+      "samples": 1,
+      "p50": 379.402215,
+      "p95": 379.402215,
+      "p99": 379.402215,
+      "max": 379.402215
+    }
+  },
+  "cpu_s": 0.409818318,
+  "rss_peak_kib": 27648,
+  "bytes_durable": 159744
+}

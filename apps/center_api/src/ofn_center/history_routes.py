@@ -43,7 +43,7 @@ from .telemetry_observation import utc_key
 KEY = re.compile(r"[A-Za-z0-9_-]{1,64}")
 FIELD = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 Identity = Annotated[str | None, Query(pattern=KEY.pattern)]
-Protocol = Literal["gnss", "crsf", "mavlink"]
+Protocol = Literal["gnss", "crsf", "mavlink", "remoteid"]
 Kind = Literal["archives", "protocol_observation"]
 
 
@@ -154,7 +154,7 @@ def selected(store, digest):
 
 def read_original(archive, members, segment, offset, length):
     """Read a reference across contiguous sealed segments in original byte order."""
-    names = sorted(name for name in members if name.endswith((".ubx", ".crsf", ".mavlink")))
+    names = sorted(name for name in members if name.endswith((".ubx", ".crsf", ".mavlink", ".rid")))
     bases = [name.rsplit(".", 1)[0] for name in names]
     try:
         start = bases.index("session/" + segment)
@@ -472,7 +472,7 @@ def routes(require):
                 compressor = zlib.compressobj(level=1, wbits=31) if format == "raw-gzip" else None
                 with zipfile.ZipFile(folder / "capture.zip") as source:
                     for name in sorted(data["manifest"]["members"]):
-                        if name.endswith((".ubx", ".crsf", ".mavlink")):
+                        if name.endswith((".ubx", ".crsf", ".mavlink", ".rid")):
                             with source.open(name) as raw:
                                 for block in iter(lambda: raw.read(128 * 1024), b""):
                                     yield compressor.compress(block) if compressor else block

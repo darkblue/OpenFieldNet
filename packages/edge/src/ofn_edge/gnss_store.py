@@ -313,12 +313,18 @@ class Projection:
             if status == "OK" and not values.get("invalid") and not values.get("unknown"):
                 from .observatory import sample
 
-                measured = sample(self.fmt.name, row, values)
+                measured = (
+                    sample(self.fmt.name, row, values)
+                    if self.fmt.name != "remoteid"
+                    or self.meta.get("share_positions")
+                    and self.meta.get("source") == "LINUX_BLE"
+                    else None
+                )
                 if measured is not None:
                     self.stats["pending_observation_sample"] = measured
             if self.fmt.name != "gnss":
                 row = self.compact_row(row, status, values)
-                if status == "OK":
+                if status == "OK" and self.fmt.name != "remoteid":
                     self.stats["crc_ok_frames"] = self.stats.get("crc_ok_frames", 0) + 1
                 elif status == "BAD_CRC":
                     self.stats["crc_error_frames"] = self.stats.get("crc_error_frames", 0) + 1

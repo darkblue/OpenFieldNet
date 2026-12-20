@@ -900,3 +900,17 @@ test("Data Center distinguishes verified archives from sampled history and loads
     page.getByRole("link", { name: "ZIP", exact: true }),
   ).toHaveAttribute("href", new RegExp(digest + "/export"));
 });
+
+test("traffic absence remains unknown and approach research remains synthetic", async ({ page }) => {
+  await enter(page);
+  await page.getByRole("button", { name: "Traffic Observation", exact: true }).click();
+  await page.getByLabel("授权观测节点").fill("bench-private");
+  await page.getByRole("button", { name: "查询节点" }).click();
+  await expect(page.getByRole("status")).toContainText("UNKNOWN");
+  await expect(page.getByText("短期广播观测", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Risk Advisory Lab", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("PROXIMITY_IN_WINDOW");
+  await page.getByLabel("实验场景").selectOption("height_unknown");
+  await expect(page.getByRole("status")).toHaveText("INSUFFICIENT_DATA");
+  await expect(page.getByText("SYNTHETIC", { exact: false }).last()).toBeVisible();
+});

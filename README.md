@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+[Remote ID 台架部署与历史观测](docs/deployment/remoteid-raspberry-pi.zh-CN.md) · [Phase 8.4 验收](docs/reviews/phase-08-4-review.md)
+
 Phase 8.2 adds a passive MAVLink recorder and shared telemetry observation pages. [Architecture](docs/architecture/telemetry-observation.md) · [Raspberry Pi bench](docs/deployment/multi-protocol-bench.zh-CN.md)
 
 Phase 8.1 adds optional passive CRSF recording and local history. [Architecture](docs/architecture/crsf-acquisition.md) · [Raspberry Pi guide](docs/deployment/crsf-raspberry-pi.zh-CN.md).

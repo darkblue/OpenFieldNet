@@ -107,6 +107,12 @@ class EdgeArchive:
             if payload["kind"] in KINDS
             else {}
         )
+        if (
+            columns.get("protocol") == "remoteid"
+            and payload["data"]["source_mode"] == "LINUX_BLE"
+            and payload["source"] != "LINUX"
+        ):
+            raise ValueError("Remote ID receiver requires Linux provenance")
         if payload["kind"] == "protocol_observation":
             at = datetime.fromisoformat(payload["data"]["host_utc"])
             if at.tzinfo is None:

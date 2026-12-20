@@ -1,6 +1,6 @@
 [project]
 name = "ofn-mavlink"
-version = "0.8.3"
+version = "0.8.4"
 requires-python = ">=3.12,<3.13"
 dependencies = ["pymavlink==2.4.50", "ofn-transport", "ofn-edge", "pydantic>=2.11,<3"]
 

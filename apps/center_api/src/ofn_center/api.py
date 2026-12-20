@@ -49,6 +49,7 @@ from .store import Store
 from .telemetry_observation import Protocol, current, query_history
 from .terrain import DEMO_ROUTES, SyntheticTerrain
 from .terrain_constraints import DEMO_AREAS, Candidate, Candidates, compare
+from .traffic import traffic
 from .video import correlate
 from .video_records import VIDEO_SOURCE, VideoMark
 from .video_records import add as add_video_mark
@@ -378,6 +379,24 @@ def create_app() -> FastAPI:
             )
         except ValueError:
             raise HTTPException(400, "invalid_observation_cursor") from None
+
+    @app.get("/api/v1/traffic")
+    def traffic_overview(
+        request: Request,
+        node_id: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")],
+    ):
+        require(request)
+        archive = app.state.edge_archive
+        if archive is None:
+            raise HTTPException(404, "edge_history_disabled")
+        return traffic(archive.db, edge_records, node_id, datetime.now(UTC))
+
+    @app.get("/api/v1/traffic/risk-lab")
+    def traffic_lab(request: Request):
+        from ofn_edge.traffic_risk import REFERENCE, SCENARIOS, evaluate
+
+        require(request)
+        return {name: evaluate(REFERENCE, target, 0) for name, target in SCENARIOS.items()}
 
     @app.get("/api/v1/sitl-stations")
     def station_receptions(

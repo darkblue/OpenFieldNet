@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenFieldNet passive Remote ID recording
+After=local-fs.target
+[Service]
+ExecStart=%h/.local/share/openfieldnet-edge/current/bin/ofn-remoteid record
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=yes
+MemoryAccounting=yes
+CPUAccounting=yes
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=8
+[Install]
+WantedBy=default.target

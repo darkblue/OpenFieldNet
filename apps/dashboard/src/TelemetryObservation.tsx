@@ -4,7 +4,7 @@ import { GnssObservation } from "./GnssObservation";
 import { MavlinkInspector } from "./MavlinkInspector";
 import { Plot } from "./OfflineReview";
 
-const protocols = ["gnss", "crsf", "mavlink"] as const;
+const protocols = ["gnss", "crsf", "mavlink", "remoteid"] as const;
 type Protocol = (typeof protocols)[number];
 type Segment = { file: string; bytes: number; sha256: string };
 type Frame = {
