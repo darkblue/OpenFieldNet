@@ -12,6 +12,7 @@ type Observation = {
   horizontal_accuracy_code?: number;
 };
 type Status = {
+  as_of: string;
   collector: {
     mode: string;
     age_s?: number;
@@ -79,7 +80,8 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 export function TrafficObservation({ lab = false }: { lab?: boolean }) {
   const [node, setNode] = useState("");
   const [selected, select] = useState("");
-  const [status, setStatus] = useState<Status | null>(null);
+  const [status, setStatus] = useState<(Status & { received: number }) | null>(null);
+  const [clock, setClock] = useState(() => performance.now());
   const [scenarios, setScenarios] = useState<Record<string, Advisory> | null>(null);
   const [scenario, setScenario] = useState("approach");
   const [error, setError] = useState("");
@@ -88,8 +90,15 @@ export function TrafficObservation({ lab = false }: { lab?: boolean }) {
     if (!lab && !selected) return;
     const refresh = async () => {
       try {
-        if (lab) setScenarios(await get("/api/v1/traffic/risk-lab", controller.signal));
-        else setStatus(await get("/api/v1/traffic?node_id=" + encodeURIComponent(selected), controller.signal));
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]);
+        if (lab) setScenarios(await get("/api/v1/traffic/risk-lab", signal));
+        else {
+          const view = await get<Status>("/api/v1/traffic?node_id=" + encodeURIComponent(selected), signal);
+          if (controller.signal.aborted) return;
+          const received = performance.now();
+          setStatus({ ...view, received });
+          setClock(received);
+        }
         setError("");
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -99,7 +108,12 @@ export function TrafficObservation({ lab = false }: { lab?: boolean }) {
     };
     void refresh();
     const timer = lab ? null : window.setInterval(refresh, 5000);
-    return () => { controller.abort(); if (timer !== null) clearInterval(timer); };
+    const ageTimer = lab ? null : window.setInterval(() => setClock(performance.now()), 1000);
+    return () => {
+      controller.abort();
+      if (timer !== null) clearInterval(timer);
+      if (ageTimer !== null) clearInterval(ageTimer);
+    };
   }, [lab, selected]);
   if (lab) {
     const result = scenarios?.[scenario];
@@ -124,7 +138,11 @@ export function TrafficObservation({ lab = false }: { lab?: boolean }) {
     setStatus(null);
     select(node);
   }
-  const rows = status?.observations ?? [];
+  const elapsed = status ? Math.max(0, clock - status.received) : 0;
+  const stale = status?.collector.mode === "LIVE" && (status.collector.age_s ?? 30) + elapsed / 1000 > 30;
+  const current = stale ? [] : status?.observations ?? [];
+  const valid = current.filter((row) => Date.parse(status!.as_of) - Date.parse(row.observed_utc) + elapsed <= 15000);
+  const rows = valid.length === current.length ? current : valid;
   const source = status?.collector.summary?.data;
   return <section className="research-panel">
     <h2>Traffic Observation</h2>
@@ -132,7 +150,7 @@ export function TrafficObservation({ lab = false }: { lab?: boolean }) {
       <label>授权观测节点 <input required pattern="[a-z0-9][a-z0-9\-]{0,62}" value={node} onChange={(e) => setNode(e.target.value)} /></label>
       <button>查询节点</button>
     </form>
-    <p role="status">{status?.collector.mode ?? "UNKNOWN"} · {source?.state ?? "UNKNOWN"} · {source?.software ?? "版本未知"} {source?.build_id ?? ""}</p>
+    <p role="status">{stale ? "STALE" : status?.collector.mode ?? "UNKNOWN"} · {stale ? "UNKNOWN" : source?.state ?? "UNKNOWN"} · {source?.software ?? "版本未知"} {source?.build_id ?? ""}</p>
     {error && <p role="alert">{error}</p>}
     <p>位置仅来自授权台架的主动共享。当前无有效观测时，周边交通状态未知。</p>
     {rows.length > 0 && <TrafficMap rows={rows} />}

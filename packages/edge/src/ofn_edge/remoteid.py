@@ -73,7 +73,7 @@ def decode(data: bytes) -> dict:
     flags, direction, speed, vertical, lat, lon, baro, geo, height = struct.unpack_from(
         "<BBBbiiHHH", data, 1
     )
-    direction += 180 if flags & 2 else 0
+    track = direction + (180 if flags & 2 else 0) if direction < 180 else None
     utc_hour = struct.unpack_from("<H", data, 21)[0]
     valid = (lat, lon) != (0, 0) and abs(lat) <= 900000000 and abs(lon) <= 1800000000
     return info | {
@@ -87,8 +87,10 @@ def decode(data: bytes) -> dict:
         "altitude_ref": "WGS84_HAE" if geo else None,
         "height_m": height / 2 - 1000 if height else None,
         "height_ref": ("AGL" if flags & 4 else "TAKEOFF") if height else None,
-        "track_deg": direction if direction < 360 else None,
-        "speed_m_s": (63.75 + speed * 0.75 if flags & 1 else speed * 0.25) if speed < 255 else None,
+        "track_deg": track,
+        "speed_m_s": (None if speed == 255 else 63.75 + speed * 0.75)
+        if flags & 1
+        else speed * 0.25,
         "vertical_m_s": vertical / 2 if -124 <= vertical <= 124 else None,
         "status_code": flags >> 4,
         "horizontal_accuracy_code": data[19] & 15,

@@ -38,4 +38,9 @@ def traffic(engine, records, node: str, now: datetime) -> dict:
                     **{k: v for k, v in value.items() if k != "alias_code"},
                 },
             )
-    return {"node_id": node, "collector": summary, "observations": list(active.values())}
+    return {
+        "node_id": node,
+        "as_of": now.isoformat(),
+        "collector": summary,
+        "observations": list(active.values()),
+    }

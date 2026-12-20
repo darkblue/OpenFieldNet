@@ -64,6 +64,14 @@ def test_wire_sentinels_and_pack_minimization(version):
     assert decode(invalid)["latitude_deg"] is None
 
 
+def test_location_speed_uses_multiplier_when_interpreting_sentinel():
+    frame = bytearray(sample_location(1))
+    frame[3] = 255
+    assert decode(frame)["speed_m_s"] == 63.75
+    frame[1] |= 1
+    assert decode(frame)["speed_m_s"] is None
+
+
 def test_lossy_radio_envelopes_and_provider_has_no_transmit_path(tmp_path):
     wire = sample_location(7)
     ad = bytes([30]) + b"\x16\xfa\xff\x0d\x11" + wire
