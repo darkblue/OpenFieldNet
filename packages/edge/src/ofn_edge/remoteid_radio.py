@@ -1,5 +1,6 @@
 """Read-only Linux HCI monitor and authorized advertisement filtering."""
 
+import ctypes
 import hashlib
 import os
 import queue
@@ -18,6 +19,9 @@ from .remoteid import decode, envelope, messages
 
 # Linux Bluetooth monitor opcodes and Bluetooth Core HCI LE Meta Events.
 MONITOR = struct.Struct("<HHH")
+# Linux UAPI numbers also work when CPython was built without BlueZ headers.
+AF_BLUETOOTH = 31
+BTPROTO_HCI = 1
 EVENT_PACKET = 3
 LE_META_EVENT = 0x3E
 LEGACY_REPORT = 2
@@ -114,6 +118,17 @@ def driver(device: Path):
     return link.resolve().name if link.is_symlink() else None
 
 
+def bind_monitor(fd: int) -> None:
+    """Python 3.12's Bluetooth socket address omits Linux's hci_channel."""
+    address = struct.pack("=HHH", AF_BLUETOOTH, 0xFFFF, 2)
+    bind = ctypes.CDLL(None, use_errno=True).bind
+    bind.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    bind.restype = ctypes.c_int
+    if bind(fd, address, len(address)):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+
 class Filter:
     def __init__(self):
         self.nonce = uuid4().bytes
@@ -165,11 +180,9 @@ def capture(receiver, pipe, stats, stop, _binding, _test, paused):
             if not (Path("/sys/class/bluetooth") / f"hci{index}").exists():
                 stats["connection"] = "WAITING_DEVICE"
             else:
-                with closing(
-                    socket.socket(socket.AF_BLUETOOTH, socket.SOCK_RAW, socket.BTPROTO_HCI)
-                ) as monitor:
+                with closing(socket.socket(AF_BLUETOOTH, socket.SOCK_RAW, BTPROTO_HCI)) as monitor:
                     # HCI_DEV_NONE and HCI_CHANNEL_MONITOR. No scan or transmit commands.
-                    monitor.bind((0xFFFF, 2))
+                    bind_monitor(monitor.fileno())
                     stats["connections"] = stats.get("connections", 0) + 1
                     stats.update(connection="CONNECTED", connected_since_ns=time.monotonic_ns())
                     while not stop.is_set():

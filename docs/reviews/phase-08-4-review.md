@@ -16,3 +16,5 @@
 ## 云端性能测量
 
 Linux x86_64，Python 3.12，使用 `ofn-remoteid benchmark` 的合成 Location 输入。4096/4096 条索引通过，测试记录写入约 0.389 秒，原始证据 159,744 字节，恢复后目录文件总计 19,737,525 字节，进程峰值 RSS 27,648 KiB。最大应用原始同步延迟 85.70 ms（2 个批次样本），索引提交延迟 379.40 ms（1 个批次样本）。这是短时应用样本，文件总量含 SQLite 及恢复痕迹；比例不能外推到 SD 卡磨损或长测吞吐。[原始报告](../benchmarks/phase-08-4/remoteid-synthetic-batch.json)
+
+[数据路径与证据格式](../architecture/remoteid-observation.md)。合成 HCI 检测验证 Linux monitor 地址、广告筛选和 OpenDroneID 边界。应用 SIGKILL 试验核对最近留存的单调时间与可重建索引；真实断电保持 NOT_RUN。

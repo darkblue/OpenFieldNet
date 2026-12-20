@@ -97,10 +97,19 @@ function query(values: Record<string, string>) {
   ).toString();
 }
 function observed(frame: Frame) {
+  if (frame.timestamp_source === "RECORDED_UTC") {
+    const value = frame.host_utc ? Date.parse(frame.host_utc) : NaN;
+    return Number.isFinite(value) ? BigInt(value) * 1_000_000n : null;
+  }
   const value = frame.host_monotonic_ns ?? frame.monotonic_timestamp_ns;
+  if (frame.air_integrity === "NOT_PROVIDED" && value === "0") return null;
   return typeof value === "string" && /^\d{1,20}$/.test(value)
     ? BigInt(value)
     : null;
+}
+function validRemotePosition(frame: Frame) {
+  return frame.topic === "LOCATION" && frame.air_integrity === "NOT_PROVIDED"
+    && frame.parse_status === "OK" && frame.position_valid === true;
 }
 function measurements(frame: Frame | undefined) {
   if (!frame) return {};
@@ -252,7 +261,8 @@ function HistoryReplay({ entry }: { entry: Entry }) {
     }
   }
   const positions = rows.flatMap((item) => {
-    if (item.checksum_status !== "OK" || item.valid === false || item.invalid)
+    const broadcast = validRemotePosition(item);
+    if ((!broadcast && item.checksum_status !== "OK") || item.valid === false || item.invalid)
       return [];
     const values = measurements(item);
     const lat = values.lat ?? values.latitude_deg,
@@ -260,14 +270,14 @@ function HistoryReplay({ entry }: { entry: Entry }) {
     // MAVLink geographic topics represent reported positions. Require the recorded
     // validity bit before placing a point in the historical route view.
     if (
-      item.valid !== true ||
+      (!broadcast && item.valid !== true) ||
       !Number.isFinite(lat) ||
       !Number.isFinite(lon) ||
       Math.abs(lat) > 90 ||
       Math.abs(lon) > 180
     )
       return [];
-    return [{ position: [lon, lat] as [number, number], status: "COVERED" }];
+    return [{ position: [lon, lat] as [number, number], status: broadcast ? "OBSERVED" : "COVERED" }];
   });
   const discontinuities = rows.filter(
     (r, i) =>
@@ -414,7 +424,7 @@ function HistoryReplay({ entry }: { entry: Entry }) {
               value = measurements(row)[field];
             return time !== null &&
               Number.isFinite(value) &&
-              row.checksum_status === "OK"
+              (row.checksum_status === "OK" || validRemotePosition(row))
               ? [[time, value] as [number, number]]
               : [];
           })}

@@ -89,6 +89,21 @@ def test_lossy_radio_envelopes_and_provider_has_no_transmit_path(tmp_path):
     assert remoteid_radio.capabilities(tmp_path)["capabilities"]["wifi_nan"] == "UNSUPPORTED"
 
 
+def test_linux_monitor_bind_uses_native_channel(monkeypatch):
+    from types import SimpleNamespace
+
+    class Bind:
+        def __call__(self, fd, address, size):
+            assert fd == 10 and size == 6
+            assert struct.unpack("=HHH", address) == (31, 0xFFFF, 2)
+            return 0
+
+    monkeypatch.setattr(
+        remoteid_radio.ctypes, "CDLL", lambda *a, **kw: SimpleNamespace(bind=Bind())
+    )
+    remoteid_radio.bind_monitor(10)
+
+
 def test_history_verification_and_source_boundary(tmp_path):
     raw = tmp_path / "captured.jsonl"
     raw.write_text(
