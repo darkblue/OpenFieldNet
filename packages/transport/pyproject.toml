@@ -1,6 +1,6 @@
 [project]
 name = "ofn-transport"
-version = "0.8.3"
+version = "0.8.4"
 requires-python = ">=3.12,<3.13"
 dependencies = ["paho-mqtt>=2.1,<3"]
 

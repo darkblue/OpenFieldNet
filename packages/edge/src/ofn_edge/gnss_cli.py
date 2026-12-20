@@ -224,7 +224,13 @@ def rows(folder, limit, start, fmt=store.GNSS):
                     sequence_number=seq,
                     connection_generation=row["connection"],
                     host_monotonic_ns=row["monotonic_timestamp_ns"],
-                    timestamp_source="LINUX_READ" if wall else "UNKNOWN",
+                    timestamp_source=(
+                        "RECORDED_UTC"
+                        if wall and meta.get("source") == "RECORDED"
+                        else "LINUX_READ"
+                        if wall
+                        else "UNKNOWN"
+                    ),
                     timestamp_uncertainty=None,
                     frame_type=row.get("frame_type"),
                     host_utc=datetime.fromtimestamp(wall / 1e9, UTC).isoformat() if wall else None,
@@ -373,7 +379,7 @@ def export(folder, a, fmt=store.GNSS):
                     ],
                     statistics=describe(data) if fmt.name == "gnss" else {"page_rows": len(data)},
                     source_mode="SYNTHETIC"
-                    if meta.get("source") == "SYNTHETIC_PTY"
+                    if meta.get("source") in ("SYNTHETIC_PTY", "SYNTHETIC")
                     else "RECORDED",
                     next_start=data[-1]["sequence_number"] + 1 if len(data) == a.limit else None,
                 )

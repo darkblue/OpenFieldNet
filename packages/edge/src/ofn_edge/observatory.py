@@ -1,5 +1,7 @@
 """Bounded recorder snapshots for local diagnostics and the existing edge archive."""
 
+from pathlib import Path
+
 from . import acquisition as ac
 from . import gnss_store as store
 from .protocols import PROTOCOLS
@@ -33,6 +35,17 @@ FIELDS = {
             "battery_voltage_v",
         )
     ),
+    "remoteid": frozenset(
+        (
+            "alias_code",
+            "latitude_deg",
+            "longitude_deg",
+            "altitude_hae_m",
+            "track_deg",
+            "speed_m_s",
+            "horizontal_accuracy_code",
+        )
+    ),
 }
 SUMMARY_FIELDS = (
     "bytes_received",
@@ -62,7 +75,7 @@ def registry() -> dict[str, dict]:
     return {protocol: collector(protocol) for protocol in PROTOCOLS}
 
 
-def collector(protocol: str) -> dict:
+def collector(protocol: str, path: Path | None = None) -> dict:
     view = {
         "protocol": protocol,
         "installed": (PROCESS.root / "bin" / f"ofn-{protocol}").is_file(),
@@ -73,7 +86,7 @@ def collector(protocol: str) -> dict:
         "state": "UNKNOWN",
     }
     try:
-        path = ac.config_path(protocol)
+        path = path or ac.config_path(protocol)
         if not path.exists():
             return view
         cfg = ac.load(path, protocol)
@@ -98,9 +111,25 @@ def collector(protocol: str) -> dict:
             "boot_id": doc.get("boot_id"),
             "software": doc.get("version"),
             "build": doc.get("build"),
-            "source_mode": "SYNTHETIC" if doc.get("source") == "SYNTHETIC_PTY" else "LINUX_SERIAL",
+            "source_mode": {
+                "SYNTHETIC_PTY": "SYNTHETIC",
+                "LINUX_SERIAL": "LINUX_SERIAL",
+                "LINUX_BLE": "LINUX_BLE",
+            }.get(doc.get("source"), "UNKNOWN"),
             "sample": doc.get("observation_sample") if fresh else None,
             "recovery_counts": doc.get("recovery_counts"),
+            **(
+                {
+                    "hardware_capabilities": doc.get("hardware_capabilities"),
+                    "packet_counts": doc.get("packet_counts"),
+                    "latest_valid_age_s": doc.get("frame_age_s"),
+                    "sample": doc.get("observation_sample")
+                    if fresh and state == "CONNECTED"
+                    else None,
+                }
+                if protocol == "remoteid"
+                else {}
+            ),
         }
     except (OSError, ValueError, KeyError, TypeError):
         return view | {"state": "ERROR"}

@@ -1,5 +1,10 @@
 # Known issues
 
+## Phase 8.4
+
+- Physical Bluetooth reception, board capabilities, boot before SSH, endurance and power interruption are NOT_RUN. Linux HCI monitor needs independently managed receive activity and permissions.
+- Wi-Fi Beacon/NAN ingestion and BLE extended fragmentation are unsupported. No raw Bluetooth advertisements or operator fields are retained. Aircraft location summaries require explicit opt-in.
+
 ## Phase 8.3
 
 - Physical UART/USB, pre-login recording, SD/SSD endurance, actual power interruption, and 24/72-hour runs remain NOT_RUN. Software durability observations cannot establish a hardware loss bound.

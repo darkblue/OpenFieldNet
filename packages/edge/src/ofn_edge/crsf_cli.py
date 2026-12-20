@@ -157,7 +157,7 @@ def execute(args: argparse.Namespace, fmt=CRSF, test_report=None):
         return export(folder, args, fmt)
 
 
-def main(fmt=CRSF, test_report=None) -> int:
+def main(fmt=CRSF, test_report=None, *, dispatch=None) -> int:
     os.umask(0o077)
     parser = argparse.ArgumentParser(
         description=f"Passive {fmt.name.upper()} recorder and offline review",
@@ -185,6 +185,7 @@ def main(fmt=CRSF, test_report=None) -> int:
             "self-test",
             "benchmark",
             "service",
+            *(("import", "decode") if dispatch else ()),
             *ACTIONS,
         ),
     )
@@ -198,6 +199,8 @@ def main(fmt=CRSF, test_report=None) -> int:
         "--format", choices=("json", "csv", "raw", "raw-gzip", "reference"), default="json"
     )
     parser.add_argument("--output", type=Path)
+    if dispatch:
+        parser.add_argument("--input", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--approve")
     parser.add_argument("--rebuild-index", action="store_true")
@@ -212,7 +215,7 @@ def main(fmt=CRSF, test_report=None) -> int:
         if not 0 < args.limit <= 5000 or not 0 <= args.start < 2**63:
             raise ValueError("invalid page")
         args.config = args.config or ac.config_path(fmt.name)
-        result = execute(args, fmt, test_report)
+        result = dispatch(args) if dispatch else execute(args, fmt, test_report)
         print(json.dumps(result, indent=None if args.json else 2, allow_nan=False))
         if isinstance(result, dict) and (
             result.get("result") in ("FAIL", "BLOCKED") or result.get("sqlite") == "DEGRADED"

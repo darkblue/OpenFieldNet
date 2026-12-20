@@ -68,7 +68,9 @@ def trial(previous, candidate, root):
     old_version = (previous / "VERSION").read_text().strip()
     new_version = (candidate / "VERSION").read_text().strip()
     protocols = (
-        ("gnss", "crsf", "mavlink") if new_version in ("0.8.2", "0.8.3") else ("gnss", "crsf")
+        ("gnss", "crsf", "mavlink")
+        if new_version in ("0.8.2", "0.8.3", "0.8.4")
+        else ("gnss", "crsf")
     )
     old_protocols = tuple(protocol for protocol in protocols if recorder(protocol).is_file())
     for protocol in old_protocols:
@@ -77,7 +79,7 @@ def trial(previous, candidate, root):
     for protocol in protocols:
         if protocol not in old_protocols:
             create_history(protocol, new_version)
-    if new_version == "0.8.3":
+    if new_version in ("0.8.3", "0.8.4"):
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory(dir=work) as empty:
@@ -106,6 +108,37 @@ def trial(previous, candidate, root):
                     bundle,
                 )
                 assert bundle.is_file()
+    if new_version == "0.8.4":
+        config = work / "remoteid.toml"
+        config.write_text(
+            (candidate / "configs/edge/remoteid.toml")
+            .read_text()
+            .replace("~/.local/state/openfieldnet-remoteid", str(work / "remoteid"))
+            .replace("min_free_mib = 1024", "min_free_mib = 1")
+        )
+        capture = work / "location.jsonl"
+        capture.write_text(
+            run(
+                prefix / "current/bin/python",
+                "-I",
+                "-c",
+                "from ofn_edge.remoteid_cli import sample_location; import json; print(json.dumps(dict(payload=sample_location(1).hex(),received_utc=None)))",
+            )
+        )
+        report = json.loads(
+            run(
+                recorder("remoteid"),
+                "import",
+                "--config",
+                config,
+                "--input",
+                capture,
+                "--approve",
+                "authorized-history",
+            )
+        )
+        assert report["state"] == "SEALED" and report["indexed"] == 1
+        protocols += ("remoteid",)
     assert run(recorder("gnss"), "--version").strip() == new_version
     before = identity()
     run(

@@ -127,7 +127,7 @@ def check_crsf(document, trial, arch, digest):
 
 def check_mavlink(document, trial, arch, digest):
     if document.get("feature_manifest", {}).get("mavlink_passive") != "INCLUDED":
-        require(document["release_version"] not in ("0.8.2", "0.8.3"), "MAVLink missing from 0.8.2")
+        require(document["release_version"] not in ("0.8.2", "0.8.3", "0.8.4"), "MAVLink missing")
         return
     evidence = trial.get("mavlink", {})
     require(
@@ -144,7 +144,7 @@ def check_mavlink(document, trial, arch, digest):
 
 
 def check_history(document, trial, arch, digest):
-    if document["release_version"] != "0.8.3":
+    if document["release_version"] not in ("0.8.3", "0.8.4"):
         return
     require(
         document.get("feature_manifest", {}).get("local_history_retention") == "INCLUDED"
@@ -152,6 +152,23 @@ def check_history(document, trial, arch, digest):
         and trial.get("mavlink", {}).get("arch") == arch
         and trial.get("mavlink", {}).get("manifest_sha256") == digest,
         "missing native 0.8.2 upgrade and sealed-history trial",
+    )
+
+
+def check_remoteid(document, trial, arch, digest):
+    if (
+        document["release_version"] != "0.8.4"
+        and document.get("feature_manifest", {}).get("remoteid_ble_monitor") != "INCLUDED"
+    ):
+        return
+    evidence = trial.get("remoteid", {})
+    require(
+        document.get("feature_manifest", {}).get("remoteid_history") == "INCLUDED"
+        and evidence.get("arch") == arch
+        and evidence.get("manifest_sha256") == digest
+        and evidence.get("distribution") == evidence.get("rebuild") == "PASS"
+        and evidence.get("hardware") == "NOT_RUN",
+        "missing matching native Remote ID distribution evidence",
     )
 
 
@@ -166,6 +183,7 @@ if __name__ == "__main__":
         check_crsf(manifest, result, platform, digest)
         check_mavlink(manifest, result, platform, digest)
         check_history(manifest, result, platform, digest)
+        check_remoteid(manifest, result, platform, digest)
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

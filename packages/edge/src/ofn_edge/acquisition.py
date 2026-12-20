@@ -144,6 +144,15 @@ def load(path, protocol="gnss"):
             "record_gnss_clock",
         },
     }
+    if protocol == "remoteid":
+        schema["receiver"] = {
+            "id",
+            "enabled",
+            "controller",
+            "authorized_advertisers",
+            "share_positions",
+            "read_only",
+        }
     if type(data.get("version")) is not int or data.pop("version") != 1:
         raise ValueError("require GNSS config v1")
     for key, table in data.items():
@@ -154,10 +163,24 @@ def load(path, protocol="gnss"):
         raise ValueError("unknown recorder")
     rates = CRSF_BAUD if protocol == "crsf" else BAUD
     wire = "auto" if protocol == "gnss" else protocol
-    if type(r.get("enabled", protocol != "mavlink")) is not bool:
+    if type(r.get("enabled", protocol in ("gnss", "crsf"))) is not bool:
         raise ValueError("enabled must be boolean")
-    r.setdefault("enabled", protocol != "mavlink")
-    if (
+    r.setdefault("enabled", protocol in ("gnss", "crsf"))
+    if protocol == "remoteid":
+        allow = r.get("authorized_advertisers", [])
+        if (
+            not re.fullmatch(r"hci[0-9]{1,4}", r["controller"])
+            or not isinstance(allow, list)
+            or len(allow) > 32
+            or any(not re.fullmatch(r"[01]/(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", x) for x in allow)
+            or len(allow) != len(set(allow))
+            or (r["enabled"] and not allow)
+            or type(r.get("share_positions", False)) is not bool
+        ):
+            raise ValueError(
+                "Remote ID requires a controller and an explicit bench advertiser list"
+            )
+    elif (
         not valid_path(r["device"])
         or r["device"].endswith(("/.", "/.."))
         or type(r["baudrate"]) is not int
@@ -423,10 +446,10 @@ def observation_state(stats, now_ns):
     return "STALE" if now_ns - last > 3_000_000_000 else "CONNECTED"
 
 
-def record(cfg, stop, duration=None, test=False, fmt=GNSS):
+def record(cfg, stop, duration=None, test=False, fmt=GNSS, *, provider=capture):
     root = cfg["root"]
     r = cfg["receiver"]
-    if not r.get("enabled", fmt.name != "mavlink" or test):
+    if not r.get("enabled", fmt.name in ("gnss", "crsf") or test):
         return {"state": "DISABLED", "protocol": fmt.name}
     with exclusive(root, fmt):
         started = time.monotonic()
@@ -435,13 +458,20 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
             "node_id": cfg["node_id"],
             "receiver_id": r["id"],
             "boot_id": BOOT,
-            "baudrate": r["baudrate"],
-            "source": "SYNTHETIC_PTY" if test else "LINUX_SERIAL",
+            "source": "SYNTHETIC_PTY"
+            if test
+            else "LINUX_BLE"
+            if fmt.name == "remoteid"
+            else "LINUX_SERIAL",
             "version": PROCESS.version,
             "build": PROCESS.running,
             "pid": os.getpid(),
             "config_sha256": cfg["config_digest"],
         }
+        if fmt.name == "remoteid":
+            meta["share_positions"] = r.get("share_positions", False)
+        else:
+            meta["baudrate"] = r["baudrate"]
         passive_crsf = fmt.name != "gnss"
         if passive_crsf:
             meta["protocol"] = fmt.name
@@ -472,6 +502,8 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
                 "connected_since_ns",
                 "last_read_ns",
                 "clock",
+                "packet_counts",
+                "hardware_capabilities",
             ):
                 if key in input_state:
                     s[key] = input_state[key]
@@ -495,7 +527,7 @@ def record(cfg, stop, duration=None, test=False, fmt=GNSS):
         s["recovery"] = recovery
         pipe: queue.Queue = queue.Queue(256)
         reader = threading.Thread(
-            target=capture,
+            target=provider,
             args=(
                 r,
                 pipe,

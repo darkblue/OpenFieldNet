@@ -16,7 +16,7 @@ from pathlib import Path
 
 from edge_channel import BUDGET, MAX, REPO, WORKFLOW, require, version
 from edge_install import digest_file, verify
-from edge_publish import check_crsf, check_gnss, check_history, check_mavlink
+from edge_publish import check_crsf, check_gnss, check_history, check_mavlink, check_remoteid
 
 ARCHES = {"arm64": "aarch64", "amd64": "x86_64"}
 API = f"repos/{REPO}/"
@@ -234,6 +234,7 @@ def collect(work, out, run, tag, v, lock):
             check_crsf(d, trial, arch, row["manifest_sha256"])
             check_mavlink(d, trial, arch, row["manifest_sha256"])
             check_history(d, trial, arch, row["manifest_sha256"])
+            check_remoteid(d, trial, arch, row["manifest_sha256"])
         for key in ("development_phase", "feature_manifest"):
             value = d.get(key, "UNKNOWN")
             require(doc.setdefault(key, value) == value, "inconsistent native capabilities")

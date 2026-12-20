@@ -1,0 +1,22 @@
+version = 1
+[node]
+id = "pi4-fixed"
+[receiver]
+id = "remoteid-rx"
+controller = "hci0"
+read_only = true
+enabled = false
+authorized_advertisers = []
+share_positions = false
+[storage]
+directory = "~/.local/state/openfieldnet-remoteid"
+retention_days = 7
+max_history_mib = 512
+min_free_mib = 1024
+auto_delete = false
+[recording]
+flush_interval_ms = 1000
+durability_interval_ms = 5000
+commit_interval_ms = 1000
+[time]
+record_chrony_status = false

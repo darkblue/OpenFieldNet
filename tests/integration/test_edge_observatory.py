@@ -106,6 +106,12 @@ def test_archive_auth_pagination_and_out_of_order_isolation(tmp_path, monkeypatc
     latest = offer("mavlink", "protocol_summary", -1, {"state": "CONNECTED", "fresh": True})
     offer("mavlink", "protocol_summary", -120, {"state": "DISABLED", "fresh": False})
     offer("crsf", "protocol_summary", -80, {"state": "CONNECTED", "fresh": True})
+    offer(
+        "remoteid",
+        "protocol_summary",
+        -1,
+        {"state": "CONNECTED", "fresh": True, "source_mode": "LINUX_BLE"},
+    )
     sample_data = {
         "message_type": "ATTITUDE",
         "host_utc": now.isoformat(),
@@ -120,6 +126,19 @@ def test_archive_auth_pagination_and_out_of_order_isolation(tmp_path, monkeypatc
     for sequence in range(3):
         offer("mavlink", "protocol_observation", -20, sample_data | {"sequence": sequence})
     offer("mavlink", "protocol_observation", -3, sample_data, "session-second")
+    for delay in (2, 60):
+        offer(
+            "remoteid",
+            "protocol_observation",
+            -delay,
+            sample_data
+            | {
+                "message_type": "LOCATION",
+                "source_mode": "LINUX_BLE",
+                "host_utc": (now - timedelta(seconds=delay)).isoformat(),
+                "measurements": {"alias_code": delay, "latitude_deg": 1.23, "longitude_deg": 2.34},
+            },
+        )
     with pytest.raises(ValueError, match="non-exportable"):
         offer(
             "mavlink",
@@ -132,7 +151,16 @@ def test_archive_auth_pagination_and_out_of_order_isolation(tmp_path, monkeypatc
         query = {"node_id": node}
         assert client.get(endpoint + "live", params=query).status_code == 401
         assert client.get(endpoint + "history", params=query).status_code == 401
+        assert client.get("/api/v1/traffic", params=query).status_code == 401
+        assert client.get("/api/v1/traffic/risk-lab").status_code == 401
         assert client.post("/api/v1/session", json={"token": token}).is_success
+        observed = client.get("/api/v1/traffic", params=query).json()
+        assert [x["alias"] for x in observed["observations"]] == ["000000000002"]
+        replay = client.get(endpoint + "history", params=query | {"protocol": "remoteid"}).json()
+        assert len(replay["records"]) == 2 and replay["mode"] == "RECORDED"
+        assert (
+            client.get("/api/v1/traffic/risk-lab").json()["stale"]["result"] == "INSUFFICIENT_DATA"
+        )
         collectors = client.get(endpoint + "live", params=query).json()["collectors"]
         assert collectors["mavlink"]["summary"] == latest
         assert collectors["mavlink"]["mode"] == "LIVE"

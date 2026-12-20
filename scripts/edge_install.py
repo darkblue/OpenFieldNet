@@ -105,6 +105,15 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
         ),
     }
     crsf = release == "0.8.1" or "configs/edge/crsf.toml" in files
+    remoteid = release == "0.8.4" or "configs/edge/remoteid.toml" in files
+    if remoteid:
+        required.update(
+            {
+                "configs/edge/remoteid.toml",
+                "deployments/systemd/ofn-remoteid.service",
+                "docs/remoteid-raspberry-pi.zh-CN.md",
+            }
+        )
     if crsf:
         required.update(
             {
@@ -135,7 +144,15 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             )
         ):
             raise ValueError("CRSF distribution incomplete")
-    mavlink = release in ("0.8.2", "0.8.3") or "configs/edge/mavlink.toml" in files
+        if remoteid and (
+            "ofn-remoteid=ofn_edge.remoteid_cli:main" not in entries.replace(" ", "").splitlines()
+            or any(
+                f"ofn_edge/{name}.py" not in wheel.namelist()
+                for name in ("remoteid", "remoteid_cli", "remoteid_radio", "traffic_risk")
+            )
+        ):
+            raise ValueError("Remote ID distribution incomplete")
+    mavlink = release in ("0.8.2", "0.8.3", "0.8.4") or "configs/edge/mavlink.toml" in files
     if mavlink:
         required_mavlink = {
             "configs/edge/mavlink.toml",
@@ -182,7 +199,7 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
                 "INCLUDED",
             )
         )
-    if release == "0.8.3":
+    if release in ("0.8.3", "0.8.4"):
         with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
             required_history = {
                 "ofn_edge/" + name + ".py"
@@ -197,6 +214,12 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             dict.fromkeys(
                 ("sealed_history_archive", "local_history_retention", "unattended_setup"),
                 "INCLUDED",
+            )
+        )
+    if remoteid:
+        features.update(
+            dict.fromkeys(
+                ("remoteid_ble_monitor", "remoteid_history", "remoteid_selftest"), "INCLUDED"
             )
         )
     return {"development_phase": phase, "feature_manifest": features}

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import acquisition as ac
 from .config import load as edge_config
-from .protocols import PROTOCOLS
+from .protocols import SERIAL_PROTOCOLS
 from .provenance import PROCESS, config_digest
 
 PRESETS = {"gnss": 115200, "crsf": 420000, "mavlink": 115200}
@@ -68,7 +68,7 @@ def allocations(edge, assignments: list[str]) -> dict:
             "existing": config.exists(),
         }
     # Include unselected enabled configs in the physical alias check.
-    for protocol in set(PROTOCOLS) - result.keys():
+    for protocol in set(SERIAL_PROTOCOLS) - result.keys():
         config = ac.config_path(protocol)
         if config.exists():
             existing = ac.load(config, protocol)

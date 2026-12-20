@@ -1,5 +1,7 @@
 # OpenFieldNet
 
+[Remote ID 台架部署与历史观测](docs/deployment/remoteid-raspberry-pi.zh-CN.md) · [Phase 8.4 验收](docs/reviews/phase-08-4-review.md)
+
 Phase 8.2 提供独立 MAVLink 记录、统一观测和本地历史回放。[树莓派台架](docs/deployment/multi-protocol-bench.zh-CN.md)
 
 Phase 8.1 提供可选 CRSF 被动记录和本地历史查看。[树莓派实机验收](docs/deployment/crsf-raspberry-pi.zh-CN.md)。

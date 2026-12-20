@@ -1,3 +1,4 @@
+import { TrafficObservation } from "./TrafficObservation";
 import { DataCenter } from "./DataCenter";
 import { LocalObservationReview, TelemetryObservation } from "./TelemetryObservation";
 import { CrsfObservation } from "./CrsfObservation";
@@ -179,6 +180,8 @@ function App() {
               "Log Review",
               "Flight Review",
               "Telemetry Observation",
+              "Traffic Observation",
+              "Risk Advisory Lab",
               "Data Center",
               "GNSS Observation",
               "CRSF Observation",
@@ -234,8 +237,12 @@ function App() {
         }} />}
         {snapshot && page === "Log Review" && <LogReview operator={!!snapshot.operator} />}
         {!snapshot && <button onClick={() => setPage(page === "Telemetry Observation" ? "Operations" : "Telemetry Observation")}>
-          {page === "Telemetry Observation" ? "返回登录" : "打开离线观测"}
+          {page === "Traffic Observation" && snapshot && <TrafficObservation />}
+        {page === "Risk Advisory Lab" && snapshot && <TrafficObservation lab />}
+        {page === "Telemetry Observation" ? "返回登录" : "打开离线观测"}
         </button>}
+        {page === "Traffic Observation" && snapshot && <TrafficObservation />}
+        {page === "Risk Advisory Lab" && snapshot && <TrafficObservation lab />}
         {page === "Telemetry Observation" && <TelemetryObservation connected={!!snapshot} />}
         {page === "Data Center" && <DataCenter connected={!!snapshot} />}
         {page === "GNSS Observation" && <GnssObservation />}

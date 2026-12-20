@@ -19,7 +19,7 @@ MAX_MEMBERS = 4096
 ROW_BYTES = 256 * 1024
 FILE = re.compile(
     r"session/(?:session\.json|summary\.json|events\.jsonl|recovery\.json|"
-    r"segment-[0-9]{7,12}\.(?:ubx|crsf|mavlink|idx|json))"
+    r"segment-[0-9]{7,12}\.(?:ubx|crsf|mavlink|rid|idx|json))"
 )
 IDENTITY = re.compile(r"[A-Za-z0-9_-]{1,63}")
 
@@ -163,7 +163,9 @@ def verify_bundle(path: Path) -> dict:
             raise ValueError("incomplete original seals")
         expected_wire = 0
         sealed_members: set[str] = set()
-        extension = {"gnss": ".ubx", "crsf": ".crsf", "mavlink": ".mavlink"}[entry["protocol"]]
+        extension = {"gnss": ".ubx", "crsf": ".crsf", "mavlink": ".mavlink", "remoteid": ".rid"}[
+            entry["protocol"]
+        ]
         for seal_name, digest in seals.items():
             seal_path = "session/" + seal_name
             if (
@@ -188,6 +190,17 @@ def verify_bundle(path: Path) -> dict:
             name for name in names if name.startswith("session/segment-")
         }:
             raise ValueError("invalid or unsealed segment set")
+        if extension == ".rid":
+            from .remoteid import Stream
+
+            for name in sorted(name for name in sealed_members if name.endswith(extension)):
+                decoder = Stream()
+                with archive.open(name) as stream:
+                    for block in iter(lambda: stream.read(64 * 1024), b""):
+                        if any(row[3] != "OK" for row in decoder.feed(block)):
+                            raise ValueError("unexpected content in Remote ID position volume")
+                if decoder.buf:
+                    raise ValueError("incomplete Remote ID position volume")
         return manifest
 
 

@@ -187,7 +187,36 @@ def trial(root, work):
     assert (home / ".local/bin/ofn-crsf").resolve() == (old / "current/bin/ofn-crsf").resolve()
     managed = launch("mavlink", "install", "--approve", "ofn-mavlink.service")
     assert managed["running"] == "UNKNOWN"
+    remoteid = {}
+    if manifest.get("feature_manifest", {}).get("remoteid_ble_monitor") == "INCLUDED":
+        launch("remoteid", "install", "--approve", "ofn-remoteid.service")
+        program = home / ".local/bin/ofn-remoteid"
+        assert program.resolve() == (old / "current/bin/ofn-remoteid").resolve()
+        binding = json.loads((old / "maintenance/layout.json").read_bytes())
+        assert binding["remoteid"]["state"] != binding["gnss"]["state"]
+    else:
+        program = None
     kit.rename(work / "removed-download")
+    if program:
+
+        def rid(*options):
+            return json.loads(
+                subprocess.check_output(
+                    [program, *options], cwd=home, env=test_env, text=True, timeout=60
+                )
+            )
+
+        assert rid("--build-info")["feature_manifest"]["remoteid_history"] == "INCLUDED"
+        assert rid("status")["state"] == "DISABLED"
+        report = rid("self-test")
+        assert report["result"] == "PASS" and report["hardware"] == "NOT_RUN", report
+        remoteid = {
+            "arch": ARCH,
+            "manifest_sha256": target,
+            "distribution": "PASS",
+            "rebuild": "PASS",
+            "hardware": "NOT_RUN",
+        }
 
     def mavlink(*options):
         return json.loads(
@@ -321,6 +350,7 @@ for file in sys.argv[1:]:
             {
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
+                "remoteid": remoteid,
                 "mavlink": {
                     "arch": ARCH,
                     "manifest_sha256": target,

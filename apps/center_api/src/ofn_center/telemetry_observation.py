@@ -7,7 +7,7 @@ from typing import Literal
 from ofn_edge.observatory import FIELDS, STORAGE_COUNTS, STORAGE_LABELS
 from sqlalchemy import and_, or_, select
 
-Protocol = Literal["gnss", "crsf", "mavlink"]
+Protocol = Literal["gnss", "crsf", "mavlink", "remoteid"]
 KINDS = ("protocol_summary", "protocol_observation")
 IDENTITY = re.compile(r"[A-Za-z0-9_-]{1,63}")
 SAMPLE_KEYS = {
@@ -27,6 +27,7 @@ SUMMARY_KEYS = {
     "fresh",
     "running",
     "software",
+    "build_id",
     "bytes_received",
     "valid_frames",
     "checksum_failures",
@@ -46,7 +47,12 @@ def observation_columns(kind, data):
     protocol = data.get("protocol")
     if protocol not in FIELDS or data.get("schema_version") != 1:
         raise ValueError("Invalid observation protocol or schema")
-    if data.get("source_mode") not in ("SYNTHETIC", "LINUX_SERIAL", "UNKNOWN"):
+    modes = (
+        ("LINUX_BLE", "UNKNOWN")
+        if protocol == "remoteid"
+        else ("SYNTHETIC", "LINUX_SERIAL", "UNKNOWN")
+    )
+    if data.get("source_mode") not in modes:
         raise ValueError("Invalid source mode")
     session, boot = data.get("collector_session"), data.get("boot_id")
     if any(value is not None and not IDENTITY.fullmatch(value) for value in (session, boot)):
@@ -82,6 +88,14 @@ def observation_columns(kind, data):
             or not 1 <= ref["length"] <= 8192
         ):
             raise ValueError("Invalid observation or non-exportable measurement")
+        if protocol == "remoteid" and (
+            topic != "LOCATION"
+            or type(values.get("alias_code")) is not int
+            or not 0 <= values["alias_code"] < 2**48
+            or not -90 <= values.get("latitude_deg", 100) <= 90
+            or not -180 <= values.get("longitude_deg", 200) <= 180
+        ):
+            raise ValueError("Invalid Remote ID aircraft observation")
     else:
         for key, value in data.items():
             if (
@@ -172,7 +186,7 @@ def current(engine, records, node, now):
                 else "SYNTHETIC"
                 if data["source_mode"] == "SYNTHETIC"
                 else "LIVE"
-                if data.get("fresh") and data["source_mode"] == "LINUX_SERIAL"
+                if data.get("fresh") and data["source_mode"] in ("LINUX_SERIAL", "LINUX_BLE")
                 else "UNKNOWN"
             )
             collectors[protocol] = {"mode": mode, "summary": row, "age_s": age}
