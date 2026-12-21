@@ -394,7 +394,12 @@ def capture(r, pipe, stats, stop, binding, test, paused=None):
                         continue
                     if not select.select([fd], [], [], 0.2)[0]:
                         continue
-                    data = os.read(fd, 16384)
+                    try:
+                        data = os.read(fd, 16384)
+                    except BlockingIOError:
+                        # Readiness is advisory on a nonblocking tty. The open
+                        # device and its input generation are still valid.
+                        continue
                     wall, mono = time.time_ns(), time.monotonic_ns()
                     if not data:
                         raise OSError("disconnected")

@@ -1,16 +1,19 @@
 """Lifecycle contract exercised against the three passive protocol adapters."""
 
+import json
 import time
 from collections.abc import Callable
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from queue import Queue
+from threading import Event
 
 import pytest
 from ofn_edge import acquisition
 from ofn_edge import gnss_store as store
 from ofn_edge.crsf_cli import CRSF
 from ofn_edge.crsf_test import sample as crsf_sample
-from ofn_edge.gnss_test import fixture, replayed_frames, trial
+from ofn_edge.gnss_test import fixture, next_test_write, replayed_frames, trial, write_pty_input
 from ofn_mavlink.journal import MAVLINK
 from ofn_mavlink.journal_test import sample as mavlink_sample
 
@@ -38,6 +41,61 @@ def collector(request):
 def settings():
     cfg = {key: bounds[0] for key, bounds in acquisition.LIMITS.items()}
     return cfg | {"min_free_mib": 1}
+
+
+def test_pty_source_keeps_full_writes_and_bounds_scheduler_catchup(monkeypatch):
+    from ofn_edge import gnss_test
+
+    writes = []
+
+    def partial_write(fd, chunk):
+        assert fd == 7
+        accepted = min(len(chunk), 2)
+        writes.append(bytes(chunk[:accepted]))
+        return accepted
+
+    monkeypatch.setattr(gnss_test.os, "write", partial_write)
+    write_pty_input(7, b"abcdefg")
+    assert b"".join(writes) == b"abcdefg"
+    assert next_test_write(1.0, 1.0001, 0.001) == pytest.approx(1.001)
+    assert next_test_write(1.0, 1.150, 0.001) == pytest.approx(1.149)
+
+
+def test_advisory_tty_readiness_preserves_capture_generation(tmp_path, monkeypatch):
+    stop = Event()
+    opened_fds = []
+    chunks = Queue()
+
+    @contextmanager
+    def opened(*args):
+        opened_fds.append(7)
+        yield 7, dict.fromkeys(("vid", "pid", "driver", "serial", "port"))
+
+    attempts = iter([BlockingIOError(), b"synthetic frame"])
+
+    def read(fd, size):
+        assert (fd, size) == (7, 16384)
+        result = next(attempts)
+        if isinstance(result, BlockingIOError):
+            raise result
+        stop.set()
+        return result
+
+    monkeypatch.setattr(acquisition, "opened", opened)
+    monkeypatch.setattr(acquisition.select, "select", lambda *_: ([7], [], []))
+    monkeypatch.setattr(acquisition.os, "read", read)
+    stats = {"bytes_received": 0}
+    acquisition.capture(
+        {"baudrate": 115200},
+        chunks,
+        stats,
+        stop,
+        tmp_path / "identity.json",
+        True,
+    )
+    assert opened_fds == [7]
+    assert chunks.get_nowait()[2:] == (1, b"synthetic frame")
+    assert stats["connection"] == "CONNECTED"
 
 
 @pytest.mark.paced
@@ -145,6 +203,7 @@ def test_parallel_sigkill_software_loss_target(monkeypatch):
                     "sent",
                     "stored",
                     "raw_prefix",
+                    "first_raw_mismatch_offset",
                     "frames",
                     "expected_frames",
                     "sqlite_integrity",
@@ -153,6 +212,10 @@ def test_parallel_sigkill_software_loss_target(monkeypatch):
                     "missing_bytes",
                 )
             }
-            assert result["sent"] > 5 * bytes_per_second and result["stored"] > 0, evidence
-            assert result["missing_bytes"] <= 5 * bytes_per_second, evidence
-            assert result["result"] == "PASS" and result["signal"] == "SIGKILL", evidence
+            assert result["sent"] > 5 * bytes_per_second and result["stored"] > 0, json.dumps(
+                evidence
+            )
+            assert result["missing_bytes"] <= 5 * bytes_per_second, json.dumps(evidence)
+            assert result["result"] == "PASS" and result["signal"] == "SIGKILL", json.dumps(
+                evidence
+            )
