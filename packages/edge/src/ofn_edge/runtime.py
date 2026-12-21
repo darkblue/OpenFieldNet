@@ -179,7 +179,11 @@ class Runtime:
     def exchange_history(self) -> dict[str, Any]:
         assert self.sync is not None
         self.sync.exchange()
-        return {"state": "AVAILABLE" if self.sync.ready else "NOT_AVAILABLE"}
+        return {
+            "state": "AVAILABLE" if self.sync.ready else "NOT_AVAILABLE",
+            "tls_protocol": getattr(self.sync.transport, "tls_version", None),
+            "transport_counts": dict(getattr(self.sync.transport, "errors", {})),
+        }
 
     def close_history(self) -> None:
         if self.sync and self.history_journal:
@@ -499,6 +503,9 @@ class Runtime:
             "historical": {
                 "service": "MQTT_ARCHIVE" if self.history_probe else "LOCAL_ARCHIVE",
                 "remote_pending": self.archive.get("pending") if self.history_probe else None,
+                "oldest_pending_at": self.archive.get("oldest_pending_at")
+                if self.history_probe
+                else None,
                 "local_only_oversize": counters["local_only_oversize"],
             },
             "events_written": self.written,

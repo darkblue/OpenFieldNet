@@ -82,6 +82,8 @@ function Telemetry({
   const values = [
     ["数据新鲜度", freshness(d, now, limit)],
     ["采集龄", a === null ? "未知" : a.toFixed(1) + " s"],
+    ["中心接收龄", Math.max(0, (now - Date.parse(d.received_at)) / 1000).toFixed(1) + " s"],
+    ...(d.sequence_gap ? [["可见序列缺口", `${d.sequence_gap.start}–${d.sequence_gap.end} · 原因未知`]] : []),
     ["纬度", p?.latitude_deg.toFixed(5) ?? "未知"],
     ["经度", p?.longitude_deg.toFixed(5) ?? "未知"],
     ["位置质量", p && d.position_valid ? "± " + p.accuracy_m + " m" : "未知"],

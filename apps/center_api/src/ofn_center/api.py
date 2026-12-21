@@ -216,11 +216,21 @@ def create_app() -> FastAPI:
         devices = app.state.store.snapshot(include_previous=True)
         for device in devices:
             previous = device.pop("previous")
+            received = datetime.fromisoformat(device["received_at"])
+            if received.tzinfo is None:
+                device["received_at"] = received.replace(tzinfo=UTC).isoformat()
+            if previous and device["sequence"] > previous["sequence"] + 1:
+                device["sequence_gap"] = {
+                    "start": previous["sequence"] + 1,
+                    "end": device["sequence"] - 1,
+                    "reason": "UNKNOWN",
+                }
             if device.get("kind", "aircraft") == "aircraft":
                 if previous and device.get("session_id") != previous.get("session_id"):
                     previous = None
                 # SQLite test fixtures store naive receive time; Postgres uses timestamptz.
                 device["integrity"] = assess(device, previous, now, connected)
+        oldest = app.state.ingest.queue.oldest()
         return {
             "devices": devices,
             "simulation": app.state.operations.snapshot(),
@@ -230,6 +240,10 @@ def create_app() -> FastAPI:
             "broker_connected": connected,
             "server_time": now.isoformat(),
             "stale_after_s": 5,
+            "telemetry_queue": {
+                "depth": app.state.ingest.queue.qsize(),
+                "oldest_receive_age_s": max(0, (now - oldest).total_seconds()) if oldest else None,
+            },
         }
 
     @app.get("/healthz")

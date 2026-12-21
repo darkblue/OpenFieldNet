@@ -105,7 +105,7 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
         ),
     }
     crsf = release == "0.8.1" or "configs/edge/crsf.toml" in files
-    remoteid = release == "0.8.4" or "configs/edge/remoteid.toml" in files
+    remoteid = release in ("0.8.4", "0.8.5") or "configs/edge/remoteid.toml" in files
     if remoteid:
         required.update(
             {
@@ -152,7 +152,9 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
             )
         ):
             raise ValueError("Remote ID distribution incomplete")
-    mavlink = release in ("0.8.2", "0.8.3", "0.8.4") or "configs/edge/mavlink.toml" in files
+    mavlink = (
+        release in ("0.8.2", "0.8.3", "0.8.4", "0.8.5") or "configs/edge/mavlink.toml" in files
+    )
     if mavlink:
         required_mavlink = {
             "configs/edge/mavlink.toml",
@@ -199,7 +201,7 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
                 "INCLUDED",
             )
         )
-    if release in ("0.8.3", "0.8.4"):
+    if release in ("0.8.3", "0.8.4", "0.8.5"):
         with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
             required_history = {
                 "ofn_edge/" + name + ".py"
@@ -222,6 +224,14 @@ def capabilities(bundle: Path, files: dict, release: str) -> dict:
                 ("remoteid_ble_monitor", "remoteid_history", "remoteid_selftest"), "INCLUDED"
             )
         )
+    if release == "0.8.5" or "docs/phase-08-5-hardware-acceptance.zh-CN.md" in files:
+        with zipfile.ZipFile(bundle / f"ofn_edge-{release}-py3-none-any.whl") as wheel:
+            if (
+                "ofn_edge/bench_inventory.py" not in wheel.namelist()
+                or "docs/phase-08-5-hardware-acceptance.zh-CN.md" not in files
+            ):
+                raise ValueError("Integrated bench distribution incomplete")
+        features["integrated_bench_evidence"] = "INCLUDED"
     return {"development_phase": phase, "feature_manifest": features}
 
 

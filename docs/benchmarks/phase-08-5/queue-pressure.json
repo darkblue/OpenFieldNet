@@ -1,0 +1,51 @@
+{
+  "source": "SYNTHETIC_SOFTWARE_ONLY",
+  "clock": "process local monotonic elapsed and OS resource usage",
+  "scenario": "consumer stalled until all interleaved inputs offered",
+  "generated": 4096,
+  "queue_limit": 512,
+  "trials": [
+    {
+      "baseline": {
+        "counts": {
+          "queued": 512,
+          "queue_full": 3584
+        },
+        "drained": 512,
+        "final_sequence_by_source": {
+          "sim-01": 64,
+          "sim-02": 64,
+          "sim-03": 64,
+          "sim-04": 64,
+          "sim-05": 64,
+          "sim-06": 64,
+          "sim-07": 64,
+          "sim-08": 64
+        },
+        "admission_and_drain_ms": 5.375,
+        "process_cpu_ms": 5.346,
+        "process_high_water_rss_kib": 58768
+      },
+      "candidate": {
+        "counts": {
+          "queued": 512,
+          "snapshot_replaced": 3584
+        },
+        "drained": 512,
+        "final_sequence_by_source": {
+          "sim-01": 512,
+          "sim-02": 512,
+          "sim-03": 512,
+          "sim-04": 512,
+          "sim-05": 512,
+          "sim-06": 512,
+          "sim-07": 512,
+          "sim-08": 512
+        },
+        "admission_and_drain_ms": 317.685,
+        "process_cpu_ms": 317.594,
+        "process_high_water_rss_kib": 58768
+      }
+    }
+  ]
+}

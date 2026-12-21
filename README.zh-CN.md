@@ -163,3 +163,7 @@ Xbox Wireless Controller 1708 是首个物理参考设备。Controller Inspector
 参阅[树莓派操作手册](docs/deployment/edge-history-lifecycle.zh-CN.md)，了解多协议只读开机记录、可验证归档、清理预演及授权循环保留。
 
 [测试、CI 和发布门槛](docs/development-ci.zh-CN.md)
+
+### Phase 8.5 实机验收
+
+使用 `ofn-edge bench plan` 查看只读台架清单，用 `ofn-edge bench verify --source evidence.zip` 离线核验证据。原生 Linux 软件测试、板卡实测和人工物理科目单独记录。见[树莓派验收清单](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md)。

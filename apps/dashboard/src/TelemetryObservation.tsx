@@ -650,7 +650,8 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
                 <li key={p}>
                   {p} · {status[p]?.mode ?? "UNKNOWN"} ·{" "}
                   {status[p]?.summary?.data.state ?? "UNKNOWN"} ·{" "}
-                  {status[p]?.summary?.data.bytes_received ?? "—"} 字节
+                  {status[p]?.summary?.data.bytes_received ?? "—"} 字节 ·{" "}
+                  {status[p]?.age_s == null ? "源时间未知" : `源时间估计 ${status[p].age_s!.toFixed(1)} s · 未校时`}
                 </li>
               ))}
             </ul>

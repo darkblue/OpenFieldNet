@@ -189,5 +189,11 @@ def current(engine, records, node, now):
                 if data.get("fresh") and data["source_mode"] in ("LINUX_SERIAL", "LINUX_BLE")
                 else "UNKNOWN"
             )
-            collectors[protocol] = {"mode": mode, "summary": row, "age_s": age}
+            collectors[protocol] = {
+                "mode": mode,
+                "summary": row,
+                "age_s": age,
+                "age_basis": "SOURCE_UTC_UNVERIFIED",
+                "center_arrival_age_s": None,
+            }
     return {"node_id": node, "collectors": collectors}

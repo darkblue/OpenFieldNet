@@ -5,6 +5,7 @@ export type Device = {
   kind: Kind;
   generation: number;
   sequence: number;
+  sequence_gap?: {start: number; end: number; reason: "UNKNOWN"};
   captured_at: string;
   received_at: string;
   clock_quality: string;

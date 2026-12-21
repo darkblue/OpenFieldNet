@@ -1,9 +1,11 @@
 """Run the existing hardware evidence collector and importer from a verified installation."""
 
+import hashlib
 import json
 import re
 import subprocess
 import sys
+import time
 import tomllib
 import uuid
 import zipfile
@@ -18,6 +20,125 @@ from edge_channel import require
 from edge_environment import inspect_state
 
 FILES = ("records.jsonl", "records.md", "dashboard.json", "dashboard.md", "result.json")
+OPTIONAL = "integration.json"
+
+
+def inventory(prefix, config):
+    completed = subprocess.run(
+        [prefix / "current/bin/python", "-I", "-m", "ofn_edge.bench_inventory", "--config", config],
+        capture_output=True,
+        text=True,
+        timeout=45,
+        check=False,
+    )
+    require(completed.returncode == 0, "installed read-only bench inventory unavailable")
+    return json.loads(completed.stdout)
+
+
+def integration(before, after, level, *, physical):
+    require(before["node_id"] == after["node_id"], "node identity changed during run")
+    same = all(
+        before[key] == after[key] and before[key]
+        for key in ("boot_id", "configuration_sha256", "build")
+    )
+    result = {}
+    for name, first in before["recorders"].items():
+        last = after["recorders"][name]
+        start, end = first.get("recording", {}), last.get("recording", {})
+        state = "NOT_RUN"
+        if first.get("enabled") or last.get("enabled") or first["status"] == "BLOCKED":
+            stable = (
+                same
+                and first.get("service", {}).get("MainPID")
+                and first.get("service") == last.get("service")
+                and first.get("config_sha256") == last.get("config_sha256")
+                and first.get("running_build")
+                and first["running_build"] == last.get("running_build")
+                and first.get("source") == last.get("source") in ("LINUX_SERIAL", "LINUX_BLE")
+            )
+            growth = (
+                (end.get("bytes_durable") or 0) > (start.get("bytes_durable") or 0)
+                if first.get("session") == last.get("session")
+                else bool(end.get("bytes_durable"))
+            )
+            if (
+                not same
+                or "RESTART_REQUIRED" in (first["status"], last["status"])
+                or last.get("index", {}).get("integrity") == "FAIL"
+                or (end.get("durability_over_5000_ms") or 0)
+                > (start.get("durability_over_5000_ms") or 0)
+            ):
+                state = "FAIL"
+            elif not physical or before["architecture"] != "aarch64":
+                state = "NOT_RUN"
+            elif (
+                stable
+                and last.get("index", {}).get("integrity") == "PASS"
+                and (
+                    level == 1
+                    and end.get("first_valid_durable_evidence_ns")
+                    or level >= 2
+                    and growth
+                    and end.get("valid_frames", 0)
+                )
+            ):
+                state = "PASS"
+            else:
+                state = "BLOCKED"
+        result[name] = {"status": state, "before": first, "after": last}
+    return {
+        "schema": 1,
+        "node_id": after["node_id"],
+        "boot_id": after["boot_id"],
+        "role": after["role"],
+        "build": after["build"],
+        "same_boot_config_build": bool(same),
+        "transport": after["transport"],
+        "protocols": result,
+        "boot": after["boot"],
+        "physical_power_cut": "NOT_RUN",
+    }
+
+
+def verify_zip(path):
+    with zipfile.ZipFile(path) as archive:
+        entries = archive.infolist()
+        names = {entry.filename for entry in entries}
+        require(
+            len(entries) == len(names)
+            and names in (set(FILES), set(FILES) | {OPTIONAL, "SHA256SUMS"}),
+            "unexpected evidence entries",
+        )
+        require(
+            sum(entry.file_size for entry in entries) <= 128 * 1024**2, "evidence exceeds limit"
+        )
+        require(archive.getinfo("result.json").file_size <= 65536, "invalid result size")
+        report = json.loads(archive.read("result.json"))
+        members = set(FILES[:-1]) | ({OPTIONAL} if OPTIONAL in names else set())
+        require(set(report["digests"]) == members, "evidence inventory mismatch")
+        for name, expected in report["digests"].items():
+            with archive.open(name) as stream:
+                require(
+                    hashlib.file_digest(stream, "sha256").hexdigest() == expected,
+                    "changed evidence",
+                )
+        if "SHA256SUMS" in names:
+            require(archive.getinfo("SHA256SUMS").file_size <= 4096, "oversized checksum list")
+            expected = checksums(report, hashlib.sha256(archive.read("result.json")).hexdigest())
+            require(archive.read("SHA256SUMS") == expected.encode(), "changed checksum list")
+        return {
+            "status": "PASS",
+            "evidence_type": "BYTE_INTEGRITY",
+            "members": len(names),
+            "sha256": installer.digest_file(path),
+        }
+
+
+def checksums(report, manifest_digest):
+    return "".join(
+        f"{digest}  {name}\n"
+        for name, digest in sorted(report["digests"].items() | {("result.json", manifest_digest)})
+    )
 
 
 def reasons(report, model):
@@ -61,7 +182,7 @@ def review(a, base, marker, p):
     )
     require(runs, "unknown run")
     d = runs[-1]
-    require(all(not (d / f).is_symlink() for f in FILES), "unsafe report")
+    require(all(not (d / f).is_symlink() for f in (*FILES, OPTIONAL)), "unsafe report")
     if a.verb == "ack-interruption":
         with layout.lock(p / ".install.lock"):
             require(
@@ -84,11 +205,17 @@ def review(a, base, marker, p):
         }
     if a.verb == "export":
         require("digests" in record, "no completed report")
-        for name in FILES[:-1]:
+        sources = set(FILES[:-1]) | ({OPTIONAL} if (d / OPTIONAL).exists() else set())
+        require(set(record["digests"]) == sources, "report inventory changed")
+        for name in sources:
             require(installer.digest_file(d / name) == record["digests"][name], "report changed")
         with zipfile.ZipFile(d / "evidence.zip", "x", zipfile.ZIP_DEFLATED) as z:
-            for name in FILES:
+            for name in (*sorted(sources), "result.json"):
                 z.write(d / name, name)
+            if OPTIONAL in sources:
+                z.writestr(
+                    "SHA256SUMS", checksums(record, installer.digest_file(d / "result.json"))
+                )
         record["archive"] = str(d / "evidence.zip")
     elif a.verb == "report":
         require(
@@ -120,6 +247,9 @@ def run(a, p, c):
     base = Path.home() / "ofn-results" / node
     marker = p / "maintenance/bench-active.json"
     require(base.resolve() == base and marker.resolve() == marker, "unsafe evidence path")
+    if a.verb == "plan":
+        print(json.dumps(inventory(p, c)))
+        return 0
     if a.verb:
         return review(a, base, marker, p)
     require(
@@ -187,6 +317,7 @@ def run(a, p, c):
             }.items():
                 if enabled:
                     flags += ["--require-peripheral", key]
+        initial = inventory(p, c)
         if a.level == 4:
             layout.atomic(marker, {"directory": str(d), "id": run_id})
         print(
@@ -207,15 +338,56 @@ def run(a, p, c):
             check=False,
         )
         require(output.exists() and imported.returncode in (0, 2), "report validation failed")
+        if (
+            a.level == 2
+            and initial["architecture"] == "aarch64"
+            and any(value.get("enabled") for value in initial["recorders"].values())
+        ):
+            time.sleep(10)
+        supplemental = integration(
+            initial, inventory(p, c), a.level, physical=report["mode"] == "PHYSICAL_REFERENCE"
+        )
+        supplemental["core_status"] = report["status"]
+        supplemental["experiment"] = str(a.experiment) if a.experiment else None
+        layout.atomic(d / OPTIONAL, supplemental)
+        dashboard = json.loads(output.read_text())
+        dashboard["phase85"] = {
+            "schema": 1,
+            "node_id": supplemental["node_id"],
+            "boot_id": supplemental["boot_id"],
+            "integration_sha256": installer.digest_file(d / OPTIONAL),
+            "same_boot_config_build": supplemental["same_boot_config_build"],
+            "protocols": {name: row["status"] for name, row in supplemental["protocols"].items()},
+        }
+        if a.experiment:
+            dashboard["experiment"] = str(a.experiment)
+        recorder_outcomes = set(dashboard["phase85"]["protocols"].values())
+        if report["mode"] == "PHYSICAL_REFERENCE":
+            if not supplemental["same_boot_config_build"] or "FAIL" in recorder_outcomes:
+                dashboard.update(status="FAIL", reference_test_complete=False)
+            elif (
+                dashboard["status"] == "PASS"
+                and "BLOCKED" in recorder_outcomes
+                or (
+                    a.level == 2
+                    and dashboard["status"] in ("NOT_APPLICABLE", "NOT_RUN")
+                    and "PASS" in recorder_outcomes
+                )
+            ):
+                dashboard.update(status="PARTIAL", reference_test_complete=False)
+        layout.atomic(output, dashboard)
         meta = {
             "level": a.level,
-            "status": report["status"],
+            "status": dashboard["status"],
             "mode": report.get("mode"),
             "reasons": reasons(report, model),
-            "digests": {name: installer.digest_file(d / name) for name in FILES[:-1]},
+            "digests": {name: installer.digest_file(d / name) for name in (*FILES[:-1], OPTIONAL)},
+            "recorder_status": dashboard["phase85"]["protocols"],
         }
         layout.atomic(d / "result.json", meta)
         if a.level == 4 and json.loads(marker.read_text()) == {"id": run_id, "directory": str(d)}:
             marker.unlink()
         print(json.dumps(meta))
-        return result.returncode or imported.returncode
+        return (
+            result.returncode or imported.returncode or (2 if dashboard["status"] == "FAIL" else 0)
+        )

@@ -47,7 +47,7 @@ cp docs/deployment/edge-update-*.zh-CN.md docs/deployment/edge-release-managemen
 cp scripts/install.sh "$output/"
 cp scripts/gnss_*.py "$output/scripts/"
 cp configs/edge/gnss.toml configs/edge/crsf.toml configs/edge/mavlink.toml configs/edge/remoteid.toml "$output/configs/edge/"
-cp docs/deployment/automated-release.zh-CN.md docs/deployment/release-download.zh-CN.md docs/deployment/gnss-*.md docs/deployment/crsf-*.md docs/deployment/multi-protocol-bench.zh-CN.md docs/deployment/edge-history-lifecycle.zh-CN.md docs/deployment/remoteid-raspberry-pi.zh-CN.md "$output/docs/"
+cp docs/deployment/automated-release.zh-CN.md docs/deployment/release-download.zh-CN.md docs/deployment/gnss-*.md docs/deployment/crsf-*.md docs/deployment/multi-protocol-bench.zh-CN.md docs/deployment/edge-history-lifecycle.zh-CN.md docs/deployment/remoteid-raspberry-pi.zh-CN.md docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md "$output/docs/"
 cp packages/edge/src/ofn_edge/storage_guard.py "$output/scripts/"
 cp docs/deployment/edge-install-quickstart.zh-CN.md docs/deployment/edge-legacy-migration.zh-CN.md "$output/docs/"
 cp DEVELOPMENT_PHASE VERSION uv.lock LICENSE NOTICE "$output/"

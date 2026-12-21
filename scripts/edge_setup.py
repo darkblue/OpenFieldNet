@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import uuid
 from contextlib import closing
 from importlib.metadata import distributions
 from pathlib import Path
@@ -376,6 +377,8 @@ def parser():
             "report",
             "export",
             "ack-interruption",
+            "plan",
+            "verify",
         ],
     )
     for key in (
@@ -394,6 +397,7 @@ def parser():
     cli.add_argument("--transaction")
     cli.add_argument("--review-external", action="store_true")
     cli.add_argument("--run-id")
+    cli.add_argument("--experiment", type=uuid.UUID)
     cli.add_argument("--confirm-long", action="store_true")
     cli.add_argument("--node")
     cli.add_argument("--reference", choices=("3B", "4B"))
@@ -482,6 +486,12 @@ def menu():
 def perform(a, interactive):
     home = Path.home()
     op = a.action
+    if op == "bench" and a.verb == "verify":
+        import edge_field
+
+        require(a.source is not None, "select --source evidence.zip")
+        print(json.dumps(edge_field.verify_zip(a.source)))
+        return 0
     preview = a.dry_run or a.preflight_only
     if a.node:
         require(re.fullmatch("[a-z0-9][a-z0-9-]{0,62}", a.node), "invalid node")
