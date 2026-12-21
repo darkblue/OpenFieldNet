@@ -216,6 +216,7 @@ def create_app() -> FastAPI:
         devices = app.state.store.snapshot(include_previous=True)
         for device in devices:
             previous = device.pop("previous")
+            device["queue_counters"] = app.state.ingest.queue.counters(device["device_id"])
             received = datetime.fromisoformat(device["received_at"])
             if received.tzinfo is None:
                 device["received_at"] = received.replace(tzinfo=UTC).isoformat()

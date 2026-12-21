@@ -9,7 +9,8 @@ from time import perf_counter
 from uuid import UUID
 
 from ofn_center.pending_telemetry import PendingTelemetry
-from ofn_simulator.__main__ import sample
+from ofn_protocol import Station
+from ofn_simulator.station import observation
 
 CAPACITY = 512
 SOURCES = 8
@@ -58,8 +59,9 @@ if __name__ == "__main__":
     now = datetime.now(UTC)
     arrivals = [
         (
-            sample(0, seq, 1, UUID(int=node + 1), now).model_copy(
-                update={"device_id": f"sim-{node + 1:02}"}
+            Station.model_validate(
+                observation("station-fixed-01", seq, 1, UUID(int=node + 1), now).model_dump()
+                | {"device_id": f"station-fixed-{node + 1:02}"}
             ),
             now,
         )

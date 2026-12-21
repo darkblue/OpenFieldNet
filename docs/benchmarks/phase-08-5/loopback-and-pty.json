@@ -1,0 +1,264 @@
+{
+  "environment": "isolated Linux AMD64 localhost and synthetic PTY",
+  "tls": {
+    "versions": [
+      "TLSv1.3"
+    ],
+    "rounds_ms": [
+      11.833767,
+      7.973588,
+      3.84179,
+      3.060501,
+      7.737012,
+      2.902432,
+      5.730943,
+      3.337629,
+      2.935462,
+      3.904535,
+      3.918055,
+      5.875331,
+      7.543559,
+      12.357738,
+      3.525262,
+      3.199956,
+      3.653677,
+      4.414044,
+      4.189085,
+      2.706166,
+      3.216546,
+      2.689942,
+      2.810484,
+      2.552494
+    ],
+    "process_cpu_s": 0.11207399999999995,
+    "process_high_water_rss_kib": 36372,
+    "scope": "TCP connect, TLS auth and one small server response plus thread scheduling"
+  },
+  "pty": {
+    "gnss": {
+      "result": "PASS",
+      "source": "SYNTHETIC_PTY",
+      "signal": "SIGTERM",
+      "baud": 115200,
+      "duration_s": 6.270745874000568,
+      "sent": 69065,
+      "stored": 69065,
+      "lossless_gzip_bytes": 4506,
+      "byte_identical": true,
+      "raw_prefix": true,
+      "missing_bytes": 0,
+      "missing_frames": 0,
+      "last_watermark_lag_bytes": 0,
+      "frames": 1454,
+      "expected_frames": 1454,
+      "sqlite_integrity": true,
+      "segments": 3,
+      "dropped": 0,
+      "peak_fsync_ms": 4.762682001455687,
+      "max_read_to_sync_ms": 456.72638,
+      "max_read_to_commit_ms": 891.999905,
+      "write_batches": 15,
+      "sync_calls": 30,
+      "index_commits": 13,
+      "durability_over_5000_ms": 0,
+      "deadline_5s_raw": "PASS",
+      "deadline_1s": "PASS",
+      "journal_bytes": {
+        "database": 1097728,
+        "wal_peak_sampled": 1586232,
+        "raw": 69065,
+        "time_index": 25824,
+        "metadata": 12646
+      },
+      "latency_ms": {
+        "write_ms": {
+          "samples": 15,
+          "p50": 0.124067,
+          "p95": 0.213753,
+          "p99": 0.415837,
+          "max": 0.415837
+        },
+        "sync_ms": {
+          "samples": 15,
+          "p50": 1.287383998715086,
+          "p95": 1.877856000646716,
+          "p99": 4.762682001455687,
+          "max": 4.762682001455687
+        },
+        "read_to_sync_ms": {
+          "samples": 15,
+          "p50": 446.796503,
+          "p95": 454.996087,
+          "p99": 456.723926,
+          "max": 456.723926
+        },
+        "read_to_commit_ms": {
+          "samples": 13,
+          "p50": 827.898148,
+          "p95": 883.434937,
+          "p99": 892.00346,
+          "max": 892.00346
+        }
+      },
+      "projection_drops": 0,
+      "input_queue_peak_sampled": 1,
+      "write_bytes": 3334144,
+      "process_rss_peak_kib": 36372,
+      "process_cpu_s": 0.404177061,
+      "recovery_s": null,
+      "recovery_state": null,
+      "child_max_rss_kib": 36372,
+      "child_cpu_s": 0.711221
+    },
+    "crsf": {
+      "result": "PASS",
+      "source": "SYNTHETIC_PTY",
+      "signal": "SIGTERM",
+      "baud": 420000,
+      "duration_s": 7.238489955998375,
+      "sent": 252000,
+      "stored": 252000,
+      "lossless_gzip_bytes": 98184,
+      "byte_identical": true,
+      "raw_prefix": true,
+      "missing_bytes": 0,
+      "missing_frames": 0,
+      "last_watermark_lag_bytes": 0,
+      "frames": 12600,
+      "expected_frames": 12600,
+      "sqlite_integrity": true,
+      "segments": 3,
+      "dropped": 0,
+      "peak_fsync_ms": 8.104771997750504,
+      "max_read_to_sync_ms": 478.566681,
+      "max_read_to_commit_ms": 902.46867,
+      "write_batches": 15,
+      "sync_calls": 30,
+      "index_commits": 13,
+      "durability_over_5000_ms": 0,
+      "deadline_5s_raw": "PASS",
+      "deadline_1s": "PASS",
+      "journal_bytes": {
+        "database": 8110080,
+        "wal_peak_sampled": 4420792,
+        "raw": 252000,
+        "time_index": 211424,
+        "metadata": 11663
+      },
+      "latency_ms": {
+        "write_ms": {
+          "samples": 15,
+          "p50": 0.293223,
+          "p95": 0.43773,
+          "p99": 0.47043,
+          "max": 0.47043
+        },
+        "sync_ms": {
+          "samples": 15,
+          "p50": 1.4220419980119914,
+          "p95": 3.484071003185818,
+          "p99": 8.104771997750504,
+          "max": 8.104771997750504
+        },
+        "read_to_sync_ms": {
+          "samples": 15,
+          "p50": 452.198028,
+          "p95": 458.959937,
+          "p99": 478.544668,
+          "max": 478.544668
+        },
+        "read_to_commit_ms": {
+          "samples": 13,
+          "p50": 727.577939,
+          "p95": 894.056318,
+          "p99": 902.471674,
+          "max": 902.471674
+        }
+      },
+      "projection_drops": 0,
+      "input_queue_peak_sampled": 0,
+      "write_bytes": 18071552,
+      "process_rss_peak_kib": 36372,
+      "process_cpu_s": 1.069198754,
+      "recovery_s": null,
+      "recovery_state": null,
+      "child_max_rss_kib": 36372,
+      "child_cpu_s": 2.508293
+    },
+    "mavlink": {
+      "result": "PASS",
+      "source": "SYNTHETIC_PTY",
+      "signal": "SIGTERM",
+      "baud": 115200,
+      "duration_s": 7.293961954001134,
+      "sent": 69120,
+      "stored": 69120,
+      "lossless_gzip_bytes": 10976,
+      "byte_identical": true,
+      "raw_prefix": true,
+      "missing_bytes": 0,
+      "missing_frames": 0,
+      "last_watermark_lag_bytes": 0,
+      "frames": 3072,
+      "expected_frames": 3072,
+      "sqlite_integrity": true,
+      "segments": 3,
+      "dropped": 0,
+      "peak_fsync_ms": 4.067420999490423,
+      "max_read_to_sync_ms": 470.213012,
+      "max_read_to_commit_ms": 905.556104,
+      "write_batches": 15,
+      "sync_calls": 30,
+      "index_commits": 14,
+      "durability_over_5000_ms": 0,
+      "deadline_5s_raw": "PASS",
+      "deadline_1s": "PASS",
+      "journal_bytes": {
+        "database": 2732032,
+        "wal_peak_sampled": 3551472,
+        "raw": 69120,
+        "time_index": 56256,
+        "metadata": 12345
+      },
+      "latency_ms": {
+        "write_ms": {
+          "samples": 15,
+          "p50": 0.137628,
+          "p95": 0.301305,
+          "p99": 0.506184,
+          "max": 0.506184
+        },
+        "sync_ms": {
+          "samples": 15,
+          "p50": 1.2330420031503309,
+          "p95": 2.6455100014572963,
+          "p99": 4.067420999490423,
+          "max": 4.067420999490423
+        },
+        "read_to_sync_ms": {
+          "samples": 15,
+          "p50": 445.216882,
+          "p95": 456.363677,
+          "p99": 470.210208,
+          "max": 470.210208
+        },
+        "read_to_commit_ms": {
+          "samples": 14,
+          "p50": 846.044432,
+          "p95": 904.711842,
+          "p99": 905.561162,
+          "max": 905.561162
+        }
+      },
+      "projection_drops": 0,
+      "input_queue_peak_sampled": 0,
+      "write_bytes": 6799360,
+      "process_rss_peak_kib": 36372,
+      "process_cpu_s": 0.660257857,
+      "recovery_s": null,
+      "recovery_state": null,
+      "child_max_rss_kib": 36372,
+      "child_cpu_s": 2.508293
+    }
+  }
+}

@@ -13,18 +13,18 @@
         },
         "drained": 512,
         "final_sequence_by_source": {
-          "sim-01": 64,
-          "sim-02": 64,
-          "sim-03": 64,
-          "sim-04": 64,
-          "sim-05": 64,
-          "sim-06": 64,
-          "sim-07": 64,
-          "sim-08": 64
+          "station-fixed-01": 64,
+          "station-fixed-02": 64,
+          "station-fixed-03": 64,
+          "station-fixed-04": 64,
+          "station-fixed-05": 64,
+          "station-fixed-06": 64,
+          "station-fixed-07": 64,
+          "station-fixed-08": 64
         },
-        "admission_and_drain_ms": 5.375,
-        "process_cpu_ms": 5.346,
-        "process_high_water_rss_kib": 58768
+        "admission_and_drain_ms": 7.189,
+        "process_cpu_ms": 7.167,
+        "process_high_water_rss_kib": 59060
       },
       "candidate": {
         "counts": {
@@ -33,18 +33,18 @@
         },
         "drained": 512,
         "final_sequence_by_source": {
-          "sim-01": 512,
-          "sim-02": 512,
-          "sim-03": 512,
-          "sim-04": 512,
-          "sim-05": 512,
-          "sim-06": 512,
-          "sim-07": 512,
-          "sim-08": 512
+          "station-fixed-01": 512,
+          "station-fixed-02": 512,
+          "station-fixed-03": 512,
+          "station-fixed-04": 512,
+          "station-fixed-05": 512,
+          "station-fixed-06": 512,
+          "station-fixed-07": 512,
+          "station-fixed-08": 512
         },
-        "admission_and_drain_ms": 317.685,
-        "process_cpu_ms": 317.594,
-        "process_high_water_rss_kib": 58768
+        "admission_and_drain_ms": 123.484,
+        "process_cpu_ms": 123.356,
+        "process_high_water_rss_kib": 59316
       }
     }
   ]

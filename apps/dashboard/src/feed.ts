@@ -6,6 +6,7 @@ export type Device = {
   generation: number;
   sequence: number;
   sequence_gap?: {start: number; end: number; reason: "UNKNOWN"};
+  queue_counters?: { queued?: number; snapshot_replaced?: number; queue_full?: number; expired_snapshot?: number } | null;
   captured_at: string;
   received_at: string;
   clock_quality: string;
@@ -58,6 +59,7 @@ export type Snapshot = {
   broker_connected: boolean;
   server_time: string;
   stale_after_s: number;
+  telemetry_queue?: { depth: number; oldest_receive_age_s: number | null };
 };
 export const names: Record<Kind, string> = {
   aircraft: "虚拟无人机",

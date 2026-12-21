@@ -110,11 +110,11 @@ class Ingest:
                 event = decoder.validate_json(msg.payload)
                 if msg.topic != topic(event.device_id):
                     raise ValueError("topic identity mismatch")
-                outcome = (
-                    "expired_snapshot"
-                    if expired(event, msg.received_at, datetime.now(UTC))
-                    else self.queue.offer((event, msg.received_at))
-                )
+                if expired(event, msg.received_at, datetime.now(UTC)):
+                    self.queue.note_expired(event)
+                    outcome = "expired_snapshot"
+                else:
+                    outcome = self.queue.offer((event, msg.received_at))
         except ValueError:
             outcome = "rejected"
         SAMPLES.labels(outcome).inc()
@@ -144,6 +144,7 @@ class Ingest:
             if isinstance(event, StationObservation):
                 observations.append((event, received))
             elif expired(event, received, datetime.now(UTC)):
+                self.queue.note_expired(event)
                 SAMPLES.labels("expired_snapshot").inc()
             else:
                 telemetry.append((event, received))

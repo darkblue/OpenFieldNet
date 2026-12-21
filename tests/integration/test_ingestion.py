@@ -125,6 +125,13 @@ def test_pressure_replaces_only_older_validated_snapshots():
     put(0, 12)
     put(2, 1)
     assert reader.queue.qsize() == 3
+    assert reader.queue.counters("sim-01") == {
+        "queued": 2,
+        "queue_full": 2,
+        "expired_snapshot": 1,
+        "snapshot_replaced": 1,
+    }
+    assert reader.queue.counters("sim-02") == {"queued": 1}
     reader.process_batch()
     events = [(event.device_id, event.sequence) for event, _ in store.save_many.call_args.args[0]]
     assert events == [("sim-02", 20), ("sim-01", 11), ("sim-01", 12)]
