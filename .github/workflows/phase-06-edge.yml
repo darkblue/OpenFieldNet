@@ -147,9 +147,9 @@ jobs:
             jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           python3 -B scripts/edge_setup_trial.py "$dest" | tee "$dest/setup-trial.json"
           python3 scripts/edge_upgrade_trial.py "$dest" | tee "$dest/upgrade-trial.json"
-          git worktree add --detach "$dest/phase-082" 7e8dfcba38959f7ddcc538352f49bf344533ee811175ca610f619b5e2ef5b0d9
-          (cd "$dest/phase-082" && sh scripts/edge_bundle.sh "$dest/phase-082-bundle")
-          python3 -B scripts/edge_crsf_upgrade_trial.py "$dest/phase-082-bundle" "$bundle" | tee "$dest/history-upgrade-trial.json"
+          git worktree add --detach "$dest/previous-source" 89f7ca77ad2e42fbb0e6b69f0abbb84fdda233361b72e439e86fcd60987c8139
+          (cd "$dest/previous-source" && sh scripts/edge_bundle.sh "$dest/previous-bundle")
+          python3 -B scripts/edge_crsf_upgrade_trial.py "$dest/previous-bundle" "$bundle" | tee "$dest/history-upgrade-trial.json"
           jq '.crsf.upgrade_rollback="PASS" | .mavlink.upgrade_rollback="PASS" | .history.upgrade_rollback="PASS"' "$dest/setup-trial.json" > "$dest/crsf-upgrade-verified.json"
           mv "$dest/crsf-upgrade-verified.json" "$dest/setup-trial.json"
           python3 scripts/edge_release_check.py "$bundle" | tee "$dest/build-check.json"
@@ -267,7 +267,7 @@ jobs:
           mkdir inputs
           for arch in amd64 arm64; do
             mv native/*/pi-$arch inputs/
-            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss, crsf: $setup[0].crsf, mavlink: $setup[0].mavlink, history: $setup[0].history, remoteid: $setup[0].remoteid}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
+            jq --slurpfile setup native/*-$arch-*/setup-trial.json '. + {gnss: $setup[0].gnss, crsf: $setup[0].crsf, mavlink: $setup[0].mavlink, history: $setup[0].history, remoteid: $setup[0].remoteid, integrated_bench: $setup[0].integrated_bench}' native/*-$arch-*/upgrade-trial.json >inputs/$arch-trial.json
           done
           python3 scripts/edge_publish.py inputs candidate
           (cd candidate && sha256sum -c SHA256SUMS)

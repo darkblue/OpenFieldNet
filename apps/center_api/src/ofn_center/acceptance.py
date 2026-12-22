@@ -171,6 +171,29 @@ def project(data: dict, role: str, exp: UUID):
             source_sha256=digest.validate_python(data["source_sha256"]),
             reference=ref,
         )
+        if "phase85" in data:
+            extra = data["phase85"]
+            protocols = extra["protocols"]
+            stable = extra["same_boot_config_build"]
+            if (
+                extra["schema"] != 1
+                or type(stable) is not bool
+                or set(protocols) != {"gnss", "crsf", "mavlink", "remoteid"}
+                or not set(protocols.values()) <= STATUSES
+            ):
+                raise ValueError("invalid multi-recorder evidence")
+            result["phase85"] = {
+                "node_id": identifier.validate_python(extra["node_id"]),
+                "boot_id": str(UUID(extra["boot_id"])),
+                "integration_sha256": digest.validate_python(extra["integration_sha256"]),
+                "protocols": protocols,
+                "same_boot_config_build": stable,
+            }
+            if data["mode"] == "PHYSICAL_REFERENCE":
+                if not stable or "FAIL" in protocols.values():
+                    status = "FAIL"
+                elif status == "PASS" and "BLOCKED" in protocols.values():
+                    status = "PARTIAL"
         for name in (
             "samples",
             "duration_s",

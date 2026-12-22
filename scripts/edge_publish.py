@@ -127,7 +127,10 @@ def check_crsf(document, trial, arch, digest):
 
 def check_mavlink(document, trial, arch, digest):
     if document.get("feature_manifest", {}).get("mavlink_passive") != "INCLUDED":
-        require(document["release_version"] not in ("0.8.2", "0.8.3", "0.8.4"), "MAVLink missing")
+        require(
+            document["release_version"] not in ("0.8.2", "0.8.3", "0.8.4", "0.8.5"),
+            "MAVLink missing",
+        )
         return
     evidence = trial.get("mavlink", {})
     require(
@@ -144,20 +147,20 @@ def check_mavlink(document, trial, arch, digest):
 
 
 def check_history(document, trial, arch, digest):
-    if document["release_version"] not in ("0.8.3", "0.8.4"):
+    if document["release_version"] not in ("0.8.3", "0.8.4", "0.8.5"):
         return
     require(
         document.get("feature_manifest", {}).get("local_history_retention") == "INCLUDED"
         and trial.get("history", {}).get("upgrade_rollback") == "PASS"
         and trial.get("mavlink", {}).get("arch") == arch
         and trial.get("mavlink", {}).get("manifest_sha256") == digest,
-        "missing native 0.8.2 upgrade and sealed-history trial",
+        "missing native upgrade and sealed-history trial",
     )
 
 
 def check_remoteid(document, trial, arch, digest):
     if (
-        document["release_version"] != "0.8.4"
+        document["release_version"] not in ("0.8.4", "0.8.5")
         and document.get("feature_manifest", {}).get("remoteid_ble_monitor") != "INCLUDED"
     ):
         return
@@ -172,6 +175,19 @@ def check_remoteid(document, trial, arch, digest):
     )
 
 
+def check_integrated_bench(manifest, trial, arch, digest):
+    if (
+        manifest["release_version"] == "0.8.5"
+        or manifest.get("feature_manifest", {}).get("integrated_bench_evidence") == "INCLUDED"
+    ):
+        require(
+            manifest.get("feature_manifest", {}).get("integrated_bench_evidence") == "INCLUDED"
+            and trial.get("integrated_bench")
+            == {"arch": arch, "manifest_sha256": digest, "status": "PASS"},
+            "missing matching native integrated bench evidence",
+        )
+
+
 if __name__ == "__main__":
     source = Path(sys.argv[1])
     for platform in ("arm64", "amd64"):
@@ -184,6 +200,7 @@ if __name__ == "__main__":
         check_mavlink(manifest, result, platform, digest)
         check_history(manifest, result, platform, digest)
         check_remoteid(manifest, result, platform, digest)
+        check_integrated_bench(manifest, result, platform, digest)
     create(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

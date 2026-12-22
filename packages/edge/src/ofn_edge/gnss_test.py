@@ -93,6 +93,21 @@ def replayed_frames(raw_parts, fmt):
     return count
 
 
+def write_pty_input(fd, chunk):
+    remaining = memoryview(chunk)
+    while remaining:
+        written = os.write(fd, remaining)
+        if written <= 0:
+            raise OSError("test PTY write made no progress")
+        remaining = remaining[written:]
+
+
+def next_test_write(previous, now, duration):
+    # Keep the nominal byte rate while preventing scheduler stalls from creating
+    # a catch-up burst in an unclocked PTY. Allow at most 2 ms of pacing debt.
+    return max(previous, now - 0.002) + duration
+
+
 def trial(
     seconds,
     kill=False,
@@ -124,14 +139,16 @@ def trial(
                     time.sleep(0.03)
                 start = time.monotonic()
                 rate = baud / 10
+                due = start
                 for i in range(int(seconds * rate / len(sample(0)))):
                     data = sample(i)
-                    expected.extend(data)
+                    due = next_test_write(due, time.monotonic(), len(data) / rate)
                     off = i % len(data)
                     for chunk in (data[:off], data[off:]):
                         if chunk:
-                            os.write(m, chunk)
-                    time.sleep(max(0, start + len(expected) / rate - time.monotonic()))
+                            write_pty_input(m, chunk)
+                            expected.extend(chunk)
+                    time.sleep(max(0, due - time.monotonic()))
                 if kill:
                     proc.kill()
                 else:
@@ -196,11 +213,23 @@ def trial(
             "signal": "SIGKILL" if kill else "SIGTERM",
             "baud": baud,
             "duration_s": elapsed,
+            "nominal_bytes_per_second": rate,
+            "max_pacing_debt_ms": 2,
             "sent": len(expected),
             "stored": len(raw),
             "lossless_gzip_bytes": len(gzip.compress(raw, mtime=0)),
             "byte_identical": match,
             "raw_prefix": raw_prefix,
+            "first_raw_mismatch_offset": next(
+                (
+                    offset
+                    for offset, (wanted, actual) in enumerate(zip(expected, raw, strict=False))
+                    if wanted != actual
+                ),
+                None,
+            )
+            if not raw_prefix
+            else None,
             "missing_bytes": len(expected) - len(raw),
             "missing_frames": len(expected) // len(sample(0)) * 2 - count,
             "last_watermark_lag_bytes": len(expected) - before.get("bytes_durable", 0),

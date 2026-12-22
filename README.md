@@ -151,3 +151,7 @@ Run `make communication-lab` to generate a reproducible report from isolated syn
 See the [history design](docs/architecture/history-lifecycle.md) and [Raspberry Pi operator guide](docs/deployment/edge-history-lifecycle.zh-CN.md) for passive recording, verified archives and opt-in retention.
 
 [Testing, CI and release gates](docs/development-ci.zh-CN.md)
+
+### Phase 8.5 hardware acceptance
+
+Use `ofn-edge bench plan` for the read-only inventory and `ofn-edge bench verify --source evidence.zip` for the offline evidence check. The bench report keeps Linux-native and physical Raspberry Pi results separate. See the [Raspberry Pi acceptance checklist](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md).

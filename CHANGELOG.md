@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5 · Phase 8.5
+
+- Extend the existing bench with independent recorder inventory, physical evidence snapshots, and offline evidence ZIP verification.
+- Preserve the newest validated simulation snapshot under center queue pressure. Report center arrival age, same-session sequence gaps, and the oldest history item awaiting application confirmation.
+- Enforce the MQTT TLS 1.2 minimum and retain host verification, mTLS, and topic ACLs. Include native installation and evidence verification in candidate distribution checks.
+
 ## 0.8.4 — Remote ID observation
 
 - Add an opt-in passive BLE monitor and standalone privacy-filtered aircraft location recorder.

@@ -298,19 +298,8 @@ def trial(root, work):
             )
 
     cli = home / ".local/bin/ofn-edge"
-    for args in (
-        ["--version"],
-        ["--build-info"],
-        ["update", "status"],
-        ["update", "history"],
-        ["service", "status"],
-        ["bench", "--help"],
-        *(["bench", "--level", str(i)] for i in range(4)),
-        ["bench", "--level", "4", "--confirm-long"],
-        ["bench", "status"],
-        ["bench", "report"],
-        ["bench", "export"],
-    ):
+
+    def local_command(args):
         result = subprocess.run(
             [cli, *args],
             env={
@@ -323,10 +312,34 @@ def trial(root, work):
             check=False,
         )
         assert result.returncode == 0, (args, result.stdout[-800:], result.stderr[-500:])
+        return result.stdout
+
+    for args in (
+        ["--version"],
+        ["--build-info"],
+        ["update", "status"],
+        ["update", "history"],
+        ["service", "status"],
+        ["bench", "--help"],
+        *(["bench", "--level", str(i)] for i in range(4)),
+        ["bench", "--level", "4", "--confirm-long"],
+        ["bench", "status"],
+        ["bench", "report"],
+    ):
+        local_command(args)
     evidence = list((home / "ofn-results/pi4-fixed").glob("*/dashboard.json"))
     assert len(evidence) == 5 and all(
         json.loads(file.read_text())["status"] == "NOT_RUN" for file in evidence
     )
+    integrated_bench = {}
+    if manifest["feature_manifest"].get("integrated_bench_evidence") == "INCLUDED":
+        plan = json.loads(local_command(["bench", "plan"]))
+        assert set(plan["recorders"]) == {"gnss", "crsf", "mavlink", "remoteid"}
+        bundle = json.loads(local_command(["bench", "export"]))["archive"]
+        verified = json.loads(local_command(["bench", "verify", "--source", bundle]))
+        assert verified["status"] == "PASS" and verified["members"] == 7
+        assert all(json.loads(file.read_text())["phase85"]["schema"] == 1 for file in evidence)
+        integrated_bench = {"arch": ARCH, "manifest_sha256": target, "status": "PASS"}
     if os.environ.get("GITHUB_ACTIONS"):
         subprocess.run(
             [
@@ -351,6 +364,7 @@ for file in sys.argv[1:]:
                 "arch": ARCH,
                 "scope": "CLOUD_LINUX",
                 "remoteid": remoteid,
+                "integrated_bench": integrated_bench,
                 "mavlink": {
                     "arch": ARCH,
                     "manifest_sha256": target,

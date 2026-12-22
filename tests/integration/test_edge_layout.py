@@ -372,3 +372,70 @@ def test_dirty_guard_and_native_trigger(path, tmp_path):
         capture_output=True,
     )
     assert run.returncode == 2 and "Commit candidate" in run.stderr
+
+
+def test_integrated_evidence_detects_altered_member(kit, tmp_path):
+    import zipfile
+
+    field = importlib.import_module("edge_field")
+    run = tmp_path / ("20260101T000000Z-" + "a" * 32)
+    run.mkdir()
+    sources = (*field.FILES[:-1], field.OPTIONAL)
+    for name in sources:
+        (run / name).write_text("original")
+    (run / "result.json").write_text(
+        json.dumps({"digests": {name: kit.installer.digest_file(run / name) for name in sources}})
+    )
+    field.review(
+        SimpleNamespace(verb="export", run_id=run.name), tmp_path, tmp_path / "marker", tmp_path
+    )
+    package = run / "evidence.zip"
+    assert field.verify_zip(package)["members"] == 7
+    tampered = run / "tampered.zip"
+    with zipfile.ZipFile(package) as old, zipfile.ZipFile(tampered, "w") as new:
+        for name in old.namelist():
+            new.writestr(name, b"changed" if name == field.OPTIONAL else old.read(name))
+    with pytest.raises(ValueError, match="changed evidence"):
+        field.verify_zip(tampered)
+
+
+def test_recorder_growth_and_service_restart_have_separate_outcomes(kit):
+    from copy import deepcopy
+
+    field = importlib.import_module("edge_field")
+    identity = {
+        "node_id": "bench",
+        "role": "fixed-station",
+        "configuration_sha256": "config",
+        "build": {"build_id": "native"},
+        "transport": {},
+        "boot": {},
+        "boot_id": "boot",
+        "architecture": "aarch64",
+    }
+    row = {
+        "enabled": True,
+        "status": "RECORDING",
+        "service": {"MainPID": "18", "NRestarts": "0"},
+        "running_build": {"build_id": "native"},
+        "source": "LINUX_SERIAL",
+        "config_sha256": "config",
+        "session": "session",
+        "recording": {"bytes_durable": 1, "valid_frames": 1},
+        "index": {"integrity": "PASS"},
+    }
+    before = dict(identity, recorders={"gnss": row})
+    after = deepcopy(before)
+    after["recorders"]["gnss"]["recording"]["bytes_durable"] = 2
+    assert (
+        field.integration(before, after, 3, physical=True)["protocols"]["gnss"]["status"] == "PASS"
+    )
+    after["recorders"]["gnss"]["service"]["NRestarts"] = "1"
+    assert (
+        field.integration(before, after, 3, physical=True)["protocols"]["gnss"]["status"]
+        == "BLOCKED"
+    )
+    after["boot_id"] = "reboot"
+    assert (
+        field.integration(before, after, 3, physical=True)["protocols"]["gnss"]["status"] == "FAIL"
+    )

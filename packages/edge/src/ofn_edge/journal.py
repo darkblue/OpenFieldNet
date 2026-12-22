@@ -203,6 +203,9 @@ class RuntimeJournal(Journal):
         ).fetchone()
         counts = dict(self.db.execute("SELECT name,value FROM runtime_stats"))
         last = counts.pop("last_write_ms", None)
+        oldest = self.db.execute(
+            "SELECT stored_at FROM events WHERE confirmed=0 ORDER BY rowid LIMIT 1"
+        ).fetchone()
 
         def size(path: Path) -> int:
             try:
@@ -213,6 +216,7 @@ class RuntimeJournal(Journal):
         return {
             "records": total,
             "pending": pending,
+            "oldest_pending_at": oldest[0] if oldest else None,
             "local_retained": local,
             "archive_confirmed": archived,
             "legacy_unclassified": legacy,

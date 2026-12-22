@@ -11,3 +11,9 @@ Local reclamation obtains an exclusive lease, verifies the seal, records durable
 Center archives expire under the center's policy and keep a metadata tombstone. Center samples expire in bounded indexed batches. A stored cutoff suppresses late arrivals from the expired history class. MQTT ACK of an expired sample terminates retry. No operation traverses to an edge filesystem.
 
 [ADR 0026](../adr/0026-recorder-lifecycle.md) · [Operator guide](../deployment/edge-history-lifecycle.zh-CN.md)
+
+## Phase 8.5 验收取证
+
+独立历史同步保留 SQLite 最旧待处理顺序和应用层持久化确认。诊断提供最早待确认时间。中心采样与完整原始分卷的覆盖范围不同；只在实际封存清单和摘要完成核对后确认完整归档。报告增加台架起止水位证据和脱敏清单，开机、异常退出、真实断电及真实设备长期试验各自判定。五秒为应用层目标，应从实际同步与独立数据源证据核对缺口。
+
+[现场验收手册](../deployment/phase-08-5-hardware-acceptance.zh-CN.md)

@@ -1,14 +1,23 @@
 import json
 import os
+import ssl
 from collections import Counter
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 
 import paho.mqtt.client as mqtt
 
-from . import Capabilities, ConnectionListener, Frame, QoS, Receiver
+from . import PREFIX, Capabilities, ConnectionListener, Frame, QoS, Receiver
 from .presence import LastWill, PresenceEvent, PresenceListener
+
+
+def client_context(base: Path, identity: str) -> ssl.SSLContext:
+    context = ssl.create_default_context(cafile=str(base / "ca.crt"))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(str(base / identity / "tls.crt"), str(base / identity / "tls.key"))
+    return context
 
 
 class MqttTransport:
@@ -30,6 +39,9 @@ class MqttTransport:
         self.port = port if port is not None else int(os.getenv("MQTT_PORT", "8883"))
         self.identity = identity
         self.errors: Counter[str] = Counter()
+        self.tls_version: str | None = None
+        self._state_lock = Lock()
+        self._state_inflight: mqtt.MQTTMessageInfo | None = None
         self.will = will
         self._client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
@@ -41,9 +53,7 @@ class MqttTransport:
             props = mqtt.Properties(mqtt.PacketTypes.WILLMESSAGE)
             props.MessageExpiryInterval = will.expiry_s
             self._client.will_set(will.key, will.payload, qos=1, retain=False, properties=props)
-        self._client.tls_set(
-            str(base / "ca.crt"), str(base / identity / "tls.crt"), str(base / identity / "tls.key")
-        )
+        self._client.tls_set_context(client_context(base, identity))
         self._client.reconnect_delay_set(1, 8)
         self._client.max_queued_messages_set(16)
 
@@ -63,6 +73,10 @@ class MqttTransport:
             if reason.is_failure:
                 self.errors["connection_rejected"] += 1
                 return
+            sock = c.socket()
+            self.tls_version = sock.version() if isinstance(sock, ssl.SSLSocket) else None
+            with self._state_lock:
+                self._state_inflight = None
             if topics:
                 c.subscribe(topics)
             else:
@@ -75,6 +89,7 @@ class MqttTransport:
             on_ready(ready)
 
         def disconnected(c, userdata, flags, reason, props):
+            self.tls_version = None
             if reason.is_failure:
                 self.errors["disconnect"] += 1
             on_ready(False)
@@ -103,6 +118,26 @@ class MqttTransport:
         self._client.loop_stop()
 
     def publish(self, destination: str, payload: bytes, qos: QoS = 0) -> bool:
+        if qos == 0 and destination.startswith(PREFIX + "/") and destination.endswith("/telemetry"):
+            with self._state_lock:
+                # Accept at most one simulated snapshot that Paho has yet to hand
+                # to the socket. The source offers a new snapshot at the next tick.
+                if not self.connected:
+                    self.errors["publish_unavailable"] += 1
+                    return False
+                if self._state_inflight is not None and not self._state_inflight.is_published():
+                    self.errors["snapshot_send_busy"] += 1
+                    return False
+                props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
+                props.MessageExpiryInterval = 5
+                queued = self._client.publish(
+                    destination, payload, qos=qos, retain=False, properties=props
+                )
+                if queued.rc == mqtt.MQTT_ERR_SUCCESS:
+                    self._state_inflight = queued
+                    return True
+                self.errors["publish_unavailable"] += 1
+                return False
         if (
             self.connected
             and self._client.publish(destination, payload, qos=qos, retain=False).rc

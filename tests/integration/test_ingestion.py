@@ -95,3 +95,57 @@ def test_confirmation_is_handled_before_backlogged_telemetry():
     assert order == ["receipt", "telemetry"]
     assert transport.sent[0].topic == channel("sim-01", "settled")
     assert reader.queue.qsize() == ingest.TELEMETRY_CAPACITY - ingest.TELEMETRY_BATCH_SIZE
+
+
+def test_pressure_replaces_only_older_validated_snapshots():
+    from datetime import timedelta
+
+    from ofn_center.pending_telemetry import PendingTelemetry
+    from ofn_transport import MockTransport
+
+    store = Mock()
+    store.save_many.side_effect = lambda frames: [True] * len(frames)
+    reader = ingest.Ingest(store, transport=MockTransport())
+    reader.queue = PendingTelemetry(3)
+    now, session = datetime.now(UTC), uuid4()
+
+    def put(device_slot, seq, *, stamp=now, identity=session, route=None):
+        event = sample(device_slot, seq, 1, identity, stamp)
+        reader.message(
+            Frame(route or topic(event.device_id), event.model_dump_json().encode(), now)
+        )
+
+    put(0, 10)
+    put(1, 20)
+    put(0, 11)
+    put(0, 30, route=topic("sim-02"))
+    put(0, 8)
+    put(0, 40, identity=uuid4())
+    put(0, 50, stamp=now - timedelta(seconds=45))
+    put(0, 12)
+    put(2, 1)
+    assert reader.queue.qsize() == 3
+    assert reader.queue.counters("sim-01") == {
+        "queued": 2,
+        "queue_full": 2,
+        "expired_snapshot": 1,
+        "snapshot_replaced": 1,
+    }
+    assert reader.queue.counters("sim-02") == {"queued": 1}
+    reader.process_batch()
+    events = [(event.device_id, event.sequence) for event, _ in store.save_many.call_args.args[0]]
+    assert events == [("sim-02", 20), ("sim-01", 11), ("sim-01", 12)]
+
+
+def test_processing_discards_center_queue_expired_state():
+    from datetime import timedelta
+
+    from ofn_transport import MockTransport
+
+    store = Mock()
+    reader = ingest.Ingest(store, transport=MockTransport())
+    previous = datetime.now(UTC) - timedelta(seconds=8)
+    event = sample(0, 3, 1, uuid4(), previous)
+    assert reader.queue.offer((event, previous)) == "queued"
+    reader.process_batch()
+    store.save_many.assert_not_called()

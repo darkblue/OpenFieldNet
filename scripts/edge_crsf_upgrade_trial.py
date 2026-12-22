@@ -64,22 +64,67 @@ def trial(previous, candidate, root):
             if path.is_file()
         } | {f"{protocol}.toml": digest_file(work / f"{protocol}.toml") for protocol in protocols}
 
+    def create_remoteid_history(source):
+        config = work / "remoteid.toml"
+        config.write_text(
+            (source / "configs/edge/remoteid.toml")
+            .read_text()
+            .replace("~/.local/state/openfieldnet-remoteid", str(work / "remoteid"))
+            .replace("min_free_mib = 1024", "min_free_mib = 1")
+        )
+        capture = work / "location.jsonl"
+        capture.write_text(
+            run(
+                prefix / "current/bin/python",
+                "-I",
+                "-c",
+                "from ofn_edge.remoteid_cli import sample_location; import json; print(json.dumps(dict(payload=sample_location(1).hex(),received_utc=None)))",
+            )
+        )
+        report = json.loads(
+            run(
+                recorder("remoteid"),
+                "import",
+                "--config",
+                config,
+                "--input",
+                capture,
+                "--approve",
+                "authorized-history",
+            )
+        )
+        assert report["state"] == "SEALED" and report["indexed"] == 1
+
     install(previous)
     old_version = (previous / "VERSION").read_text().strip()
     new_version = (candidate / "VERSION").read_text().strip()
     protocols = (
         ("gnss", "crsf", "mavlink")
-        if new_version in ("0.8.2", "0.8.3", "0.8.4")
+        if new_version in ("0.8.2", "0.8.3", "0.8.4", "0.8.5")
         else ("gnss", "crsf")
     )
     old_protocols = tuple(protocol for protocol in protocols if recorder(protocol).is_file())
     for protocol in old_protocols:
         create_history(protocol, old_version)
+    if recorder("remoteid").is_file():
+        create_remoteid_history(previous)
+        old_protocols += ("remoteid",)
+    previous_identity = identity()
+    if "remoteid" in old_protocols:
+        previous_identity.update(
+            {
+                str(path.relative_to(work)): digest_file(path)
+                for path in (work / "remoteid").rglob("*")
+                if path.is_file()
+            }
+        )
+        previous_identity["remoteid.toml"] = digest_file(work / "remoteid.toml")
     install(candidate)
+    assert all(digest_file(work / name) == digest for name, digest in previous_identity.items())
     for protocol in protocols:
         if protocol not in old_protocols:
             create_history(protocol, new_version)
-    if new_version in ("0.8.3", "0.8.4"):
+    if new_version in ("0.8.3", "0.8.4", "0.8.5"):
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory(dir=work) as empty:
@@ -108,36 +153,9 @@ def trial(previous, candidate, root):
                     bundle,
                 )
                 assert bundle.is_file()
-    if new_version == "0.8.4":
-        config = work / "remoteid.toml"
-        config.write_text(
-            (candidate / "configs/edge/remoteid.toml")
-            .read_text()
-            .replace("~/.local/state/openfieldnet-remoteid", str(work / "remoteid"))
-            .replace("min_free_mib = 1024", "min_free_mib = 1")
-        )
-        capture = work / "location.jsonl"
-        capture.write_text(
-            run(
-                prefix / "current/bin/python",
-                "-I",
-                "-c",
-                "from ofn_edge.remoteid_cli import sample_location; import json; print(json.dumps(dict(payload=sample_location(1).hex(),received_utc=None)))",
-            )
-        )
-        report = json.loads(
-            run(
-                recorder("remoteid"),
-                "import",
-                "--config",
-                config,
-                "--input",
-                capture,
-                "--approve",
-                "authorized-history",
-            )
-        )
-        assert report["state"] == "SEALED" and report["indexed"] == 1
+    if new_version in ("0.8.4", "0.8.5"):
+        if "remoteid" not in old_protocols:
+            create_remoteid_history(candidate)
         protocols += ("remoteid",)
     assert run(recorder("gnss"), "--version").strip() == new_version
     before = identity()

@@ -1,0 +1,51 @@
+{
+  "source": "SYNTHETIC_SOFTWARE_ONLY",
+  "clock": "process local monotonic elapsed and OS resource usage",
+  "scenario": "consumer stalled until all interleaved inputs offered",
+  "generated": 4096,
+  "queue_limit": 512,
+  "trials": [
+    {
+      "baseline": {
+        "counts": {
+          "queued": 512,
+          "queue_full": 3584
+        },
+        "drained": 512,
+        "final_sequence_by_source": {
+          "station-fixed-01": 64,
+          "station-fixed-02": 64,
+          "station-fixed-03": 64,
+          "station-fixed-04": 64,
+          "station-fixed-05": 64,
+          "station-fixed-06": 64,
+          "station-fixed-07": 64,
+          "station-fixed-08": 64
+        },
+        "admission_and_drain_ms": 7.189,
+        "process_cpu_ms": 7.167,
+        "process_high_water_rss_kib": 59060
+      },
+      "candidate": {
+        "counts": {
+          "queued": 512,
+          "snapshot_replaced": 3584
+        },
+        "drained": 512,
+        "final_sequence_by_source": {
+          "station-fixed-01": 512,
+          "station-fixed-02": 512,
+          "station-fixed-03": 512,
+          "station-fixed-04": 512,
+          "station-fixed-05": 512,
+          "station-fixed-06": 512,
+          "station-fixed-07": 512,
+          "station-fixed-08": 512
+        },
+        "admission_and_drain_ms": 123.484,
+        "process_cpu_ms": 123.356,
+        "process_high_water_rss_kib": 59316
+      }
+    }
+  ]
+}

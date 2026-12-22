@@ -6,7 +6,7 @@ from threading import Event
 from uuid import uuid4
 
 from ofn_edge.history import topic as edge_topic
-from ofn_protocol import decoder
+from ofn_protocol import STALE_SECONDS, Sample, decoder
 from ofn_protocol.observation import StationObservation, observation_topic
 from ofn_protocol.operations import PREFIX, Command, Receipt, SafetyNotice, Status, channel
 from ofn_transport import Frame, QoS, Transport, topic
@@ -16,10 +16,11 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .edge_history import EdgeArchive, is_history
 from .operations import Operations
+from .pending_telemetry import PendingTelemetry
 from .store import EventStore, ObservationArrival, SampleArrival
 
 SAMPLES = Counter("ofn_samples", "Telemetry processing outcomes", ["outcome"])
-DEPTH = Gauge("ofn_queue_depth", "Pending replaceable state samples")
+DEPTH = Gauge("ofn_queue_depth", "Pending state and station observations")
 LATENCY = Histogram("ofn_commit_seconds", "Ingestion queue and database commit duration")
 BROKER = Gauge("ofn_broker_connected", "Center subscription acknowledged")
 BATCH_SIZE = Histogram(
@@ -30,6 +31,14 @@ BATCH_SIZE = Histogram(
 TELEMETRY_CAPACITY = 512
 TELEMETRY_BATCH_SIZE = 32
 CONFIRMATION_BURST = 8
+
+
+def expired(event: Sample, received: datetime, now: datetime) -> bool:
+    if (now - received).total_seconds() > STALE_SECONDS:
+        return True
+    if event.clock_quality == "simulated":
+        return not -1 <= (now - event.captured_at).total_seconds() <= STALE_SECONDS
+    return False
 
 
 def log(event: str, **fields: object) -> None:
@@ -46,7 +55,7 @@ class Ingest:
         self.operations = operations
         self.connection = uuid4()
         self.store = store
-        self.queue: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=TELEMETRY_CAPACITY)
+        self.queue = PendingTelemetry(TELEMETRY_CAPACITY)
         self.pending = Event()
         self.confirmations: Queue[tuple[str, bytes, datetime]] = Queue(maxsize=64)
         self.ready = False
@@ -81,15 +90,37 @@ class Ingest:
             except ValueError:
                 SAMPLES.labels("rejected").inc()
             return
+        if msg.topic.startswith(PREFIX + "/"):
+            try:
+                self.confirmations.put_nowait((msg.topic, msg.payload, msg.received_at))
+                self.pending.set()
+            except Full:
+                SAMPLES.labels("confirmation_queue_full").inc()
+            return
         try:
-            pending = self.confirmations if msg.topic.startswith(PREFIX + "/") else self.queue
-            pending.put_nowait((msg.topic, msg.payload, msg.received_at))
-            DEPTH.set(self.queue.qsize())
+            if msg.topic.startswith(observation_topic("")):
+                observation = StationObservation.model_validate_json(msg.payload)
+                if (
+                    observation.source != "synthetic_telemetry_reception"
+                    or msg.topic != observation_topic(observation.station_id)
+                ):
+                    raise ValueError("observation source mismatch")
+                outcome = self.queue.offer((observation, msg.received_at))
+            else:
+                event = decoder.validate_json(msg.payload)
+                if msg.topic != topic(event.device_id):
+                    raise ValueError("topic identity mismatch")
+                if expired(event, msg.received_at, datetime.now(UTC)):
+                    self.queue.note_expired(event)
+                    outcome = "expired_snapshot"
+                else:
+                    outcome = self.queue.offer((event, msg.received_at))
+        except ValueError:
+            outcome = "rejected"
+        SAMPLES.labels(outcome).inc()
+        DEPTH.set(self.queue.qsize())
+        if outcome in ("queued", "snapshot_replaced"):
             self.pending.set()
-        except Full:
-            SAMPLES.labels(
-                "confirmation_queue_full" if pending is self.confirmations else "queue_full"
-            ).inc()
 
     def process_batch(self) -> None:
         self.pending.clear()
@@ -106,26 +137,17 @@ class Ingest:
         drained = 0
         for _ in range(TELEMETRY_BATCH_SIZE):
             try:
-                destination, raw, received = self.queue.get_nowait()
+                event, received = self.queue.get_nowait()
             except Empty:
                 break
             drained += 1
-            try:
-                if destination.startswith(observation_topic("")):
-                    observation = StationObservation.model_validate_json(raw)
-                    if (
-                        observation.source != "synthetic_telemetry_reception"
-                        or destination != observation_topic(observation.station_id)
-                    ):
-                        raise ValueError("observation source mismatch")
-                    observations.append((observation, received))
-                else:
-                    event = decoder.validate_json(raw)
-                    if destination != topic(event.device_id):
-                        raise ValueError("topic identity mismatch")
-                    telemetry.append((event, received))
-            except ValueError:
-                SAMPLES.labels("rejected").inc()
+            if isinstance(event, StationObservation):
+                observations.append((event, received))
+            elif expired(event, received, datetime.now(UTC)):
+                self.queue.note_expired(event)
+                SAMPLES.labels("expired_snapshot").inc()
+            else:
+                telemetry.append((event, received))
         if drained:
             DEPTH.set(self.queue.qsize())
             BATCH_SIZE.observe(drained)

@@ -28,6 +28,7 @@ type Inventory = {
   configuration_sha256: string;
   running_package: Build;
   installed_package: Build;
+  phase85?: { node_id: string; protocols: Record<string, string>; same_boot_config_build: boolean };
 };
 function Software({ row }: { row: Inventory }) {
   return (
@@ -346,6 +347,14 @@ function Acceptance({
                 </div>
               ))}
             </div>
+            {data.reports.filter((r) => r.phase85).map((r) => (
+              <div key={r.phase85!.node_id}>
+                <strong>{r.phase85!.node_id} · 历史板卡验收</strong>
+                <ul>{Object.entries(r.phase85!.protocols).map(([name, value]) =>
+                  <li key={name}>{name} · {value}</li>
+                )}</ul>
+              </div>
+            ))}
             <div className="research-actions">
               {Array.from(new Set(data.ground.map((r) => r.series_id)))
                 .filter(Boolean)

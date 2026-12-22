@@ -116,7 +116,7 @@ def service_properties(unit: str) -> dict:
             "show",
             unit,
             "-p",
-            "ActiveState,UnitFileState,ExecMainStartTimestampMonotonic,MainPID,FragmentPath",
+            "ActiveState,UnitFileState,ExecMainStartTimestampMonotonic,MainPID,FragmentPath,NRestarts",
         )
         return dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
     except (OSError, subprocess.SubprocessError):
@@ -172,7 +172,8 @@ def boot_report(assignments: dict) -> dict:
                 and properties.get("ActiveState") == "active"
                 and properties.get("UnitFileState") == "enabled"
                 and snapshot.get("boot_id") == ac.BOOT
-                and snapshot.get("source") == "LINUX_SERIAL"
+                and snapshot.get("source")
+                == ("LINUX_BLE" if name == "remoteid" else "LINUX_SERIAL")
                 and valid
                 and durable
                 and login

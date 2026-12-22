@@ -20,3 +20,9 @@ docker compose -f compose.zenoh.yaml --profile zenoh run --rm --build zenoh-prob
 本实验配置使用一次性开发身份。基准在同一 Linux 内核下以单调钟评估真实软件传输。中心状态、操作回执、原始归档和连续媒体仍为独立生命周期。
 
 [传输决策](../adr/0010-keep-mqtt-evaluate-zenoh.md) · [MQTT](../protocols/mqtt.md) · [Zenoh](../protocols/zenoh.md) · [实验说明](../benchmarks/phase-05/README.md)
+
+## Phase 8.5 实时接收与历史同步
+
+MQTT 5 清洁会话、QoS 0 和消息到期限制适用于仿真快照。TCP 已入队字节仍受有序交付与重传约束。满队列时，合法仿真快照只替换同一设备的较旧待处理快照。没有同源可替换项时保留原有队列上限。中心按消息类别计数，按节点展示当前提交记录的到达年龄及可观察的同会话序列缺口。缺口原因缺少证据时显示 UNKNOWN。跨设备 AoI 与回放时间轴使用独立时钟证据。站点观测、不可替代事件、历史持久化确认及视频保留现有通路。
+
+[入队与报告契约](../adr/0028-bench-and-snapshot-admission.md)
