@@ -100,7 +100,7 @@ def trial(previous, candidate, root):
     new_version = (candidate / "VERSION").read_text().strip()
     protocols = (
         ("gnss", "crsf", "mavlink")
-        if new_version in ("0.8.2", "0.8.3", "0.8.4", "0.8.5")
+        if new_version in ("0.8.2", "0.8.3", "0.8.4", "0.8.5", "0.8.6")
         else ("gnss", "crsf")
     )
     old_protocols = tuple(protocol for protocol in protocols if recorder(protocol).is_file())
@@ -124,7 +124,7 @@ def trial(previous, candidate, root):
     for protocol in protocols:
         if protocol not in old_protocols:
             create_history(protocol, new_version)
-    if new_version in ("0.8.3", "0.8.4", "0.8.5"):
+    if new_version in ("0.8.3", "0.8.4", "0.8.5", "0.8.6"):
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory(dir=work) as empty:
@@ -153,7 +153,7 @@ def trial(previous, candidate, root):
                     bundle,
                 )
                 assert bundle.is_file()
-    if new_version in ("0.8.4", "0.8.5"):
+    if new_version in ("0.8.4", "0.8.5", "0.8.6"):
         if "remoteid" not in old_protocols:
             create_remoteid_history(candidate)
         protocols += ("remoteid",)

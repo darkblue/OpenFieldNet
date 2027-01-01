@@ -117,6 +117,7 @@ def collector(protocol: str, path: Path | None = None) -> dict:
                 "LINUX_BLE": "LINUX_BLE",
             }.get(doc.get("source"), "UNKNOWN"),
             "sample": doc.get("observation_sample") if fresh else None,
+            "heartbeat": doc.get("heartbeat") if protocol == "mavlink" else None,
             "recovery_counts": doc.get("recovery_counts"),
             **(
                 {

@@ -8,8 +8,8 @@ OpenFieldNet is an Apache-2.0, cloud-first observability and simulation platform
 
 ## Current version and downloads
 
-- **Main branch** — Edge `0.8.5`, Phase 8.5. Includes `ofn-edge bench plan` for read-only inventory and `ofn-edge bench verify --source evidence.zip` for offline evidence checks. Physical board, radio, power-loss, and endurance tests require separate evidence. [Phase 8.5 report](docs/reviews/phase-08-5-review.md) · [Raspberry Pi checklist (Chinese)](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md)
-- **Latest public Preview** — [`v0.8.4-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.4-preview.1). [All releases](https://github.com/darkblue/OpenFieldNet/releases) · [Native CI builds](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)
+- **Development candidate** — Edge `0.8.6`, Phase 8.6, adds the read-only link health view. Phase 8.5 introduced hardware acceptance. Includes `ofn-edge bench plan` for read-only inventory and `ofn-edge bench verify --source evidence.zip` for offline evidence checks. Physical board, radio, power-loss, and endurance tests require separate evidence. [Phase 8.5 report](docs/reviews/phase-08-5-review.md) · [Raspberry Pi checklist (Chinese)](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md)
+- **Latest public Preview** — [`v0.8.5-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.5-preview.1). [All releases](https://github.com/darkblue/OpenFieldNet/releases) · [Native CI builds](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)
 
 Choose one `ofn-install` ZIP for **Raspberry Pi ARM64** or **Linux AMD64** and verify its digest before installing. Public Previews are unsigned. [Download and verification guide (Chinese)](docs/deployment/release-download.zh-CN.md) · [Installation and migration (Chinese)](docs/deployment/edge-install-quickstart.zh-CN.md) · [Update recovery (Chinese)](docs/deployment/edge-update-recovery.zh-CN.md)
 
@@ -17,6 +17,7 @@ Earlier public Previews, newest first:
 
 | Preview | Included milestone |
 | --- | --- |
+| [`v0.8.4-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.4-preview.1) | Remote ID observation |
 | [`v0.8.3-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.3-preview.1) | History lifecycle and unattended recording |
 | [`v0.8.0-preview.2`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.0-preview.2) | GNSS mainline integration |
 | [`v0.8.0-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.0-preview.1) | Standard Edge deployment, before GNSS integration |
@@ -60,6 +61,7 @@ Phases are listed from newest to oldest. The Edge version column identifies a di
 
 | Phase | Edge version | Scope and review |
 | --- | --- | --- |
+| 8.6 | 0.8.6 | [Read-only link health](docs/reviews/phase-08-6-review.md). Independent evidence for collectors, IP access, service reachability, and media. |
 | 8.5 | 0.8.5 | [Hardware acceptance and telemetry reliability](docs/reviews/phase-08-5-review.md). Adds read-only recorder inventory, evidence ZIP verification, latest-snapshot handling under queue pressure, and TLS diagnostics. |
 | 8.4 | 0.8.4 | [Remote ID observation](docs/reviews/phase-08-4-review.md). Adds opt-in passive BLE capture, privacy-filtered historical observations, and a separate synthetic traffic lab. |
 | 8.3.1 | — | [Test and CI efficiency](docs/reviews/phase-08-3-1-ci-audit.md). Separates fast, integration, scheduled, and release validation while retaining native release gates. |

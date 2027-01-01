@@ -7,6 +7,8 @@ from typing import Literal
 from ofn_edge.observatory import FIELDS, STORAGE_COUNTS, STORAGE_LABELS
 from sqlalchemy import and_, or_, select
 
+from .link_evidence import LinkReport, view
+
 Protocol = Literal["gnss", "crsf", "mavlink", "remoteid"]
 KINDS = ("protocol_summary", "protocol_observation")
 IDENTITY = re.compile(r"[A-Za-z0-9_-]{1,63}")
@@ -196,4 +198,32 @@ def current(engine, records, node, now):
                 "age_basis": "SOURCE_UTC_UNVERIFIED",
                 "center_arrival_age_s": None,
             }
-    return {"node_id": node, "collectors": collectors}
+        health = list(
+            db.scalars(
+                select(records.c.payload)
+                .where(
+                    records.c.node_id == node,
+                    records.c.record_kind == "link_health",
+                    records.c.observed_at <= utc_key(now),
+                )
+                .order_by(records.c.observed_at.desc(), records.c.id.desc())
+                .limit(12)
+            )
+        )
+    health = [row | {"data": row["data"]["link_health"]} for row in health]
+    latest = health[0] if health else None
+    return {
+        "node_id": node,
+        "collectors": collectors,
+        "link_health": {
+            "source": latest["source"],
+            "session_id": latest["session_id"],
+            "at": latest["at"],
+            **view(
+                LinkReport.model_validate(latest["data"]), datetime.fromisoformat(latest["at"]), now
+            ),
+        }
+        if latest
+        else None,
+        "link_history": health,
+    }

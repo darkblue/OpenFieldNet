@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .history_catalogue import cutoffs
+from .link_evidence import LinkReport
 from .op_tables import metadata
 from .telemetry_observation import KINDS, observation_columns, utc_key
 
@@ -107,6 +108,14 @@ class EdgeArchive:
             if payload["kind"] in KINDS
             else {}
         )
+        if payload["kind"] == "observation" and "link_health" in payload["data"]:
+            report = LinkReport.model_validate(payload["data"]["link_health"])
+            if payload["source"] == "MOCK" and any(
+                row.mode == "LINUX_SERIAL" or row.source == "MODEM_MANAGER"
+                for row in report.evidence
+            ):
+                raise ValueError("Physical link evidence requires Linux provenance")
+            columns = {"record_kind": "link_health"}
         if (
             columns.get("protocol") == "remoteid"
             and payload["data"]["source_mode"] == "LINUX_BLE"

@@ -186,3 +186,10 @@ def test_receiver_requires_live_lease_and_rejects_replayed_frames(tmp_path):
     deliver(lease.model_copy(update={"epoch": runtime.epoch}), topic=channel("sim-01", "lease"))
     deliver(command("clear_fault", epoch=first.epoch, expires_at=first.expires_at))
     assert runtime.ledger.state("sim-01").fault == "center_lost"
+    assert runtime.ledger.state("sim-01").phase == "paused"
+    renewed = command("clear_fault", epoch=runtime.epoch, expires_at=first.expires_at)
+    deliver(renewed)
+    assert runtime.ledger.state("sim-01").phase == "paused"
+    assert runtime.ledger.state("sim-01").fault is None
+    deliver(command("start", epoch=runtime.epoch, expires_at=first.expires_at))
+    assert runtime.ledger.state("sim-01").phase == "running"
