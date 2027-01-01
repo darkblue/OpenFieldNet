@@ -111,7 +111,8 @@ class EdgeArchive:
         if payload["kind"] == "observation" and "link_health" in payload["data"]:
             report = LinkReport.model_validate(payload["data"]["link_health"])
             if payload["source"] == "MOCK" and any(
-                row.mode == "LINUX_SERIAL" for row in report.evidence
+                row.mode == "LINUX_SERIAL" or row.source == "MODEM_MANAGER"
+                for row in report.evidence
             ):
                 raise ValueError("Physical link evidence requires Linux provenance")
             columns = {"record_kind": "link_health"}

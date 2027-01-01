@@ -141,3 +141,39 @@ def test_mavlink_journal_publishes_only_committed_autopilot_heartbeat(tmp_path):
         assert recorded["component_id"] == 1
         assert recorded["custom_mode"] == 44
         assert recorded["autopilot"] == 12
+
+
+def test_modem_keeps_status_and_available_metrics_without_private_fields():
+    from ofn_edge.modem_health import read_modem
+
+    calls = []
+
+    def read(selector, *args):
+        calls.append((selector, args))
+        if args:
+            return {"modem": {"signal": {"lte": {"rsrp": "-97", "rsrq": None, "snr": "NaN"}}}}
+        return {
+            "modem": {
+                "generic": {
+                    "state": "connected",
+                    "access-technologies": ["lte"],
+                    "equipment-identifier": "private",
+                }
+            }
+        }
+
+    modem = read_modem("0", read)
+    assert calls == [("0", ()), ("0", ("--signal-get",))]
+    assert modem["state"] == "AVAILABLE"
+    assert modem["rat"] == ["lte"]
+    assert modem["radio_metrics"] == {"lte_rsrp_dbm": -97}
+    assert "private" not in json.dumps(modem)
+    report = build_report({}, {}, {}, "NOT_CONFIGURED", {}, modem)
+    assert report.evidence[-1].channel == "modem"
+    assert report.evidence[-1].radio_metrics == {"lte_rsrp_dbm": -97}
+    assert read_modem("--enable", read)["reason"] == "INVALID_MODEM_SELECTOR"
+
+    def unavailable(*args):
+        raise PermissionError
+
+    assert read_modem("0", unavailable)["state"] == "UNKNOWN"

@@ -59,6 +59,9 @@ type LinkHealth = {
     rtt_ms: number | null;
     heartbeat?: { observed_at: string; firmware: string; custom_mode: number; state: string };
     measurements: Record<string, number>;
+    rat?: string[];
+    radio_metrics?: Record<string, number>;
+    reason?: string;
   }>;
 };
 type LinkEvent = { id: string; source: string; at: string; data: { evidence: Array<{ channel: string; state: string }> } };
@@ -75,7 +78,9 @@ function LinkHealthPanel({ report, history }: { report: LinkHealth | null; histo
             <dd>{row.source} · {row.mode} · {row.observed_at ?? "时间未知"} · 样本 {row.samples}
               {row.rtt_ms != null && ` · HTTPS 请求耗时 ${row.rtt_ms} ms`}
               {row.heartbeat && ` · 心跳 ${row.heartbeat.state} · ${row.heartbeat.firmware} · 原始模式 ${row.heartbeat.custom_mode}`}
-              {Object.entries(row.measurements).map(([key, value]) => ` · ${key}=${value}`)}
+              {row.rat?.length ? ` · RAT ${row.rat.join(", ")}` : ""}
+              {row.reason && ` · ${row.reason}`}
+              {Object.entries({ ...row.measurements, ...row.radio_metrics }).map(([key, value]) => ` · ${key}=${value}`)}
             </dd>
           </div>)}
         </dl>

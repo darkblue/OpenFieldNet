@@ -116,5 +116,5 @@ Phase 7.5 physical LAN, 24/72-hour workloads, actual USB camera, Xbox 1708, and 
 
 ## Phase 8.6 candidate
 
-- Cellular interface classification is a Linux sysfs heuristic. RAT, RSRP, RSRQ, SINR and RSSI are not currently collected. Independent fault domains remain unknown.
+- Cellular interface classification is a Linux sysfs heuristic. Optional modem metrics require an explicitly configured Linux ModemManager device and available driver-provided values. Physical modem validation is pending. Independent fault domains remain unknown.
 - MAVLink reports heartbeat fields and firmware enum only. Mode interpretation, EKF status and failsafe actions are unverified. Production certificate revocation and physical validation remain outstanding.

@@ -28,6 +28,7 @@ from .history import MAX_WIRE_BYTES, HistorySync
 from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
 from .link_health import build_report
+from .modem_health import read_modem
 from .observatory import registry, storage_summary
 from .provenance import PROCESS
 
@@ -112,6 +113,14 @@ class Runtime:
             deadline=2,
             initial="NOT_CONFIGURED" if not config.center else "UNKNOWN",
             log=self.log,
+        )
+        modem_id = os.getenv("OFN_OBSERVE_MODEM")
+        self.modem_probe = (
+            DiagnosticProbe(
+                "modem", lambda: read_modem(modem_id), interval=30, deadline=6, log=self.log
+            )
+            if modem_id is not None and self.hardware.source == "LINUX"
+            else None
         )
         self.media_probe = DiagnosticProbe(
             "media",
@@ -457,9 +466,14 @@ class Runtime:
             if value.get("node_id") == self.id.node_id
         }
         try:
-            links = build_report(collectors, hardware, center, mqtt, media_status).model_dump(
-                mode="json"
-            )
+            links = build_report(
+                collectors,
+                hardware,
+                center,
+                mqtt,
+                media_status,
+                self.modem_probe.view() if self.modem_probe else None,
+            ).model_dump(mode="json")
         except (ValueError, TypeError, AttributeError):
             links = build_report({}, {}, {}, "NOT_CONFIGURED", {}).model_dump(mode="json")
         now = time.monotonic()
@@ -563,6 +577,8 @@ class Runtime:
             self.camera_probe,
             self.clock_probe,
         ]
+        if self.modem_probe:
+            probes.append(self.modem_probe)
         if self.history_probe:
             probes.append(self.history_probe)
         if self.config.history_auto_delete:

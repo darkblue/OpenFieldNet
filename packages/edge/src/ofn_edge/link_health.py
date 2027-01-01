@@ -1,5 +1,6 @@
 """Independent read-only link evidence. This module has no transport or device writer."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -7,7 +8,17 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 State = Literal["OBSERVED_OK", "DEGRADED", "UNAVAILABLE", "STALE", "UNKNOWN"]
 Channel = Literal[
-    "crsf", "mavlink", "gnss", "ethernet", "wifi", "cellular", "ip", "center", "mqtt", "media"
+    "crsf",
+    "mavlink",
+    "gnss",
+    "ethernet",
+    "wifi",
+    "cellular",
+    "modem",
+    "ip",
+    "center",
+    "mqtt",
+    "media",
 ]
 
 
@@ -32,7 +43,14 @@ class Evidence(BaseModel):
 
     channel: Channel
     state: State
-    source: Literal["COLLECTOR", "LOCAL_INTERFACE", "HTTPS_PROBE", "BROKER_SESSION", "MEDIA_PROBE"]
+    source: Literal[
+        "COLLECTOR",
+        "LOCAL_INTERFACE",
+        "HTTPS_PROBE",
+        "BROKER_SESSION",
+        "MEDIA_PROBE",
+        "MODEM_MANAGER",
+    ]
     observed_at: AwareDatetime | None = None
     session: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{1,63}$")
     samples: int = Field(default=0, ge=0, lt=2**63)
@@ -43,20 +61,42 @@ class Evidence(BaseModel):
         Field(default_factory=dict)
     )
 
+    rat: list[Literal["5gnr", "lte", "umts", "hspa", "hspa+", "edge", "gprs", "gsm", "evdo"]] = (
+        Field(default_factory=list, max_length=9)
+    )
+    radio_metrics: dict[str, float] = Field(default_factory=dict, max_length=30)
+    reason: (
+        Literal[
+            "INVALID_MODEM_SELECTOR", "MODEM_METADATA_UNAVAILABLE", "SIGNAL_METRICS_UNAVAILABLE"
+        ]
+        | None
+    ) = None
+
     @model_validator(mode="after")
     def check_source(self):
         expected = (
             "COLLECTOR"
             if self.channel in ("crsf", "mavlink", "gnss")
-            else {"center": "HTTPS_PROBE", "mqtt": "BROKER_SESSION", "media": "MEDIA_PROBE"}.get(
-                self.channel, "LOCAL_INTERFACE"
-            )
+            else {
+                "center": "HTTPS_PROBE",
+                "mqtt": "BROKER_SESSION",
+                "media": "MEDIA_PROBE",
+                "modem": "MODEM_MANAGER",
+            }.get(self.channel, "LOCAL_INTERFACE")
         )
         if (
             self.source != expected
             or (self.heartbeat and self.channel != "mavlink")
             or (self.measurements and self.channel != "crsf")
             or (self.rtt_ms is not None and self.channel != "center")
+            or ((self.rat or self.radio_metrics or self.reason) and self.channel != "modem")
+            or any(
+                not re.fullmatch(
+                    r"(5g|lte|umts|gsm|cdma|evdo)_(?:(?:rsrp|rssi)_dbm|(?:rsrq|sinr|snr)_db)", key
+                )
+                or not -250 <= value <= 100
+                for key, value in self.radio_metrics.items()
+            )
         ):
             raise ValueError("Evidence does not match its channel")
         return self
@@ -69,7 +109,7 @@ class LinkReport(BaseModel):
     fault_domains: Literal["UNKNOWN"] = "UNKNOWN"
     time_basis: Literal["SOURCE_UTC_UNVERIFIED"] = "SOURCE_UTC_UNVERIFIED"
     validity_s: Literal[30] = 30
-    evidence: list[Evidence] = Field(max_length=10)
+    evidence: list[Evidence] = Field(max_length=11)
 
     @model_validator(mode="after")
     def unique_channels(self):
@@ -118,6 +158,7 @@ def build_report(
     center: dict,
     mqtt: str,
     media: dict,
+    modem: dict | None = None,
 ) -> LinkReport:
     rows = []
     for protocol in ("crsf", "mavlink", "gnss"):
@@ -207,4 +248,23 @@ def build_report(
             ),
         ]
     )
+    if modem is not None:
+        rows.append(
+            Evidence(
+                channel="modem",
+                source="MODEM_MANAGER",
+                state=classify(modem.get("state")),
+                observed_at=modem.get("observed_at"),
+                radio_metrics=modem.get("radio_metrics", {}),
+                rat=modem.get("rat", []),
+                reason=modem.get("reason")
+                if modem.get("reason")
+                in (
+                    "INVALID_MODEM_SELECTOR",
+                    "MODEM_METADATA_UNAVAILABLE",
+                    "SIGNAL_METRICS_UNAVAILABLE",
+                )
+                else None,
+            )
+        )
     return LinkReport(evidence=rows)
