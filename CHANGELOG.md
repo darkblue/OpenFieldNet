@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.6 · Phase 8.6 candidate
+
+- Add independent, read-only link evidence and bounded historical snapshots to Edge and Telemetry Observation.
+- Report passive flight-controller heartbeat age and raw mode separately from serial health. Preserve the existing simulation-only control boundary.
+
 ## 0.8.5 · Phase 8.5
 
 - Extend the existing bench with independent recorder inventory, physical evidence snapshots, and offline evidence ZIP verification.

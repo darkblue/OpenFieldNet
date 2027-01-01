@@ -85,6 +85,7 @@ jobs:
           python3 scripts/edge_install.py --prefix "$dest/install" --config "$dest/edge.toml" install --wheel "$wheel" --sha256 "$digest"
           "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" run --samples 3 > "$dest/robot.json"
           test "$(jq -r .source "$dest/robot.json")" = MOCK
+          jq -e '[.link_health.evidence[] | select(.channel == "cellular" and .state == "UNKNOWN")] | length == 1' "$dest/robot.json"
           test "$(jq -r .resources.architecture "$dest/robot.json")" = "${{ matrix.cpu }}"
           "$dest/install/current/bin/ofn-edge" --config "$dest/edge.toml" check-store
       - name: Verify corrupted install rejection, upgrade and rollback
@@ -147,7 +148,7 @@ jobs:
             jq -e --arg sha "$GITHUB_SHA" --arg id "gha-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"               '.schema == 3 and .stage == env.STAGE and .release_version == env.RELEASE and .git_commit == $sha and .build_id == $id and .signature == "UNSIGNED"'
           python3 -B scripts/edge_setup_trial.py "$dest" | tee "$dest/setup-trial.json"
           python3 scripts/edge_upgrade_trial.py "$dest" | tee "$dest/upgrade-trial.json"
-          git worktree add --detach "$dest/previous-source" 89f7ca77ad2e42fbb0e6b69f0abbb84fdda233361b72e439e86fcd60987c8139
+          git worktree add --detach "$dest/previous-source" 2f86d859819a7bf5332616b4486600a393e26645f00a3f981c00dda809b95154
           (cd "$dest/previous-source" && sh scripts/edge_bundle.sh "$dest/previous-bundle")
           python3 -B scripts/edge_crsf_upgrade_trial.py "$dest/previous-bundle" "$bundle" | tee "$dest/history-upgrade-trial.json"
           jq '.crsf.upgrade_rollback="PASS" | .mavlink.upgrade_rollback="PASS" | .history.upgrade_rollback="PASS"' "$dest/setup-trial.json" > "$dest/crsf-upgrade-verified.json"

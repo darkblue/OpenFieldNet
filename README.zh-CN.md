@@ -8,8 +8,8 @@ OpenFieldNet 是面向民用移动机器人的云端观测与仿真平台，采�
 
 ## 当前版本与下载
 
-- **主分支**为 Edge `0.8.5`、阶段 8.5。可用 `ofn-edge bench plan` 盘点设备，用 `ofn-edge bench verify --source evidence.zip` 离线校验证据。板卡、无线、断电及长测需要独立的实机证据。[阶段验收报告](docs/reviews/phase-08-5-review.md) · [树莓派现场清单](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md)
-- **最新公开预览**为 [`v0.8.4-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.4-preview.1)。[全部发布版本](https://github.com/darkblue/OpenFieldNet/releases) · [原生 CI 制品](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)
+- **开发候选**为 Edge `0.8.6`、阶段 8.6，增加只读链路健康视图。阶段 8.5 引入硬件验收。可用 `ofn-edge bench plan` 盘点设备，用 `ofn-edge bench verify --source evidence.zip` 离线校验证据。板卡、无线、断电及长测需要独立的实机证据。[阶段验收报告](docs/reviews/phase-08-5-review.md) · [树莓派现场清单](docs/deployment/phase-08-5-hardware-acceptance.zh-CN.md)
+- **最新公开预览**为 [`v0.8.5-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.5-preview.1)。[全部发布版本](https://github.com/darkblue/OpenFieldNet/releases) · [原生 CI 制品](https://github.com/darkblue/OpenFieldNet/actions/workflows/phase-06-edge.yml)
 
 选择 **树莓派 ARM64** 或 **Linux AMD64** 对应的 `ofn-install` ZIP，安装前核验摘要。公开预览版未签名。[下载和校验](docs/deployment/release-download.zh-CN.md) · [安装和迁移](docs/deployment/edge-install-quickstart.zh-CN.md) · [升级中断恢复](docs/deployment/edge-update-recovery.zh-CN.md)
 
@@ -17,6 +17,7 @@ OpenFieldNet 是面向民用移动机器人的云端观测与仿真平台，采�
 
 | 预览版 | 对应功能 |
 | --- | --- |
+| [`v0.8.4-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.4-preview.1) | Remote ID 观测 |
 | [`v0.8.3-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.3-preview.1) | 历史数据生命周期与无人值守记录 |
 | [`v0.8.0-preview.2`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.0-preview.2) | GNSS 主线集成 |
 | [`v0.8.0-preview.1`](https://github.com/darkblue/OpenFieldNet/releases/tag/v0.8.0-preview.1) | 标准化边缘部署，早于 GNSS 集成 |
@@ -60,6 +61,7 @@ make viewer
 
 | 阶段 | 边缘版本 | 内容与验收记录 |
 | --- | --- | --- |
+| 8.6 | 0.8.6 | [只读链路健康](docs/reviews/phase-08-6-review.md)。分别记录采集器、IP 接入、服务可达及媒体证据。 |
 | 8.5 | 0.8.5 | [实机验收与遥测可靠性](docs/reviews/phase-08-5-review.md)。增加只读采集器盘点、证据 ZIP 核验、队列拥塞下的最新快照处理和 TLS 诊断。 |
 | 8.4 | 0.8.4 | [Remote ID 观测](docs/reviews/phase-08-4-review.md)。增加可选 BLE 被动采集、经过隐私过滤的历史观测和独立的合成交通实验。 |
 | 8.3.1 | — | [测试分层与 CI 效率](docs/reviews/phase-08-3-1-ci-audit.md)。划分快速测试、集成测试、定期检查和发布验证，保留原生构建门槛。 |

@@ -320,6 +320,22 @@ class Projection:
                     and self.meta.get("source") == "LINUX_BLE"
                     else None
                 )
+                if self.fmt.name == "mavlink" and topic == "HEARTBEAT" and utc:
+                    from .link_health import Heartbeat
+
+                    fields = values.get("observation", {}).get("values", {})
+                    heartbeat = {
+                        key: fields.get(key)
+                        for key in ("autopilot", "base_mode", "custom_mode", "system_status")
+                    } | {key: values.get(key) for key in ("system_id", "component_id")}
+                    # GCS, companion and non-autopilot heartbeats are not flight-controller evidence.
+                    if heartbeat["autopilot"] != 8 and heartbeat["component_id"] == 1:
+                        try:
+                            self.stats["pending_heartbeat"] = Heartbeat.model_validate(
+                                heartbeat | {"observed_at": utc}
+                            ).model_dump(mode="json")
+                        except ValueError:
+                            pass
                 if measured is not None:
                     self.stats["pending_observation_sample"] = measured
             if self.fmt.name != "gnss":
@@ -422,6 +438,8 @@ class Projection:
         pending_sample = self.stats.pop("pending_observation_sample", None)
         if pending_sample is not None:
             self.stats["observation_sample"] = pending_sample
+        if (heartbeat := self.stats.pop("pending_heartbeat", None)) is not None:
+            self.stats["heartbeat"] = heartbeat
         self.stats["indexed"] += len(self.rows)
         self.stats["last_committed_sequence"] = self.rows[-1][1]
         self.stats["index_commits"] = self.stats.get("index_commits", 0) + 1
@@ -732,7 +750,11 @@ class Writer:
             )
         save(
             self.root / "status.json",
-            {k: v for k, v in s.items() if k != "pending_observation_sample"},
+            {
+                k: v
+                for k, v in s.items()
+                if k not in ("pending_observation_sample", "pending_heartbeat")
+            },
         )
 
     def close(self, reason="STOP"):

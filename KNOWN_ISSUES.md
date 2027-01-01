@@ -113,3 +113,8 @@ Phase 7.5 physical LAN, 24/72-hour workloads, actual USB camera, Xbox 1708, and 
 - 默认 MQTT Broker 尚无生产 CRL 部署与现存会话逐节点回收的自动验证。TLS 实验仅验证测试证书及实验配置，现场吊销列为 BLOCKED。
 - 应用层可替换仿真快照仍依赖 TCP。真实 Edge 协议状态继续以现有采样归档上报，中心采样不覆盖设备完整原始记录。跨节点时钟证据不足时保留 UNKNOWN。
 - 独立采集器的 bench 补充报告采用起止快照。两次快照之间的缺口需要原始分卷、服务日志和序列证据复核。
+
+## Phase 8.6 candidate
+
+- Cellular interface classification is a Linux sysfs heuristic. RAT, RSRP, RSRQ, SINR and RSSI are not currently collected. Independent fault domains remain unknown.
+- MAVLink reports heartbeat fields and firmware enum only. Mode interpretation, EKF status and failsafe actions are unverified. Production certificate revocation and physical validation remain outstanding.

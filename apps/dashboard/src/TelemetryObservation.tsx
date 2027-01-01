@@ -43,6 +43,51 @@ type Remote = {
   };
 };
 type Summary = { mode: string; summary?: Remote; age_s?: number };
+type LinkHealth = {
+  source: string;
+  session_id: string;
+  at: string;
+  time_basis: string;
+  fault_domains: string;
+  evidence: Array<{
+    channel: string;
+    state: string;
+    source: string;
+    mode: string;
+    observed_at: string | null;
+    samples: number;
+    rtt_ms: number | null;
+    heartbeat?: { observed_at: string; firmware: string; custom_mode: number; state: string };
+    measurements: Record<string, number>;
+  }>;
+};
+type LinkEvent = { id: string; source: string; at: string; data: { evidence: Array<{ channel: string; state: string }> } };
+
+function LinkHealthPanel({ report, history }: { report: LinkHealth | null; history: LinkEvent[] }) {
+  return (
+    <section aria-label="链路健康">
+      <h3>链路健康（只读）</h3>
+      {!report ? <p>UNKNOWN · 暂无节点证据</p> : <>
+        <p>{report.source} · {report.at} · 会话 {report.session_id} · {report.time_basis} · 共享故障域 {report.fault_domains}</p>
+        <dl>
+          {report.evidence.map((row) => <div key={row.channel}>
+            <dt>{row.channel} · {row.state}</dt>
+            <dd>{row.source} · {row.mode} · {row.observed_at ?? "时间未知"} · 样本 {row.samples}
+              {row.rtt_ms != null && ` · HTTPS 请求耗时 ${row.rtt_ms} ms`}
+              {row.heartbeat && ` · 心跳 ${row.heartbeat.state} · ${row.heartbeat.firmware} · 原始模式 ${row.heartbeat.custom_mode}`}
+              {Object.entries(row.measurements).map(([key, value]) => ` · ${key}=${value}`)}
+            </dd>
+          </div>)}
+        </dl>
+        <details><summary>历史链路证据</summary>
+          <ul>{history.map((event) => <li key={event.id}>
+            RECORDED · {event.source} · {event.at} · {event.data.evidence.map((row) => `${row.channel}=${row.state}`).join(", ")}
+          </li>)}</ul>
+        </details>
+      </>}
+    </section>
+  );
+}
 const stamp = (frame: Frame) => {
   const value = frame.host_monotonic_ns ?? frame.monotonic_timestamp_ns;
   return typeof value === "string" && /^\d{1,20}$/.test(value)
@@ -455,6 +500,8 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [status, setStatus] = useState<Record<string, Summary>>({});
+  const [links, setLinks] = useState<LinkHealth | null>(null);
+  const [linkHistory, setLinkHistory] = useState<LinkEvent[]>([]);
   const [history, setHistory] = useState<Remote[]>([]);
   const [next, setNext] = useState<string>();
   const [error, setError] = useState("");
@@ -482,11 +529,15 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
         const result = await response.json();
         if (active) {
           setStatus(result.collectors);
+          setLinks(result.link_health ?? null);
+          setLinkHistory(result.link_history ?? []);
           setError("");
         }
       } catch (error) {
         if (active) {
           setStatus({});
+          setLinks(null);
+          setLinkHistory([]);
           setError(error instanceof Error ? error.message : "无法连接中心服务");
         }
       }
@@ -502,7 +553,11 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
   async function query(e?: FormEvent, before?: string) {
     e?.preventDefault();
     if (page === "Overview") {
-      if (watch !== node) setStatus({});
+      if (watch !== node) {
+        setStatus({});
+        setLinks(null);
+        setLinkHistory([]);
+      }
       setWatch(node);
       return;
     }
@@ -644,6 +699,7 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
           </form>
           {error && <p role="alert">{error}</p>}
           {page === "Overview" && (
+            <><LinkHealthPanel report={links} history={linkHistory} />
             <ul>
               {watch && <li>当前查询节点 {watch}</li>}
               {protocols.map((p) => (
@@ -654,7 +710,7 @@ export function TelemetryObservation({ connected }: { connected: boolean }) {
                   {status[p]?.age_s == null ? "源时间未知" : `源时间估计 ${status[p].age_s!.toFixed(1)} s · 未校时`}
                 </li>
               ))}
-            </ul>
+            </ul></>
           )}
           {page === "Session Archive" && (
             <>

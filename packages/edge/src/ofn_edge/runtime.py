@@ -27,21 +27,27 @@ from .hardware import provider_for, resources
 from .history import MAX_WIRE_BYTES, HistorySync
 from .journal import MAX_RECORD_BYTES, Journal, RuntimeJournal
 from .lifecycle import RuntimeIdentity
+from .link_health import build_report
 from .observatory import registry, storage_summary
 from .provenance import PROCESS
 
 
-def center_health(address: str | None) -> str:
+def center_health(address: str | None) -> dict[str, Any]:
     if address is None:
-        return "NOT_CONFIGURED"
+        return {"state": "NOT_CONFIGURED"}
     url = urlsplit(address)
     assert url.hostname
     connection = HTTPSConnection(url.hostname, url.port, timeout=1)
     try:
+        start = time.monotonic()
         connection.request("GET", url.path or "/health")
-        return "REACHABLE" if 200 <= connection.getresponse().status < 300 else "DEGRADED"
+        status = connection.getresponse().status
+        return {
+            "state": "REACHABLE" if 200 <= status < 300 else "DEGRADED",
+            "rtt_ms": round((time.monotonic() - start) * 1000, 2),
+        }
     except (OSError, HTTPException):
-        return "UNREACHABLE"
+        return {"state": "UNREACHABLE"}
     finally:
         connection.close()
 
@@ -67,6 +73,7 @@ class Runtime:
         self.recent: list[dict[str, Any]] = []
         self.collectors: dict[str, dict] = {}
         self.last_collectors = float("-inf")
+        self.last_link_report = float("-inf")
         self.collector_cursors: dict[str, tuple[str, int]] = {}
         self.written = 0
         self.storage_error: str | None = None
@@ -100,7 +107,7 @@ class Runtime:
         )
         self.center_probe = DiagnosticProbe(
             "center",
-            lambda: {"state": center_health(config.center)},
+            lambda: center_health(config.center),
             interval=10,
             deadline=2,
             initial="NOT_CONFIGURED" if not config.center else "UNKNOWN",
@@ -250,8 +257,20 @@ class Runtime:
             self.unflushed[f"dropped_{reason}"] += 1
             return
         identifier = key or str(uuid4())
-        if kind == "observation" and self.history_probe and isinstance(data.get("hardware"), dict):
-            hardware = data["hardware"]
+        if self.history_probe and (
+            kind == "hardware_or_network_change" or kind == "observation" and "hardware" in data
+        ):
+            hardware = dict(data.get("hardware", {})) if kind == "observation" else dict(data)
+            if isinstance(net := hardware.get("network"), dict) and isinstance(
+                net.get("value"), list
+            ):
+                hardware["network"] = net | {
+                    "value": [
+                        {key: value for key, value in row.items() if key not in ("ipv4", "ipv6")}
+                        for row in net["value"]
+                        if isinstance(row, dict)
+                    ]
+                }
             serial = hardware.get("serial_input")
             if isinstance(serial, dict):
                 # Legacy one-port diagnostics can include raw bytes. Only the local
@@ -259,7 +278,8 @@ class Runtime:
                 health = {
                     key: serial[key] for key in ("state", "bytes", "observed_at") if key in serial
                 }
-                data = data | {"hardware": hardware | {"serial_input": health}}
+                hardware["serial_input"] = health
+            data = data | {"hardware": hardware} if kind == "observation" else hardware
         record: dict[str, Any] = {
             "id": identifier,
             "node_id": self.id.node_id,
@@ -426,7 +446,28 @@ class Runtime:
         counters = Counter(self.archive.get("counters", {})) + self.unflushed
         history = self.history_probe.view() if self.history_probe else {"state": "NOT_CONFIGURED"}
         acquisition = gnss_snapshot()
+        mqtt = (
+            ("CONNECTED" if self.sync and self.sync.ready else "DISCONNECTED")
+            if self.history_probe
+            else "NOT_CONFIGURED"
+        )
+        collectors = {
+            name: value
+            for name, value in self.collectors.items()
+            if value.get("node_id") == self.id.node_id
+        }
+        try:
+            links = build_report(collectors, hardware, center, mqtt, media_status).model_dump(
+                mode="json"
+            )
+        except (ValueError, TypeError, AttributeError):
+            links = build_report({}, {}, {}, "NOT_CONFIGURED", {}).model_dump(mode="json")
+        now = time.monotonic()
+        if now - self.last_link_report >= 10:
+            self.last_link_report = now
+            self.event("observation", {"link_health": links})
         self.view = {
+            "link_health": links,
             "gnss_acquisition": acquisition,
             "crsf_acquisition": self.collectors.get("crsf", {})
             | {"session_id": self.collectors.get("crsf", {}).get("collector_session")},
@@ -487,9 +528,7 @@ class Runtime:
             },
             "connectivity": {
                 "center_https": self.link,
-                "mqtt": ("CONNECTED" if self.sync and self.sync.ready else "DISCONNECTED")
-                if self.history_probe
-                else "NOT_CONFIGURED",
+                "mqtt": mqtt,
                 "zenoh": "NOT_CONFIGURED",
             },
             "configuration": "VALID",

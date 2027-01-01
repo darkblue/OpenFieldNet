@@ -822,6 +822,33 @@ test("Telemetry Observation loads three local protocols and guards clock alignme
   await expect(page.getByRole("button", {name:"导出筛选 JSON"})).toBeEnabled();
 });
 
+test("Link health distinguishes stale telemetry, backhaul failure, and archived evidence", async ({ page }) => {
+  await enter(page);
+  const at = "2026-01-02T00:00:00Z";
+  const base = { source: "LOCAL_INTERFACE", mode: "UNKNOWN", observed_at: at, samples: 1, measurements: {} };
+  await page.route("**/api/v1/telemetry-observation/live?**", (route) => route.fulfill({ json: {
+    collectors: {},
+    link_health: {
+      source: "MOCK", session_id: "fixture-session", at, time_basis: "SOURCE_UTC_UNVERIFIED", fault_domains: "UNKNOWN",
+      evidence: [
+        { ...base, channel: "wifi", state: "OBSERVED_OK" },
+        { ...base, channel: "center", source: "HTTPS_PROBE", state: "UNAVAILABLE" },
+        { ...base, channel: "mavlink", source: "COLLECTOR", state: "STALE" },
+      ],
+    },
+    link_history: [{ id: "old-report", source: "MOCK", at, data: { evidence: [{channel: "center", state: "OBSERVED_OK"}] } }],
+  }}));
+  await page.getByRole("button", { name: "Telemetry Observation", exact: true }).click();
+  await page.getByRole("button", { name: "刷新状态", exact: true }).click();
+  const health = page.getByRole("region", { name: "链路健康" });
+  await expect(health.getByText("wifi · OBSERVED_OK")).toBeVisible();
+  await expect(health.getByText("center · UNAVAILABLE")).toBeVisible();
+  await expect(health.getByText("mavlink · STALE")).toBeVisible();
+  await health.getByText("历史链路证据").click();
+  await expect(health.getByText(/RECORDED.*center=OBSERVED_OK/)).toBeVisible();
+  await expect(health.getByRole("button")).toHaveCount(0);
+});
+
 test("Data Center distinguishes verified archives from sampled history and loads consecutive pages", async ({
   page,
 }) => {

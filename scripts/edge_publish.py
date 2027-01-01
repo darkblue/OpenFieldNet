@@ -128,7 +128,7 @@ def check_crsf(document, trial, arch, digest):
 def check_mavlink(document, trial, arch, digest):
     if document.get("feature_manifest", {}).get("mavlink_passive") != "INCLUDED":
         require(
-            document["release_version"] not in ("0.8.2", "0.8.3", "0.8.4", "0.8.5"),
+            document["release_version"] not in ("0.8.2", "0.8.3", "0.8.4", "0.8.5", "0.8.6"),
             "MAVLink missing",
         )
         return
@@ -147,7 +147,7 @@ def check_mavlink(document, trial, arch, digest):
 
 
 def check_history(document, trial, arch, digest):
-    if document["release_version"] not in ("0.8.3", "0.8.4", "0.8.5"):
+    if document["release_version"] not in ("0.8.3", "0.8.4", "0.8.5", "0.8.6"):
         return
     require(
         document.get("feature_manifest", {}).get("local_history_retention") == "INCLUDED"
@@ -160,7 +160,7 @@ def check_history(document, trial, arch, digest):
 
 def check_remoteid(document, trial, arch, digest):
     if (
-        document["release_version"] not in ("0.8.4", "0.8.5")
+        document["release_version"] not in ("0.8.4", "0.8.5", "0.8.6")
         and document.get("feature_manifest", {}).get("remoteid_ble_monitor") != "INCLUDED"
     ):
         return
@@ -177,7 +177,7 @@ def check_remoteid(document, trial, arch, digest):
 
 def check_integrated_bench(manifest, trial, arch, digest):
     if (
-        manifest["release_version"] == "0.8.5"
+        manifest["release_version"] in ("0.8.5", "0.8.6")
         or manifest.get("feature_manifest", {}).get("integrated_bench_evidence") == "INCLUDED"
     ):
         require(
