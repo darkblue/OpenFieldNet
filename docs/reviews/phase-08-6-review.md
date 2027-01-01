@@ -14,3 +14,5 @@ Baseline: `2f86d859819a7bf5332616b4486600a393e26645f00a3f981c00dda809b95154`. Se
 | HW-01 | NOT_RUN for Pi, modem, real outages, power loss, radio and endurance. |
 
 Limits: no physically verified modem measurements, no inferred fault-domain independence, and no causal correlation between sources. The history view aligns the individual statuses by report timestamp for inspection. It does not assert a common physical clock. No new control action or device-writing endpoint was added. See the [read-only operator guide](../deployment/phase-08-6-link-safety.zh-CN.md).
+
+Early GitHub native run [53135510389](https://github.com/darkblue/OpenFieldNet/actions/runs/53135510389) exposed a core wheel dependency regression. Typed evidence validation was moved to Center ingress. A wheel installed with the existing standalone installer on Linux AMD64 subsequently started with no extra runtime dependencies and returned UNKNOWN for an unobserved cellular interface. Both native architectures are checked again on the corrected commit.

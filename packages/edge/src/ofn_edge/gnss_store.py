@@ -321,21 +321,19 @@ class Projection:
                     else None
                 )
                 if self.fmt.name == "mavlink" and topic == "HEARTBEAT" and utc:
-                    from .link_health import Heartbeat
-
                     fields = values.get("observation", {}).get("values", {})
                     heartbeat = {
                         key: fields.get(key)
                         for key in ("autopilot", "base_mode", "custom_mode", "system_status")
                     } | {key: values.get(key) for key in ("system_id", "component_id")}
-                    # GCS, companion and non-autopilot heartbeats are not flight-controller evidence.
-                    if heartbeat["autopilot"] != 8 and heartbeat["component_id"] == 1:
-                        try:
-                            self.stats["pending_heartbeat"] = Heartbeat.model_validate(
-                                heartbeat | {"observed_at": utc}
-                            ).model_dump(mode="json")
-                        except ValueError:
-                            pass
+                    # The wire parser supplies integers. Keep non-autopilot heartbeats out.
+                    if (
+                        heartbeat["component_id"] == 1
+                        and heartbeat["autopilot"] != 8
+                        and 1 <= (heartbeat["system_id"] or 0) <= 255
+                        and all(type(value) is int for value in heartbeat.values())
+                    ):
+                        self.stats["pending_heartbeat"] = heartbeat | {"observed_at": utc}
                 if measured is not None:
                     self.stats["pending_observation_sample"] = measured
             if self.fmt.name != "gnss":

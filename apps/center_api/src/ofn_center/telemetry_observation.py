@@ -4,9 +4,10 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
-from ofn_edge.link_health import LinkReport, view
 from ofn_edge.observatory import FIELDS, STORAGE_COUNTS, STORAGE_LABELS
 from sqlalchemy import and_, or_, select
+
+from .link_evidence import LinkReport, view
 
 Protocol = Literal["gnss", "crsf", "mavlink", "remoteid"]
 KINDS = ("protocol_summary", "protocol_observation")

@@ -473,9 +473,9 @@ class Runtime:
                 mqtt,
                 media_status,
                 self.modem_probe.view() if self.modem_probe else None,
-            ).model_dump(mode="json")
+            )
         except (ValueError, TypeError, AttributeError):
-            links = build_report({}, {}, {}, "NOT_CONFIGURED", {}).model_dump(mode="json")
+            links = build_report({}, {}, {}, "NOT_CONFIGURED", {})
         now = time.monotonic()
         if now - self.last_link_report >= 10:
             self.last_link_report = now

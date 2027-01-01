@@ -8,7 +8,6 @@ from threading import Event, Thread
 from uuid import UUID
 
 from ofn_edge.history import MAX_WIRE_BYTES, PREFIX, topic
-from ofn_edge.link_health import LinkReport
 from ofn_transport import Frame, Transport
 from sqlalchemy import JSON, Column, Index, String, Table, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -17,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .history_catalogue import cutoffs
+from .link_evidence import LinkReport
 from .op_tables import metadata
 from .telemetry_observation import KINDS, observation_columns, utc_key
 

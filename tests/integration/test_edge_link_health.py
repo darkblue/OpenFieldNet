@@ -4,10 +4,11 @@ from uuid import uuid4
 
 import pytest
 from ofn_center.edge_history import EdgeArchive, records
+from ofn_center.link_evidence import LinkReport, view
 from ofn_center.store import Store, metadata
 from ofn_center.telemetry_observation import current
 from ofn_edge.history import topic
-from ofn_edge.link_health import LinkReport, build_report, view
+from ofn_edge.link_health import build_report
 from ofn_transport import Frame, MockTransport
 from pydantic import ValidationError
 
@@ -31,12 +32,12 @@ def test_independent_evidence_keeps_missing_sources_unknown():
         "CONNECTED",
         {"state": "NOT_AVAILABLE", "observed_at": now},
     )
-    rows = {row.channel: row.state for row in report.evidence}
+    rows = {row["channel"]: row["state"] for row in report["evidence"]}
     assert rows["wifi"] == rows["ip"] == rows["mqtt"] == "OBSERVED_OK"
     assert rows["center"] == rows["media"] == "UNAVAILABLE"
     assert rows["cellular"] == rows["crsf"] == rows["gnss"] == rows["mavlink"] == "UNKNOWN"
-    assert "192.0.2.2" not in report.model_dump_json()
-    stale = view(report, now, now + timedelta(seconds=31))
+    assert "192.0.2.2" not in json.dumps(report)
+    stale = view(LinkReport.model_validate(report), now, now + timedelta(seconds=31))
     assert next(row for row in stale["evidence"] if row["channel"] == "wifi")["state"] == "STALE"
     assert next(row for row in stale["evidence"] if row["channel"] == "gnss")["state"] == "UNKNOWN"
 
@@ -169,8 +170,8 @@ def test_modem_keeps_status_and_available_metrics_without_private_fields():
     assert modem["radio_metrics"] == {"lte_rsrp_dbm": -97}
     assert "private" not in json.dumps(modem)
     report = build_report({}, {}, {}, "NOT_CONFIGURED", {}, modem)
-    assert report.evidence[-1].channel == "modem"
-    assert report.evidence[-1].radio_metrics == {"lte_rsrp_dbm": -97}
+    assert report["evidence"][-1]["channel"] == "modem"
+    assert report["evidence"][-1]["radio_metrics"] == {"lte_rsrp_dbm": -97}
     assert read_modem("--enable", read)["reason"] == "INVALID_MODEM_SELECTOR"
 
     def unavailable(*args):
